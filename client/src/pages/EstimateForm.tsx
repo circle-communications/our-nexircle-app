@@ -11,38 +11,55 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { Client, Item, InsertEstimate } from "@shared/schema";
 
 interface LineItem {
   id: string;
-  item: string;
+  itemId: string;
+  itemName: string;
   description: string;
   quantity: number;
   rate: number;
+  discount: number;
+  taxRate: number;
+  amount: number;
 }
 
 export default function EstimateForm() {
   const { toast } = useToast();
-  //todo: remove mock functionality
+  const [, setLocation] = useLocation();
+  
+  const { data: clients = [] } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  const { data: items = [] } = useQuery<Item[]>({
+    queryKey: ["/api/items"],
+  });
+
   const [lineItems, setLineItems] = useState<LineItem[]>([
-    { id: "1", item: "", description: "", quantity: 1, rate: 0 },
+    { id: "1", itemId: "", itemName: "", description: "", quantity: 1, rate: 0, discount: 0, taxRate: 0, amount: 0 },
   ]);
+
   const [formData, setFormData] = useState({
-    client: "",
-    estimateNumber: "EST-" + Math.floor(Math.random() * 10000),
+    clientId: "",
+    estimateNumber: "EST-" + Date.now(),
     estimateDate: new Date().toISOString().split("T")[0],
     validUntil: "",
     discount: 0,
-    taxRate: 10,
     notes: "",
+    terms: "",
   });
 
   const addLineItem = () => {
     setLineItems([
       ...lineItems,
-      { id: Date.now().toString(), item: "", description: "", quantity: 1, rate: 0 },
+      { id: Date.now().toString(), itemId: "", itemName: "", description: "", quantity: 1, rate: 0, discount: 0, taxRate: 0, amount: 0 },
     ]);
   };
 
@@ -54,22 +71,135 @@ export default function EstimateForm() {
 
   const updateLineItem = (id: string, field: keyof LineItem, value: any) => {
     setLineItems(
-      lineItems.map((item) => (item.id === id ? { ...item, [field]: value } : item))
+      lineItems.map((item) => {
+        if (item.id === id) {
+          const updated = { ...item, [field]: value };
+          
+          if (field === "itemId" && value) {
+            const selectedItem = items.find(i => i.id === value);
+            if (selectedItem) {
+              updated.itemName = selectedItem.name;
+              updated.description = selectedItem.description || "";
+              updated.rate = parseFloat(selectedItem.unitCost);
+              updated.taxRate = parseFloat(selectedItem.taxRate || "0");
+            }
+          }
+          
+          const qty = updated.quantity || 0;
+          const rate = updated.rate || 0;
+          const discount = updated.discount || 0;
+          const lineTotal = qty * rate;
+          const discountAmount = lineTotal * (discount / 100);
+          updated.amount = lineTotal - discountAmount;
+          
+          return updated;
+        }
+        return item;
+      })
     );
   };
 
-  const subtotal = lineItems.reduce((sum, item) => sum + item.quantity * item.rate, 0);
+  const subtotal = lineItems.reduce((sum, item) => {
+    const lineTotal = item.quantity * item.rate;
+    const discountAmount = lineTotal * (item.discount / 100);
+    return sum + (lineTotal - discountAmount);
+  }, 0);
+
   const discountAmount = (subtotal * formData.discount) / 100;
   const taxableAmount = subtotal - discountAmount;
-  const taxAmount = (taxableAmount * formData.taxRate) / 100;
+  
+  const taxAmount = lineItems.reduce((sum, item) => {
+    const lineTotal = item.quantity * item.rate;
+    const lineDiscountAmount = lineTotal * (item.discount / 100);
+    const lineTaxable = lineTotal - lineDiscountAmount;
+    return sum + (lineTaxable * (item.taxRate / 100));
+  }, 0);
+  
   const total = taxableAmount + taxAmount;
+
+  const createEstimateMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const response = await fetch("/api/estimates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to create estimate");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      toast({
+        title: "Estimate created",
+        description: `Estimate ${formData.estimateNumber} has been created successfully.`,
+      });
+      setLocation("/estimates");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create estimate. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Estimate data:", { formData, lineItems });
-    toast({
-      title: "Estimate created",
-      description: `Estimate ${formData.estimateNumber} has been created successfully.`,
+    
+    if (!formData.clientId) {
+      toast({
+        title: "Error",
+        description: "Please select a client",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (lineItems.length === 0 || lineItems.every(item => !item.itemName)) {
+      toast({
+        title: "Error",
+        description: "Please add at least one line item",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const estimateData: InsertEstimate = {
+      clientId: formData.clientId,
+      estimateNumber: formData.estimateNumber,
+      estimateDate: new Date(formData.estimateDate),
+      validUntil: new Date(formData.validUntil),
+      status: "draft",
+      subtotal: subtotal.toFixed(2),
+      discount: discountAmount.toFixed(2),
+      taxAmount: taxAmount.toFixed(2),
+      total: total.toFixed(2),
+      currency: "USD",
+      notes: formData.notes,
+      terms: formData.terms,
+      convertedToInvoiceId: null,
+    };
+
+    const estimateItems = lineItems
+      .filter(item => item.itemName)
+      .map(item => ({
+        itemId: item.itemId || null,
+        itemName: item.itemName,
+        description: item.description,
+        quantity: item.quantity.toFixed(2),
+        rate: item.rate.toFixed(2),
+        discount: item.discount.toFixed(2),
+        taxRate: item.taxRate.toFixed(2),
+        amount: item.amount.toFixed(2),
+      }));
+
+    createEstimateMutation.mutate({
+      ...estimateData,
+      items: estimateItems,
     });
   };
 
@@ -97,18 +227,20 @@ export default function EstimateForm() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="client">Client *</Label>
+                    <Label htmlFor="clientId">Client *</Label>
                     <Select
-                      value={formData.client}
-                      onValueChange={(value) => setFormData({ ...formData, client: value })}
+                      value={formData.clientId}
+                      onValueChange={(value) => setFormData({ ...formData, clientId: value })}
                     >
                       <SelectTrigger data-testid="select-client">
                         <SelectValue placeholder="Select client" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="acme">Acme Corporation</SelectItem>
-                        <SelectItem value="tech">Tech Solutions Inc</SelectItem>
-                        <SelectItem value="design">Design Studio LLC</SelectItem>
+                        {clients.map((client) => (
+                          <SelectItem key={client.id} value={client.id}>
+                            {client.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -167,14 +299,23 @@ export default function EstimateForm() {
                     <div key={item.id} className="grid grid-cols-12 gap-3 pb-4 border-b last:border-0">
                       <div className="col-span-12 md:col-span-3">
                         <Label>Item</Label>
-                        <Input
-                          value={item.item}
-                          onChange={(e) => updateLineItem(item.id, "item", e.target.value)}
-                          placeholder="Product/Service"
-                          data-testid={`input-item-${index}`}
-                        />
+                        <Select
+                          value={item.itemId}
+                          onValueChange={(value) => updateLineItem(item.id, "itemId", value)}
+                        >
+                          <SelectTrigger data-testid={`select-item-${index}`}>
+                            <SelectValue placeholder="Select item" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {items.map((availableItem) => (
+                              <SelectItem key={availableItem.id} value={availableItem.id}>
+                                {availableItem.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
-                      <div className="col-span-12 md:col-span-4">
+                      <div className="col-span-12 md:col-span-3">
                         <Label>Description</Label>
                         <Input
                           value={item.description}
@@ -185,7 +326,7 @@ export default function EstimateForm() {
                           data-testid={`input-description-${index}`}
                         />
                       </div>
-                      <div className="col-span-5 md:col-span-2">
+                      <div className="col-span-4 md:col-span-2">
                         <Label>Qty</Label>
                         <Input
                           type="number"
@@ -198,7 +339,7 @@ export default function EstimateForm() {
                           data-testid={`input-quantity-${index}`}
                         />
                       </div>
-                      <div className="col-span-5 md:col-span-2">
+                      <div className="col-span-4 md:col-span-2">
                         <Label>Rate</Label>
                         <Input
                           type="number"
@@ -211,7 +352,20 @@ export default function EstimateForm() {
                           data-testid={`input-rate-${index}`}
                         />
                       </div>
-                      <div className="col-span-2 md:col-span-1 flex items-end">
+                      <div className="col-span-4 md:col-span-1">
+                        <Label>Tax%</Label>
+                        <Input
+                          type="number"
+                          value={item.taxRate}
+                          onChange={(e) =>
+                            updateLineItem(item.id, "taxRate", parseFloat(e.target.value) || 0)
+                          }
+                          min="0"
+                          step="0.01"
+                          data-testid={`input-tax-${index}`}
+                        />
+                      </div>
+                      <div className="col-span-12 md:col-span-1 flex items-end justify-center">
                         <Button
                           type="button"
                           variant="ghost"
@@ -235,14 +389,42 @@ export default function EstimateForm() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
+                  <Label htmlFor="discount">Discount (%)</Label>
+                  <Input
+                    id="discount"
+                    type="number"
+                    value={formData.discount}
+                    onChange={(e) =>
+                      setFormData({ ...formData, discount: parseFloat(e.target.value) || 0 })
+                    }
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    data-testid="input-discount"
+                  />
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="notes">Notes</Label>
                   <Textarea
                     id="notes"
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Terms and conditions..."
-                    rows={3}
+                    placeholder="Additional notes for the client..."
+                    rows={2}
                     data-testid="input-notes"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="terms">Terms & Conditions</Label>
+                  <Textarea
+                    id="terms"
+                    value={formData.terms}
+                    onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
+                    placeholder="Terms and conditions..."
+                    rows={2}
+                    data-testid="input-terms"
                   />
                 </div>
               </CardContent>
@@ -254,76 +436,33 @@ export default function EstimateForm() {
               <CardHeader>
                 <CardTitle>Summary</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
+              <CardContent className="space-y-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="font-medium" data-testid="text-subtotal">${subtotal.toFixed(2)}</span>
+                </div>
+                {formData.discount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Discount ({formData.discount}%)</span>
+                    <span>-${discountAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Tax</span>
+                  <span>${taxAmount.toFixed(2)}</span>
+                </div>
+                <div className="pt-3 border-t">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span className="font-medium" data-testid="text-subtotal">${subtotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between items-center gap-2">
-                    <Label htmlFor="discount" className="text-muted-foreground">
-                      Discount (%)
-                    </Label>
-                    <Input
-                      id="discount"
-                      type="number"
-                      value={formData.discount}
-                      onChange={(e) =>
-                        setFormData({ ...formData, discount: parseFloat(e.target.value) || 0 })
-                      }
-                      className="w-20 text-right"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      data-testid="input-discount"
-                    />
-                  </div>
-                  {formData.discount > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Discount Amount</span>
-                      <span>-${discountAmount.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center gap-2">
-                    <Label htmlFor="taxRate" className="text-muted-foreground">
-                      Tax (%)
-                    </Label>
-                    <Input
-                      id="taxRate"
-                      type="number"
-                      value={formData.taxRate}
-                      onChange={(e) =>
-                        setFormData({ ...formData, taxRate: parseFloat(e.target.value) || 0 })
-                      }
-                      className="w-20 text-right"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      data-testid="input-tax-rate"
-                    />
-                  </div>
-                  {formData.taxRate > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Tax Amount</span>
-                      <span>${taxAmount.toFixed(2)}</span>
-                    </div>
-                  )}
-                  <div className="pt-3 border-t">
-                    <div className="flex justify-between">
-                      <span className="font-semibold text-lg">Total</span>
-                      <span className="font-bold text-2xl" data-testid="text-total">${total.toFixed(2)}</span>
-                    </div>
+                    <span className="font-semibold text-lg">Total</span>
+                    <span className="font-bold text-2xl" data-testid="text-total">${total.toFixed(2)}</span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
             <div className="flex flex-col gap-3">
-              <Button type="submit" className="w-full" data-testid="button-save-estimate">
-                Save Estimate
-              </Button>
-              <Button type="button" variant="outline" className="w-full" data-testid="button-save-send">
-                Save & Send
+              <Button type="submit" className="w-full" disabled={createEstimateMutation.isPending} data-testid="button-save-estimate">
+                {createEstimateMutation.isPending ? "Creating..." : "Save Estimate"}
               </Button>
               <Link href="/estimates">
                 <Button variant="ghost" className="w-full" type="button" data-testid="button-cancel">

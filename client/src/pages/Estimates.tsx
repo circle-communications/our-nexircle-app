@@ -1,47 +1,47 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, Receipt } from "lucide-react";
+import { Plus, Search, Receipt, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Estimate, Client } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 
 export default function Estimates() {
-  //todo: remove mock functionality
   const [searchQuery, setSearchQuery] = useState("");
 
-  const estimates = [
-    {
-      id: "EST-001",
-      clientName: "Acme Corporation",
-      amount: 5000,
-      status: "sent" as const,
-      date: "2024-01-15",
-      validUntil: "2024-02-15",
-    },
-    {
-      id: "EST-002",
-      clientName: "Tech Solutions Inc",
-      amount: 3500,
-      status: "accepted" as const,
-      date: "2024-01-20",
-      validUntil: "2024-02-20",
-    },
-    {
-      id: "EST-003",
-      clientName: "Marketing Pro",
-      amount: 2200,
-      status: "draft" as const,
-      date: "2024-01-22",
-      validUntil: "2024-02-22",
-    },
-  ];
+  const { data: estimates = [], isLoading: loadingEstimates } = useQuery<Estimate[]>({
+    queryKey: ["/api/estimates"],
+  });
 
-  const filteredEstimates = estimates.filter((estimate) =>
-    estimate.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  const { data: clients = [], isLoading: loadingClients } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  const isLoading = loadingEstimates || loadingClients;
+
+  const enrichedEstimates = estimates.map(estimate => {
+    const client = clients.find(c => c.id === estimate.clientId);
+    return {
+      ...estimate,
+      clientName: client?.name || "Unknown Client",
+    };
+  });
+
+  const filteredEstimates = enrichedEstimates.filter((estimate) =>
+    estimate.estimateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
     estimate.clientName.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[500px]">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -77,12 +77,12 @@ export default function Estimates() {
           title="No estimates found"
           description="Create your first estimate to send quotes to potential clients."
           actionLabel="Create Estimate"
-          onAction={() => console.log("Create estimate")}
+          onAction={() => window.location.href = "/estimates/new"}
         />
       ) : (
         <div className="space-y-3">
           {filteredEstimates.map((estimate) => (
-            <Card key={estimate.id} className="hover-elevate active-elevate-2" data-testid={`card-estimate-${estimate.id}`}>
+            <Card key={estimate.id} className="hover-elevate active-elevate-2" data-testid={`card-estimate-${estimate.estimateNumber}`}>
               <CardContent className="p-6">
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   <div className="flex items-start gap-4 flex-1">
@@ -92,14 +92,14 @@ export default function Estimates() {
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-1 flex-wrap">
                         <Link href={`/estimates/${estimate.id}`}>
-                          <h3 className="font-semibold hover:text-primary">{estimate.id}</h3>
+                          <h3 className="font-semibold hover:text-primary" data-testid={`text-estimate-number-${estimate.estimateNumber}`}>{estimate.estimateNumber}</h3>
                         </Link>
                         <StatusBadge status={estimate.status} type="estimate" />
                       </div>
-                      <p className="text-sm text-muted-foreground mb-2">{estimate.clientName}</p>
+                      <p className="text-sm text-muted-foreground mb-2" data-testid={`text-client-name-${estimate.estimateNumber}`}>{estimate.clientName}</p>
                       <div className="flex items-center gap-4 flex-wrap">
                         <span className="text-xs text-muted-foreground">
-                          Created: {new Date(estimate.date).toLocaleDateString()}
+                          Created: {new Date(estimate.estimateDate).toLocaleDateString()}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           Valid Until: {new Date(estimate.validUntil).toLocaleDateString()}
@@ -110,13 +110,13 @@ export default function Estimates() {
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <p className="text-sm text-muted-foreground mb-1">Amount</p>
-                      <p className="text-2xl font-bold">${estimate.amount.toLocaleString()}</p>
+                      <p className="text-2xl font-bold" data-testid={`text-amount-${estimate.estimateNumber}`}>${parseFloat(estimate.total).toLocaleString()}</p>
                     </div>
-                    {estimate.status === "accepted" && (
-                      <Button variant="outline" size="sm" data-testid={`button-convert-${estimate.id}`}>
+                    <div className="flex gap-2">
+                      <Button variant="default" size="sm" data-testid={`button-convert-${estimate.estimateNumber}`}>
                         Convert to Invoice
                       </Button>
-                    )}
+                    </div>
                   </div>
                 </div>
               </CardContent>

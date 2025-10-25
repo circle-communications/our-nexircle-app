@@ -2,59 +2,51 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search, FileText, Download, Send } from "lucide-react";
+import { Plus, Search, FileText, Download, Send, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Invoice, Client } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 
 export default function Invoices() {
-  //todo: remove mock functionality
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
 
-  const invoices = [
-    {
-      id: "INV-001",
-      clientName: "Acme Corporation",
-      amount: 2500,
-      status: "paid" as const,
-      date: "2024-01-15",
-      dueDate: "2024-02-15",
-    },
-    {
-      id: "INV-002",
-      clientName: "Tech Solutions Inc",
-      amount: 1800,
-      status: "sent" as const,
-      date: "2024-01-20",
-      dueDate: "2024-02-20",
-    },
-    {
-      id: "INV-003",
-      clientName: "Design Studio LLC",
-      amount: 3200,
-      status: "overdue" as const,
-      date: "2023-12-10",
-      dueDate: "2024-01-10",
-    },
-    {
-      id: "INV-004",
-      clientName: "Marketing Pro",
-      amount: 1200,
-      status: "draft" as const,
-      date: "2024-01-25",
-      dueDate: "2024-02-25",
-    },
-  ];
+  const { data: invoices = [], isLoading: loadingInvoices } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices"],
+  });
 
-  const filteredInvoices = invoices.filter((invoice) => {
+  const { data: clients = [], isLoading: loadingClients } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  const isLoading = loadingInvoices || loadingClients;
+
+  const enrichedInvoices = invoices.map(invoice => {
+    const client = clients.find(c => c.id === invoice.clientId);
+    return {
+      ...invoice,
+      clientName: client?.name || "Unknown Client",
+    };
+  });
+
+  const filteredInvoices = enrichedInvoices.filter((invoice) => {
     const matchesSearch =
-      invoice.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      invoice.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       invoice.clientName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesTab = activeTab === "all" || invoice.status === activeTab;
     return matchesSearch && matchesTab;
   });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[500px]">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -99,12 +91,12 @@ export default function Invoices() {
           title="No invoices found"
           description="Create your first invoice to start billing your clients."
           actionLabel="Create Invoice"
-          onAction={() => console.log("Create invoice")}
+          onAction={() => window.location.href = "/invoices/new"}
         />
       ) : (
         <div className="space-y-3">
           {filteredInvoices.map((invoice) => (
-            <Card key={invoice.id} className="hover-elevate active-elevate-2" data-testid={`card-invoice-${invoice.id}`}>
+            <Card key={invoice.id} className="hover-elevate active-elevate-2" data-testid={`card-invoice-${invoice.invoiceNumber}`}>
               <CardContent className="p-6">
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   <div className="flex items-start gap-4 flex-1">
@@ -114,14 +106,14 @@ export default function Invoices() {
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-1 flex-wrap">
                         <Link href={`/invoices/${invoice.id}`}>
-                          <h3 className="font-semibold hover:text-primary">{invoice.id}</h3>
+                          <h3 className="font-semibold hover:text-primary" data-testid={`text-invoice-number-${invoice.invoiceNumber}`}>{invoice.invoiceNumber}</h3>
                         </Link>
                         <StatusBadge status={invoice.status} type="invoice" />
                       </div>
-                      <p className="text-sm text-muted-foreground mb-2">{invoice.clientName}</p>
+                      <p className="text-sm text-muted-foreground mb-2" data-testid={`text-client-name-${invoice.invoiceNumber}`}>{invoice.clientName}</p>
                       <div className="flex items-center gap-4 flex-wrap">
                         <span className="text-xs text-muted-foreground">
-                          Issued: {new Date(invoice.date).toLocaleDateString()}
+                          Issued: {new Date(invoice.invoiceDate).toLocaleDateString()}
                         </span>
                         <span className="text-xs text-muted-foreground">
                           Due: {new Date(invoice.dueDate).toLocaleDateString()}
@@ -132,13 +124,13 @@ export default function Invoices() {
                   <div className="flex items-center gap-4">
                     <div className="text-right">
                       <p className="text-sm text-muted-foreground mb-1">Amount</p>
-                      <p className="text-2xl font-bold">${invoice.amount.toLocaleString()}</p>
+                      <p className="text-2xl font-bold" data-testid={`text-amount-${invoice.invoiceNumber}`}>${parseFloat(invoice.total).toLocaleString()}</p>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="ghost" size="icon" data-testid={`button-download-${invoice.id}`}>
+                      <Button variant="ghost" size="icon" data-testid={`button-download-${invoice.invoiceNumber}`}>
                         <Download className="w-4 h-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" data-testid={`button-send-${invoice.id}`}>
+                      <Button variant="ghost" size="icon" data-testid={`button-send-${invoice.invoiceNumber}`}>
                         <Send className="w-4 h-4" />
                       </Button>
                     </div>

@@ -1,50 +1,53 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, CreditCard, CheckCircle } from "lucide-react";
+import { Plus, Search, CreditCard, CheckCircle, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Payment, Invoice, Client } from "@shared/schema";
 import EmptyState from "@/components/EmptyState";
 
 export default function Payments() {
-  //todo: remove mock functionality
   const [searchQuery, setSearchQuery] = useState("");
 
-  const payments = [
-    {
-      id: "PAY-001",
-      invoiceId: "INV-001",
-      clientName: "Acme Corporation",
-      amount: 2500,
-      method: "Bank Transfer",
-      date: "2024-01-20",
-      status: "completed",
-    },
-    {
-      id: "PAY-002",
-      invoiceId: "INV-002",
-      clientName: "Tech Solutions Inc",
-      amount: 1800,
-      method: "Credit Card",
-      date: "2024-01-22",
-      status: "completed",
-    },
-    {
-      id: "PAY-003",
-      invoiceId: "INV-004",
-      clientName: "Design Studio LLC",
-      amount: 1500,
-      method: "PayPal",
-      date: "2024-01-25",
-      status: "pending",
-    },
-  ];
+  const { data: payments = [], isLoading: loadingPayments } = useQuery<Payment[]>({
+    queryKey: ["/api/payments"],
+  });
 
-  const filteredPayments = payments.filter((payment) =>
-    payment.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    payment.invoiceId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+  const { data: invoices = [], isLoading: loadingInvoices } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices"],
+  });
+
+  const { data: clients = [], isLoading: loadingClients } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  const isLoading = loadingPayments || loadingInvoices || loadingClients;
+
+  const enrichedPayments = payments.map(payment => {
+    const invoice = invoices.find(inv => inv.id === payment.invoiceId);
+    const client = invoice ? clients.find(c => c.id === invoice.clientId) : null;
+    return {
+      ...payment,
+      invoiceNumber: invoice?.invoiceNumber || "N/A",
+      clientName: client?.name || "Unknown Client",
+    };
+  });
+
+  const filteredPayments = enrichedPayments.filter((payment) =>
+    payment.reference?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    payment.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
     payment.clientName.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[500px]">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -80,7 +83,7 @@ export default function Payments() {
           title="No payments recorded"
           description="Record payments received from your clients to track invoice status."
           actionLabel="Record Payment"
-          onAction={() => console.log("Record payment")}
+          onAction={() => window.location.href = "/payments/new"}
         />
       ) : (
         <div className="space-y-3">
@@ -90,43 +93,31 @@ export default function Payments() {
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                   <div className="flex items-start gap-4 flex-1">
                     <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-status-online/10 text-status-online">
-                      {payment.status === "completed" ? (
-                        <CheckCircle className="w-6 h-6" />
-                      ) : (
-                        <CreditCard className="w-6 h-6" />
-                      )}
+                      <CheckCircle className="w-6 h-6" />
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-1 flex-wrap">
-                        <h3 className="font-semibold">{payment.id}</h3>
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-medium ${
-                            payment.status === "completed"
-                              ? "bg-status-online/10 text-status-online"
-                              : "bg-status-away/10 text-status-away"
-                          }`}
-                        >
-                          {payment.status}
-                        </span>
+                        <h3 className="font-semibold" data-testid={`text-invoice-number-${payment.invoiceNumber}`}>{payment.invoiceNumber}</h3>
                       </div>
-                      <p className="text-sm text-muted-foreground mb-2">
-                        {payment.clientName} • Invoice {payment.invoiceId}
-                      </p>
+                      <p className="text-sm text-muted-foreground mb-2" data-testid={`text-client-name-${payment.invoiceNumber}`}>{payment.clientName}</p>
                       <div className="flex items-center gap-4 flex-wrap">
                         <span className="text-xs text-muted-foreground">
-                          {new Date(payment.date).toLocaleDateString()}
+                          {new Date(payment.paymentDate).toLocaleDateString()}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          via {payment.method}
+                          {payment.paymentMethod}
                         </span>
+                        {payment.reference && (
+                          <span className="text-xs text-muted-foreground">
+                            Ref: {payment.reference}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="text-sm text-muted-foreground mb-1">Amount</p>
-                    <p className="text-2xl font-bold text-status-online">
-                      +${payment.amount.toLocaleString()}
-                    </p>
+                    <p className="text-2xl font-bold" data-testid={`text-amount-${payment.invoiceNumber}`}>${parseFloat(payment.amount).toLocaleString()}</p>
                   </div>
                 </div>
               </CardContent>

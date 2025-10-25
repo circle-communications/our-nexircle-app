@@ -1,46 +1,32 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, DollarSign } from "lucide-react";
+import { Plus, Search, DollarSign, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { Expense } from "@shared/schema";
 import EmptyState from "@/components/EmptyState";
 
 export default function Expenses() {
-  //todo: remove mock functionality
   const [searchQuery, setSearchQuery] = useState("");
 
-  const expenses = [
-    {
-      id: "EXP-001",
-      category: "Software",
-      vendor: "Adobe Inc",
-      amount: 79.99,
-      date: "2024-01-15",
-      description: "Creative Cloud subscription",
-    },
-    {
-      id: "EXP-002",
-      category: "Office Supplies",
-      vendor: "Office Depot",
-      amount: 156.50,
-      date: "2024-01-18",
-      description: "Printer paper and ink cartridges",
-    },
-    {
-      id: "EXP-003",
-      category: "Marketing",
-      vendor: "Google Ads",
-      amount: 500,
-      date: "2024-01-20",
-      description: "January advertising campaign",
-    },
-  ];
+  const { data: expenses = [], isLoading } = useQuery<Expense[]>({
+    queryKey: ["/api/expenses"],
+  });
 
   const filteredExpenses = expenses.filter((expense) =>
     expense.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    expense.vendor.toLowerCase().includes(searchQuery.toLowerCase())
+    (expense.vendor && expense.vendor.toLowerCase().includes(searchQuery.toLowerCase()))
   );
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-[500px]">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -76,7 +62,7 @@ export default function Expenses() {
           title="No expenses recorded"
           description="Start tracking your business expenses for better financial management."
           actionLabel="Record Expense"
-          onAction={() => console.log("Record expense")}
+          onAction={() => window.location.href = "/expenses/new"}
         />
       ) : (
         <div className="space-y-3">
@@ -90,25 +76,24 @@ export default function Expenses() {
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-1 flex-wrap">
-                        <h3 className="font-semibold">{expense.id}</h3>
-                        <span className="px-3 py-1 rounded-full text-xs font-medium bg-muted">
-                          {expense.category}
-                        </span>
+                        <h3 className="font-semibold" data-testid={`text-category-${expense.category}`}>{expense.category}</h3>
                       </div>
-                      <p className="text-sm text-muted-foreground mb-2">{expense.vendor}</p>
-                      <p className="text-sm text-muted-foreground">{expense.description}</p>
+                      {expense.vendor && (
+                        <p className="text-sm text-muted-foreground mb-2" data-testid={`text-vendor-${expense.category}`}>{expense.vendor}</p>
+                      )}
+                      {expense.description && (
+                        <p className="text-sm text-muted-foreground">{expense.description}</p>
+                      )}
                       <div className="flex items-center gap-4 mt-2">
                         <span className="text-xs text-muted-foreground">
-                          {new Date(expense.date).toLocaleDateString()}
+                          {new Date(expense.expenseDate).toLocaleDateString()}
                         </span>
                       </div>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="text-sm text-muted-foreground mb-1">Amount</p>
-                    <p className="text-2xl font-bold text-destructive">
-                      -${expense.amount.toLocaleString()}
-                    </p>
+                    <p className="text-2xl font-bold text-destructive" data-testid={`text-amount-${expense.category}`}>${parseFloat(expense.amount).toLocaleString()}</p>
                   </div>
                 </div>
               </CardContent>
