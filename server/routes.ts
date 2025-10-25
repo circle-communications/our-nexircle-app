@@ -19,6 +19,17 @@ async function getEnabledEmailIntegrations() {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  app.get("/api/users", async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      // Don't send password hashes to frontend
+      const sanitizedUsers = users.map(({ password, ...user }) => user);
+      res.json(sanitizedUsers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
   app.get("/api/clients", async (req, res) => {
     try {
       const clients = await storage.getAllClients();

@@ -25,6 +25,7 @@ import RecurringInvoices from "@/pages/RecurringInvoices";
 import RecurringInvoiceForm from "@/pages/RecurringInvoiceForm";
 import DeliveryNotes from "@/pages/DeliveryNotes";
 import DeliveryNoteForm from "@/pages/DeliveryNoteForm";
+import DeliveryNoteDetail from "@/pages/DeliveryNoteDetail";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
@@ -214,9 +215,15 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
-      <Route path="/delivery-notes/:id">
+      <Route path="/delivery-notes/:id/edit">
         <AuthenticatedLayout>
           <DeliveryNoteForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/delivery-notes/:id">
+        <AuthenticatedLayout>
+          <DeliveryNoteDetail />
         </AuthenticatedLayout>
       </Route>
       

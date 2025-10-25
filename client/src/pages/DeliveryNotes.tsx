@@ -77,9 +77,11 @@ export default function DeliveryNotes() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full md:w-auto">
           <TabsList>
             <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
-            <TabsTrigger value="pending" data-testid="tab-pending">Pending</TabsTrigger>
-            <TabsTrigger value="in_transit" data-testid="tab-in-transit">In Transit</TabsTrigger>
+            <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
+            <TabsTrigger value="dispatched" data-testid="tab-dispatched">Dispatched</TabsTrigger>
+            <TabsTrigger value="out_for_delivery" data-testid="tab-out-for-delivery">Out for Delivery</TabsTrigger>
             <TabsTrigger value="delivered" data-testid="tab-delivered">Delivered</TabsTrigger>
+            <TabsTrigger value="returned" data-testid="tab-returned">Returned</TabsTrigger>
             <TabsTrigger value="cancelled" data-testid="tab-cancelled">Cancelled</TabsTrigger>
           </TabsList>
         </Tabs>

@@ -45,6 +45,14 @@ export default function DeliveryNoteForm() {
     queryKey: ["/api/items"],
   });
 
+  const { data: users = [] } = useQuery<any[]>({
+    queryKey: ["/api/users"],
+  });
+
+  const { data: invoices = [] } = useQuery<any[]>({
+    queryKey: ["/api/invoices"],
+  });
+
   const [lineItems, setLineItems] = useState<DeliveryLineItem[]>([
     { 
       id: "1", 
@@ -64,8 +72,11 @@ export default function DeliveryNoteForm() {
     deliveryNoteNumber: "DN-" + Date.now(),
     clientId: "",
     invoiceId: "",
+    salesOrderId: "",
+    assignedTo: "",
+    warehouseId: "",
     deliveryDate: new Date().toISOString().split("T")[0],
-    status: "pending" as "pending" | "in_transit" | "delivered" | "cancelled",
+    status: "draft" as "draft" | "dispatched" | "out_for_delivery" | "delivered" | "returned" | "cancelled",
     deliveryAddress: "",
     contactPerson: "",
     contactPhone: "",
@@ -92,6 +103,9 @@ export default function DeliveryNoteForm() {
         deliveryNoteNumber: deliveryNote.deliveryNoteNumber,
         clientId: deliveryNote.clientId,
         invoiceId: deliveryNote.invoiceId || "",
+        salesOrderId: deliveryNote.salesOrderId || "",
+        assignedTo: deliveryNote.assignedTo || "",
+        warehouseId: deliveryNote.warehouseId || "",
         deliveryDate: new Date(deliveryNote.deliveryDate).toISOString().split("T")[0],
         status: deliveryNote.status,
         deliveryAddress: deliveryNote.deliveryAddress,
@@ -136,6 +150,54 @@ export default function DeliveryNoteForm() {
       }
     }
   }, [formData.clientId, clients, isEditing]);
+
+  // Auto-fill from selected invoice
+  const handleInvoiceSelect = async (invoiceId: string) => {
+    if (!invoiceId) {
+      setFormData({ ...formData, invoiceId: "" });
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/invoices/${invoiceId}`);
+      if (response.ok) {
+        const invoiceData = await response.json();
+        
+        setFormData({
+          ...formData,
+          invoiceId,
+          clientId: invoiceData.invoice.clientId,
+          deliveryNoteNumber: `DN-${invoiceData.invoice.invoiceNumber}-${Date.now()}`,
+        });
+
+        if (invoiceData.items && invoiceData.items.length > 0) {
+          setLineItems(invoiceData.items.map((item: any, index: number) => ({
+            id: (index + 1).toString(),
+            itemId: item.itemId || "",
+            itemName: item.itemName,
+            description: item.description || "",
+            quantityOrdered: parseFloat(item.quantity || 0),
+            quantityDelivered: parseFloat(item.quantity || 0),
+            unit: item.unit || "unit",
+            serialNumbers: [],
+            batchNumber: "",
+            remarks: "",
+          })));
+        }
+        
+        toast({
+          title: "Invoice loaded",
+          description: `Auto-filled delivery note from invoice ${invoiceData.invoice.invoiceNumber}`,
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to load invoice data",
+        variant: "destructive",
+      });
+    }
+  };
 
   const addLineItem = () => {
     setLineItems([
@@ -251,6 +313,9 @@ export default function DeliveryNoteForm() {
       deliveryNoteNumber: formData.deliveryNoteNumber,
       clientId: formData.clientId,
       invoiceId: formData.invoiceId || null,
+      salesOrderId: formData.salesOrderId || null,
+      assignedTo: formData.assignedTo || null,
+      warehouseId: formData.warehouseId || null,
       deliveryDate: new Date(formData.deliveryDate).toISOString(),
       status: formData.status,
       deliveryAddress: formData.deliveryAddress,
@@ -265,6 +330,7 @@ export default function DeliveryNoteForm() {
       driverPhone: formData.driverPhone || null,
       notes: formData.notes || null,
       specialInstructions: formData.specialInstructions || null,
+      totalItems: lineItems.reduce((sum, item) => sum + item.quantityDelivered, 0).toString(),
     };
 
     const itemsData = lineItems.map(item => ({
@@ -334,6 +400,22 @@ export default function DeliveryNoteForm() {
                 </div>
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="invoice">Auto-Generate from Invoice (Optional)</Label>
+                <Select value={formData.invoiceId} onValueChange={handleInvoiceSelect}>
+                  <SelectTrigger id="invoice" data-testid="select-invoice">
+                    <SelectValue placeholder="Select invoice to auto-fill items" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {invoices.map((invoice: any) => (
+                      <SelectItem key={invoice.id} value={invoice.id}>
+                        {invoice.invoiceNumber} - {invoice.total}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="client">Client</Label>
@@ -357,12 +439,42 @@ export default function DeliveryNoteForm() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="pending">Pending</SelectItem>
-                      <SelectItem value="in_transit">In Transit</SelectItem>
+                      <SelectItem value="draft">Draft</SelectItem>
+                      <SelectItem value="dispatched">Dispatched</SelectItem>
+                      <SelectItem value="out_for_delivery">Out for Delivery</SelectItem>
                       <SelectItem value="delivered">Delivered</SelectItem>
+                      <SelectItem value="returned">Returned</SelectItem>
                       <SelectItem value="cancelled">Cancelled</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="assignedTo">Assign Driver/Delivery Rep</Label>
+                  <Select value={formData.assignedTo} onValueChange={(value) => setFormData({ ...formData, assignedTo: value })}>
+                    <SelectTrigger id="assignedTo" data-testid="select-driver">
+                      <SelectValue placeholder="Select driver" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {users.map((user: any) => (
+                        <SelectItem key={user.id} value={user.id}>
+                          {user.username}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="warehouseId">Warehouse</Label>
+                  <Input
+                    id="warehouseId"
+                    value={formData.warehouseId}
+                    onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
+                    placeholder="Warehouse location"
+                    data-testid="input-warehouse"
+                  />
                 </div>
               </div>
 
