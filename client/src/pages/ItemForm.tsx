@@ -11,29 +11,56 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { InsertItem } from "@shared/schema";
 
 export default function ItemForm() {
   const { toast } = useToast();
-  const [formData, setFormData] = useState({
+  const [, setLocation] = useLocation();
+  const [formData, setFormData] = useState<InsertItem>({
     name: "",
     sku: "",
     description: "",
     category: "",
-    unitCost: "",
+    unitCost: "0.00",
     taxRate: "10",
     quantityType: "unit",
   });
 
+  const createItemMutation = useMutation({
+    mutationFn: async (data: InsertItem) => {
+      const response = await fetch("/api/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Failed to create item");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/items"] });
+      toast({
+        title: "Item created",
+        description: "New item has been added to your catalog.",
+      });
+      setLocation("/items");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create item. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Form submitted:", formData);
-    toast({
-      title: "Item created",
-      description: "New item has been added to your catalog.",
-    });
+    createItemMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -78,7 +105,7 @@ export default function ItemForm() {
                 <Input
                   id="sku"
                   name="sku"
-                  value={formData.sku}
+                  value={formData.sku || ""}
                   onChange={handleChange}
                   placeholder="WEB-001"
                   data-testid="input-sku"
@@ -91,7 +118,7 @@ export default function ItemForm() {
               <Textarea
                 id="description"
                 name="description"
-                value={formData.description}
+                value={formData.description || ""}
                 onChange={handleChange}
                 placeholder="Professional website design and development services"
                 rows={3}
@@ -103,7 +130,7 @@ export default function ItemForm() {
               <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>
                 <Select
-                  value={formData.category}
+                  value={formData.category || ""}
                   onValueChange={(value) => setFormData({ ...formData, category: value })}
                 >
                   <SelectTrigger data-testid="select-category">
@@ -120,7 +147,7 @@ export default function ItemForm() {
               <div className="space-y-2">
                 <Label htmlFor="quantityType">Quantity Type</Label>
                 <Select
-                  value={formData.quantityType}
+                  value={formData.quantityType || "unit"}
                   onValueChange={(value) => setFormData({ ...formData, quantityType: value })}
                 >
                   <SelectTrigger data-testid="select-quantity-type">
@@ -158,7 +185,7 @@ export default function ItemForm() {
                   id="taxRate"
                   name="taxRate"
                   type="number"
-                  value={formData.taxRate}
+                  value={formData.taxRate || "0"}
                   onChange={handleChange}
                   placeholder="10"
                   step="0.01"
@@ -175,8 +202,8 @@ export default function ItemForm() {
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                Create Item
+              <Button type="submit" disabled={createItemMutation.isPending} data-testid="button-submit">
+                {createItemMutation.isPending ? "Creating..." : "Create Item"}
               </Button>
             </div>
           </CardContent>

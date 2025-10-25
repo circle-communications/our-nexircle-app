@@ -5,43 +5,41 @@ import { Plus, Search, Package } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import EmptyState from "@/components/EmptyState";
+import { useQuery } from "@tanstack/react-query";
+import type { Item } from "@shared/schema";
 
 export default function Items() {
-  //todo: remove mock functionality
   const [searchQuery, setSearchQuery] = useState("");
-  const items = [
-    {
-      id: "1",
-      name: "Web Design Services",
-      sku: "WEB-001",
-      description: "Professional website design and development",
-      unitCost: 1500,
-      taxRate: 10,
-      category: "Services",
-    },
-    {
-      id: "2",
-      name: "SEO Optimization",
-      sku: "SEO-001",
-      description: "Search engine optimization package",
-      unitCost: 800,
-      taxRate: 10,
-      category: "Services",
-    },
-    {
-      id: "3",
-      name: "Hosting - Annual",
-      sku: "HOST-001",
-      description: "Annual web hosting service",
-      unitCost: 240,
-      taxRate: 10,
-      category: "Subscription",
-    },
-  ];
+
+  const { data: items = [], isLoading } = useQuery<Item[]>({
+    queryKey: ["/api/items"],
+  });
 
   const filteredItems = items.filter((item) =>
     item.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold mb-2">Items</h1>
+            <p className="text-muted-foreground">Manage your products and services catalog</p>
+          </div>
+        </div>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}>
+              <CardContent className="p-4">
+                <div className="h-16 bg-muted animate-pulse rounded" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -110,7 +108,7 @@ export default function Items() {
                     </div>
                     <div className="text-right">
                       <p className="text-sm text-muted-foreground mb-1">Unit Price</p>
-                      <p className="text-2xl font-bold">${item.unitCost.toLocaleString()}</p>
+                      <p className="text-2xl font-bold">${parseFloat(item.unitCost).toLocaleString()}</p>
                     </div>
                   </div>
                 </CardContent>

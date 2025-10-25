@@ -6,43 +6,43 @@ import { Link } from "wouter";
 import { useState } from "react";
 import EmptyState from "@/components/EmptyState";
 import { Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { Client } from "@shared/schema";
 
 export default function Clients() {
-  //todo: remove mock functionality
   const [searchQuery, setSearchQuery] = useState("");
-  const clients = [
-    {
-      id: "1",
-      name: "Acme Corporation",
-      company: "Acme Corp",
-      email: "contact@acme.com",
-      phone: "+1 (555) 123-4567",
-      totalInvoices: 24,
-      totalRevenue: 45000,
-    },
-    {
-      id: "2",
-      name: "Tech Solutions Inc",
-      company: "Tech Solutions",
-      email: "hello@techsol.com",
-      phone: "+1 (555) 234-5678",
-      totalInvoices: 18,
-      totalRevenue: 32000,
-    },
-    {
-      id: "3",
-      name: "Design Studio LLC",
-      company: "Design Studio",
-      email: "info@designstudio.com",
-      phone: "+1 (555) 345-6789",
-      totalInvoices: 12,
-      totalRevenue: 28000,
-    },
-  ];
+  
+  const { data: clients = [], isLoading } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
 
   const filteredClients = clients.filter((client) =>
     client.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold mb-2">Clients</h1>
+            <p className="text-muted-foreground">Manage your client relationships</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <Card key={i}>
+              <CardContent className="p-6 space-y-4">
+                <div className="h-20 bg-muted animate-pulse rounded" />
+                <div className="h-10 bg-muted animate-pulse rounded" />
+                <div className="h-10 bg-muted animate-pulse rounded" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -106,21 +106,17 @@ export default function Clients() {
                       <Mail className="w-4 h-4" />
                       {client.email}
                     </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Phone className="w-4 h-4" />
-                      {client.phone}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Invoices</p>
-                      <p className="font-semibold">{client.totalInvoices}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-muted-foreground">Revenue</p>
-                      <p className="font-semibold">${client.totalRevenue.toLocaleString()}</p>
-                    </div>
+                    {client.phone && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Phone className="w-4 h-4" />
+                        {client.phone}
+                      </div>
+                    )}
+                    {client.city && client.country && (
+                      <div className="text-sm text-muted-foreground">
+                        {client.city}, {client.country}
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>

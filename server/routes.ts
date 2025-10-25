@@ -1,13 +1,449 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema } from "@shared/schema";
+import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  app.get("/api/clients", async (req, res) => {
+    try {
+      const clients = await storage.getAllClients();
+      res.json(clients);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch clients" });
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  app.get("/api/clients/:id", async (req, res) => {
+    try {
+      const client = await storage.getClient(req.params.id);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      res.json(client);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch client" });
+    }
+  });
+
+  app.post("/api/clients", async (req, res) => {
+    try {
+      const validatedData = insertClientSchema.parse(req.body);
+      const client = await storage.createClient(validatedData);
+      res.status(201).json(client);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create client" });
+    }
+  });
+
+  app.put("/api/clients/:id", async (req, res) => {
+    try {
+      const validatedData = insertClientSchema.partial().parse(req.body);
+      const client = await storage.updateClient(req.params.id, validatedData);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      res.json(client);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update client" });
+    }
+  });
+
+  app.delete("/api/clients/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteClient(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete client" });
+    }
+  });
+
+  app.get("/api/items", async (req, res) => {
+    try {
+      const items = await storage.getAllItems();
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch items" });
+    }
+  });
+
+  app.get("/api/items/:id", async (req, res) => {
+    try {
+      const item = await storage.getItem(req.params.id);
+      if (!item) {
+        return res.status(404).json({ error: "Item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch item" });
+    }
+  });
+
+  app.post("/api/items", async (req, res) => {
+    try {
+      const validatedData = insertItemSchema.parse(req.body);
+      const item = await storage.createItem(validatedData);
+      res.status(201).json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create item" });
+    }
+  });
+
+  app.put("/api/items/:id", async (req, res) => {
+    try {
+      const validatedData = insertItemSchema.partial().parse(req.body);
+      const item = await storage.updateItem(req.params.id, validatedData);
+      if (!item) {
+        return res.status(404).json({ error: "Item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update item" });
+    }
+  });
+
+  app.delete("/api/items/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteItem(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Item not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete item" });
+    }
+  });
+
+  app.get("/api/invoices", async (req, res) => {
+    try {
+      const invoices = await storage.getAllInvoices();
+      res.json(invoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  app.get("/api/invoices/stats", async (req, res) => {
+    try {
+      const stats = await storage.getInvoiceStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoice stats" });
+    }
+  });
+
+  app.get("/api/invoices/:id", async (req, res) => {
+    try {
+      const invoiceWithItems = await storage.getInvoiceWithItems(req.params.id);
+      if (!invoiceWithItems) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      res.json(invoiceWithItems);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoice" });
+    }
+  });
+
+  app.post("/api/invoices", async (req, res) => {
+    try {
+      const { items, ...invoiceData } = req.body;
+      const validatedInvoice = insertInvoiceSchema.parse(invoiceData);
+      
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Invoice must have at least one item" });
+      }
+
+      const invoice = await storage.createInvoice(validatedInvoice, items);
+      res.status(201).json(invoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create invoice" });
+    }
+  });
+
+  app.put("/api/invoices/:id", async (req, res) => {
+    try {
+      const validatedData = insertInvoiceSchema.partial().parse(req.body);
+      const invoice = await storage.updateInvoice(req.params.id, validatedData);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      res.json(invoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update invoice" });
+    }
+  });
+
+  app.delete("/api/invoices/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteInvoice(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete invoice" });
+    }
+  });
+
+  app.get("/api/estimates", async (req, res) => {
+    try {
+      const estimates = await storage.getAllEstimates();
+      res.json(estimates);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch estimates" });
+    }
+  });
+
+  app.get("/api/estimates/:id", async (req, res) => {
+    try {
+      const estimateWithItems = await storage.getEstimateWithItems(req.params.id);
+      if (!estimateWithItems) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+      res.json(estimateWithItems);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch estimate" });
+    }
+  });
+
+  app.post("/api/estimates", async (req, res) => {
+    try {
+      const { items, ...estimateData } = req.body;
+      const validatedEstimate = insertEstimateSchema.parse(estimateData);
+      
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Estimate must have at least one item" });
+      }
+
+      const estimate = await storage.createEstimate(validatedEstimate, items);
+      res.status(201).json(estimate);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create estimate" });
+    }
+  });
+
+  app.put("/api/estimates/:id", async (req, res) => {
+    try {
+      const validatedData = insertEstimateSchema.partial().parse(req.body);
+      const estimate = await storage.updateEstimate(req.params.id, validatedData);
+      if (!estimate) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+      res.json(estimate);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update estimate" });
+    }
+  });
+
+  app.delete("/api/estimates/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteEstimate(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete estimate" });
+    }
+  });
+
+  app.post("/api/estimates/:id/convert", async (req, res) => {
+    try {
+      const { invoiceData, invoiceItems } = req.body;
+      const validatedInvoice = insertInvoiceSchema.parse(invoiceData);
+      
+      if (!invoiceItems || !Array.isArray(invoiceItems) || invoiceItems.length === 0) {
+        return res.status(400).json({ error: "Invoice must have at least one item" });
+      }
+
+      const invoice = await storage.convertEstimateToInvoice(req.params.id, validatedInvoice, invoiceItems);
+      res.status(201).json(invoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to convert estimate to invoice" });
+    }
+  });
+
+  app.get("/api/payments", async (req, res) => {
+    try {
+      const payments = await storage.getAllPayments();
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.get("/api/invoices/:id/payments", async (req, res) => {
+    try {
+      const payments = await storage.getPaymentsByInvoice(req.params.id);
+      res.json(payments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.post("/api/payments", async (req, res) => {
+    try {
+      const validatedData = insertPaymentSchema.parse(req.body);
+      const payment = await storage.createPayment(validatedData);
+      res.status(201).json(payment);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create payment" });
+    }
+  });
+
+  app.delete("/api/payments/:id", async (req, res) => {
+    try {
+      const success = await storage.deletePayment(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete payment" });
+    }
+  });
+
+  app.get("/api/expenses", async (req, res) => {
+    try {
+      const expenses = await storage.getAllExpenses();
+      res.json(expenses);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expenses" });
+    }
+  });
+
+  app.get("/api/expenses/stats", async (req, res) => {
+    try {
+      const stats = await storage.getExpenseStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense stats" });
+    }
+  });
+
+  app.get("/api/expenses/:id", async (req, res) => {
+    try {
+      const expense = await storage.getExpense(req.params.id);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      res.json(expense);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense" });
+    }
+  });
+
+  app.post("/api/expenses", async (req, res) => {
+    try {
+      const validatedData = insertExpenseSchema.parse(req.body);
+      const expense = await storage.createExpense(validatedData);
+      res.status(201).json(expense);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create expense" });
+    }
+  });
+
+  app.put("/api/expenses/:id", async (req, res) => {
+    try {
+      const validatedData = insertExpenseSchema.partial().parse(req.body);
+      const expense = await storage.updateExpense(req.params.id, validatedData);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      res.json(expense);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update expense" });
+    }
+  });
+
+  app.delete("/api/expenses/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteExpense(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete expense" });
+    }
+  });
+
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const [invoiceStats, expenseStats] = await Promise.all([
+        storage.getInvoiceStats(),
+        storage.getExpenseStats()
+      ]);
+
+      res.json({
+        invoices: invoiceStats,
+        expenses: expenseStats
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  app.get("/api/recurring-invoices", async (req, res) => {
+    try {
+      const recurringInvoices = await storage.getAllRecurringInvoices();
+      res.json(recurringInvoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recurring invoices" });
+    }
+  });
+
+  app.get("/api/recurring-invoices/:id", async (req, res) => {
+    try {
+      const recurringInvoice = await storage.getRecurringInvoice(req.params.id);
+      if (!recurringInvoice) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      res.json(recurringInvoice);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recurring invoice" });
+    }
+  });
 
   const httpServer = createServer(app);
 

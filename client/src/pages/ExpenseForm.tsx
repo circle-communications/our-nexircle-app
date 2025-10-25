@@ -11,32 +11,62 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { InsertExpense } from "@shared/schema";
 
 export default function ExpenseForm() {
   const { toast } = useToast();
-  const [formData, setFormData] = useState({
+  const [, setLocation] = useLocation();
+  const [formData, setFormData] = useState<InsertExpense>({
     category: "",
     vendor: "",
-    amount: "",
-    expenseDate: new Date().toISOString().split("T")[0],
+    amount: "0.00",
+    expenseDate: new Date(),
     description: "",
     billNumber: "",
+    attachment: "",
+  });
+
+  const createExpenseMutation = useMutation({
+    mutationFn: async (data: InsertExpense) => {
+      const response = await fetch("/api/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Failed to create expense");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      toast({
+        title: "Expense recorded",
+        description: "Expense has been successfully added to your records.",
+      });
+      setLocation("/expenses");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to record expense. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Expense recorded:", formData);
-    toast({
-      title: "Expense recorded",
-      description: "Expense has been successfully added to your records.",
-    });
+    createExpenseMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const value = e.target.type === "date" ? new Date(e.target.value) : e.target.value;
+    setFormData({ ...formData, [e.target.name]: value });
   };
 
   return (
@@ -117,7 +147,7 @@ export default function ExpenseForm() {
                   id="expenseDate"
                   name="expenseDate"
                   type="date"
-                  value={formData.expenseDate}
+                  value={formData.expenseDate instanceof Date ? formData.expenseDate.toISOString().split("T")[0] : ""}
                   onChange={handleChange}
                   required
                   data-testid="input-expense-date"
@@ -130,7 +160,7 @@ export default function ExpenseForm() {
               <Input
                 id="billNumber"
                 name="billNumber"
-                value={formData.billNumber}
+                value={formData.billNumber || ""}
                 onChange={handleChange}
                 placeholder="Receipt or invoice number"
                 data-testid="input-bill-number"
@@ -151,27 +181,14 @@ export default function ExpenseForm() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="attachment">Attach Receipt (Optional)</Label>
-              <Input
-                id="attachment"
-                type="file"
-                accept="image/*,.pdf"
-                data-testid="input-attachment"
-              />
-              <p className="text-xs text-muted-foreground">
-                Upload a photo or PDF of your receipt
-              </p>
-            </div>
-
             <div className="flex justify-end gap-3 pt-6 border-t">
               <Link href="/expenses">
                 <Button variant="outline" type="button" data-testid="button-cancel">
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                Record Expense
+              <Button type="submit" disabled={createExpenseMutation.isPending} data-testid="button-submit">
+                {createExpenseMutation.isPending ? "Recording..." : "Record Expense"}
               </Button>
             </div>
           </CardContent>

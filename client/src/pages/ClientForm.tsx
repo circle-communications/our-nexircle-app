@@ -4,32 +4,62 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { InsertClient } from "@shared/schema";
 
 export default function ClientForm() {
   const { toast } = useToast();
-  const [formData, setFormData] = useState({
+  const [, setLocation] = useLocation();
+  const [formData, setFormData] = useState<InsertClient>({
     name: "",
     company: "",
     email: "",
     phone: "",
-    address: "",
+    gstNumber: "",
+    billingAddress: "",
+    shippingAddress: "",
     city: "",
     state: "",
     zipCode: "",
     country: "",
-    taxId: "",
+    website: "",
+    notes: "",
+  });
+
+  const createClientMutation = useMutation({
+    mutationFn: async (data: InsertClient) => {
+      const response = await fetch("/api/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Failed to create client");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      toast({
+        title: "Client created",
+        description: "New client has been added successfully.",
+      });
+      setLocation("/clients");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create client. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Form submitted:", formData);
-    toast({
-      title: "Client created",
-      description: "New client has been added successfully.",
-    });
+    createClientMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -70,14 +100,13 @@ export default function ClientForm() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="company">Company Name *</Label>
+                <Label htmlFor="company">Company Name</Label>
                 <Input
                   id="company"
                   name="company"
-                  value={formData.company}
+                  value={formData.company || ""}
                   onChange={handleChange}
                   placeholder="Acme Corporation"
-                  required
                   data-testid="input-company-name"
                 />
               </div>
@@ -102,7 +131,7 @@ export default function ClientForm() {
                 <Input
                   id="phone"
                   name="phone"
-                  value={formData.phone}
+                  value={formData.phone || ""}
                   onChange={handleChange}
                   placeholder="+1 (555) 123-4567"
                   data-testid="input-phone"
@@ -111,77 +140,117 @@ export default function ClientForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Textarea
-                id="address"
-                name="address"
-                value={formData.address}
+              <Label htmlFor="gstNumber">GST / VAT Number</Label>
+              <Input
+                id="gstNumber"
+                name="gstNumber"
+                value={formData.gstNumber || ""}
                 onChange={handleChange}
-                placeholder="123 Main Street"
-                rows={2}
-                data-testid="input-address"
+                placeholder="GST123456789"
+                data-testid="input-gst-number"
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="billingAddress">Billing Address</Label>
+              <Textarea
+                id="billingAddress"
+                name="billingAddress"
+                value={formData.billingAddress || ""}
+                onChange={handleChange}
+                placeholder="123 Main Street"
+                rows={2}
+                data-testid="input-billing-address"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="shippingAddress">Shipping Address</Label>
+              <Textarea
+                id="shippingAddress"
+                name="shippingAddress"
+                value={formData.shippingAddress || ""}
+                onChange={handleChange}
+                placeholder="123 Main Street"
+                rows={2}
+                data-testid="input-shipping-address"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="city">City</Label>
                 <Input
                   id="city"
                   name="city"
-                  value={formData.city}
+                  value={formData.city || ""}
                   onChange={handleChange}
                   placeholder="New York"
                   data-testid="input-city"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="state">State/Province</Label>
+                <Label htmlFor="state">State / Province</Label>
                 <Input
                   id="state"
                   name="state"
-                  value={formData.state}
+                  value={formData.state || ""}
                   onChange={handleChange}
                   placeholder="NY"
                   data-testid="input-state"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="zipCode">ZIP Code</Label>
-                <Input
-                  id="zipCode"
-                  name="zipCode"
-                  value={formData.zipCode}
-                  onChange={handleChange}
-                  placeholder="10001"
-                  data-testid="input-zipcode"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
+                <Label htmlFor="zipCode">ZIP / Postal Code</Label>
+                <Input
+                  id="zipCode"
+                  name="zipCode"
+                  value={formData.zipCode || ""}
+                  onChange={handleChange}
+                  placeholder="10001"
+                  data-testid="input-zip-code"
+                />
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="country">Country</Label>
                 <Input
                   id="country"
                   name="country"
-                  value={formData.country}
+                  value={formData.country || ""}
                   onChange={handleChange}
                   placeholder="United States"
                   data-testid="input-country"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="taxId">Tax ID / GST Number</Label>
-                <Input
-                  id="taxId"
-                  name="taxId"
-                  value={formData.taxId}
-                  onChange={handleChange}
-                  placeholder="XX-XXXXXXX"
-                  data-testid="input-tax-id"
-                />
-              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="website">Website</Label>
+              <Input
+                id="website"
+                name="website"
+                type="url"
+                value={formData.website || ""}
+                onChange={handleChange}
+                placeholder="https://www.example.com"
+                data-testid="input-website"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="notes">Notes</Label>
+              <Textarea
+                id="notes"
+                name="notes"
+                value={formData.notes || ""}
+                onChange={handleChange}
+                placeholder="Additional notes about the client..."
+                rows={3}
+                data-testid="input-notes"
+              />
             </div>
 
             <div className="flex justify-end gap-3 pt-6 border-t">
@@ -190,8 +259,8 @@ export default function ClientForm() {
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                Create Client
+              <Button type="submit" disabled={createClientMutation.isPending} data-testid="button-submit">
+                {createClientMutation.isPending ? "Creating..." : "Create Client"}
               </Button>
             </div>
           </CardContent>

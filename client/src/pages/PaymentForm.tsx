@@ -11,33 +11,73 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { InsertPayment, Invoice } from "@shared/schema";
 
 export default function PaymentForm() {
   const { toast } = useToast();
-  const [formData, setFormData] = useState({
-    invoice: "",
-    amount: "",
-    paymentDate: new Date().toISOString().split("T")[0],
-    paymentMethod: "",
+  const [, setLocation] = useLocation();
+  const [formData, setFormData] = useState<InsertPayment>({
+    invoiceId: "",
+    amount: "0.00",
+    paymentDate: new Date(),
+    paymentMethod: "bank_transfer",
     reference: "",
     notes: "",
   });
 
+  const { data: invoices = [] } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices"],
+  });
+
+  const unpaidInvoices = invoices.filter(inv => 
+    inv.status !== 'paid' && inv.status !== 'cancelled'
+  );
+
+  const createPaymentMutation = useMutation({
+    mutationFn: async (data: InsertPayment) => {
+      const response = await fetch("/api/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) throw new Error("Failed to record payment");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
+      toast({
+        title: "Payment recorded",
+        description: "Payment has been successfully recorded and invoice status updated.",
+      });
+      setLocation("/payments");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to record payment. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Payment recorded:", formData);
-    toast({
-      title: "Payment recorded",
-      description: "Payment has been successfully recorded and invoice status updated.",
-    });
+    createPaymentMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const value = e.target.type === "date" ? new Date(e.target.value) : e.target.value;
+    setFormData({ ...formData, [e.target.name]: value });
   };
+
+  const selectedInvoice = invoices.find(inv => inv.id === formData.invoiceId);
 
   return (
     <div className="space-y-6">
@@ -54,116 +94,147 @@ export default function PaymentForm() {
       </div>
 
       <form onSubmit={handleSubmit}>
-        <Card>
-          <CardHeader>
-            <CardTitle>Payment Information</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="invoice">Invoice *</Label>
-                <Select
-                  value={formData.invoice}
-                  onValueChange={(value) => setFormData({ ...formData, invoice: value })}
-                >
-                  <SelectTrigger data-testid="select-invoice">
-                    <SelectValue placeholder="Select invoice" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="inv-001">INV-001 - Acme Corp ($2,500)</SelectItem>
-                    <SelectItem value="inv-002">INV-002 - Tech Solutions ($1,800)</SelectItem>
-                    <SelectItem value="inv-003">INV-003 - Design Studio ($3,200)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="amount">Amount Received *</Label>
-                <Input
-                  id="amount"
-                  name="amount"
-                  type="number"
-                  value={formData.amount}
-                  onChange={handleChange}
-                  placeholder="0.00"
-                  step="0.01"
-                  min="0"
-                  required
-                  data-testid="input-amount"
-                />
-              </div>
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="invoiceId">Invoice *</Label>
+                    <Select
+                      value={formData.invoiceId}
+                      onValueChange={(value) => setFormData({ ...formData, invoiceId: value })}
+                    >
+                      <SelectTrigger data-testid="select-invoice">
+                        <SelectValue placeholder="Select invoice" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {unpaidInvoices.map((invoice) => (
+                          <SelectItem key={invoice.id} value={invoice.id}>
+                            {invoice.invoiceNumber} - ${parseFloat(invoice.amountDue || "0").toFixed(2)} due
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="amount">Amount Received *</Label>
+                    <Input
+                      id="amount"
+                      name="amount"
+                      type="number"
+                      value={formData.amount}
+                      onChange={handleChange}
+                      placeholder="0.00"
+                      step="0.01"
+                      min="0"
+                      max={selectedInvoice ? parseFloat(selectedInvoice.amountDue || "0") : undefined}
+                      required
+                      data-testid="input-amount"
+                    />
+                  </div>
+                </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="paymentDate">Payment Date *</Label>
-                <Input
-                  id="paymentDate"
-                  name="paymentDate"
-                  type="date"
-                  value={formData.paymentDate}
-                  onChange={handleChange}
-                  required
-                  data-testid="input-payment-date"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="paymentMethod">Payment Method *</Label>
-                <Select
-                  value={formData.paymentMethod}
-                  onValueChange={(value) => setFormData({ ...formData, paymentMethod: value })}
-                >
-                  <SelectTrigger data-testid="select-payment-method">
-                    <SelectValue placeholder="Select method" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="bank">Bank Transfer</SelectItem>
-                    <SelectItem value="card">Credit Card</SelectItem>
-                    <SelectItem value="paypal">PayPal</SelectItem>
-                    <SelectItem value="stripe">Stripe</SelectItem>
-                    <SelectItem value="cash">Cash</SelectItem>
-                    <SelectItem value="check">Check</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentDate">Payment Date *</Label>
+                    <Input
+                      id="paymentDate"
+                      name="paymentDate"
+                      type="date"
+                      value={formData.paymentDate instanceof Date ? formData.paymentDate.toISOString().split("T")[0] : ""}
+                      onChange={handleChange}
+                      required
+                      data-testid="input-payment-date"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentMethod">Payment Method *</Label>
+                    <Select
+                      value={formData.paymentMethod}
+                      onValueChange={(value: any) => setFormData({ ...formData, paymentMethod: value })}
+                    >
+                      <SelectTrigger data-testid="select-payment-method">
+                        <SelectValue placeholder="Select method" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                        <SelectItem value="credit_card">Credit Card</SelectItem>
+                        <SelectItem value="paypal">PayPal</SelectItem>
+                        <SelectItem value="stripe">Stripe</SelectItem>
+                        <SelectItem value="cash">Cash</SelectItem>
+                        <SelectItem value="check">Check</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="reference">Reference Number</Label>
-              <Input
-                id="reference"
-                name="reference"
-                value={formData.reference}
-                onChange={handleChange}
-                placeholder="Transaction ID or reference number"
-                data-testid="input-reference"
-              />
-            </div>
+                <div className="space-y-2">
+                  <Label htmlFor="reference">Reference Number</Label>
+                  <Input
+                    id="reference"
+                    name="reference"
+                    value={formData.reference || ""}
+                    onChange={handleChange}
+                    placeholder="Transaction ID or reference number"
+                    data-testid="input-reference"
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="notes">Notes</Label>
-              <Textarea
-                id="notes"
-                name="notes"
-                value={formData.notes}
-                onChange={handleChange}
-                placeholder="Additional notes about this payment..."
-                rows={3}
-                data-testid="input-notes"
-              />
-            </div>
+                <div className="space-y-2">
+                  <Label htmlFor="notes">Notes</Label>
+                  <Textarea
+                    id="notes"
+                    name="notes"
+                    value={formData.notes || ""}
+                    onChange={handleChange}
+                    placeholder="Additional notes about this payment..."
+                    rows={3}
+                    data-testid="input-notes"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
 
-            <div className="flex justify-end gap-3 pt-6 border-t">
+          <div className="space-y-6">
+            {selectedInvoice && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Invoice Details</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Invoice Total</span>
+                    <span className="font-medium">${parseFloat(selectedInvoice.total).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Paid</span>
+                    <span className="font-medium">${parseFloat(selectedInvoice.amountPaid || "0").toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between pt-3 border-t">
+                    <span className="font-semibold">Amount Due</span>
+                    <span className="font-semibold text-lg">${parseFloat(selectedInvoice.amountDue || "0").toFixed(2)}</span>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            <div className="flex flex-col gap-3">
+              <Button type="submit" className="w-full" disabled={createPaymentMutation.isPending} data-testid="button-submit">
+                {createPaymentMutation.isPending ? "Recording..." : "Record Payment"}
+              </Button>
               <Link href="/payments">
-                <Button variant="outline" type="button" data-testid="button-cancel">
+                <Button variant="ghost" className="w-full" type="button" data-testid="button-cancel">
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" data-testid="button-submit">
-                Record Payment
-              </Button>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </form>
     </div>
   );

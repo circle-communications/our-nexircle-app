@@ -3,14 +3,29 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package } from "lucide-react";
 import { Link } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import type { Invoice } from "@shared/schema";
 
 export default function Dashboard() {
-  //todo: remove mock functionality
-  const recentInvoices = [
-    { id: "INV-001", client: "Acme Corp", amount: 2500, status: "paid" },
-    { id: "INV-002", client: "Tech Solutions", amount: 1800, status: "sent" },
-    { id: "INV-003", client: "Design Studio", amount: 3200, status: "overdue" },
-  ];
+  const { data: stats } = useQuery<{
+    invoices: { total: number; paid: number; overdue: number; draft: number; totalRevenue: string };
+    expenses: { total: number; totalAmount: string };
+  }>({
+    queryKey: ["/api/dashboard/stats"],
+  });
+
+  const { data: invoices = [] } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices"],
+  });
+
+  const recentInvoices = invoices.slice(0, 5);
+
+  const invoiceStats = stats?.invoices || { total: 0, paid: 0, overdue: 0, draft: 0, totalRevenue: "0" };
+  const expenseStats = stats?.expenses || { total: 0, totalAmount: "0" };
+
+  const pendingAmount = invoices
+    .filter(inv => inv.status !== 'paid' && inv.status !== 'cancelled')
+    .reduce((sum, inv) => sum + parseFloat(inv.amountDue || "0"), 0);
 
   return (
     <div className="space-y-6">
@@ -22,22 +37,26 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <KPICard
           title="Total Revenue"
-          value="$45,231"
+          value={`$${parseFloat(invoiceStats.totalRevenue).toLocaleString()}`}
           icon={DollarSign}
-          trend={{ value: "12.5% from last month", positive: true }}
+          trend={invoiceStats.paid > 0 ? { value: `${invoiceStats.paid} paid invoices`, positive: true } : undefined}
         />
         <KPICard
           title="Total Invoices"
-          value="142"
+          value={invoiceStats.total.toString()}
           icon={FileText}
-          trend={{ value: "8 new this week", positive: true }}
+          trend={invoiceStats.draft > 0 ? { value: `${invoiceStats.draft} drafts`, positive: false } : undefined}
         />
-        <KPICard title="Paid Invoices" value="98" icon={CheckCircle} />
+        <KPICard 
+          title="Paid Invoices" 
+          value={invoiceStats.paid.toString()} 
+          icon={CheckCircle} 
+        />
         <KPICard
           title="Pending Payment"
-          value="$12,450"
+          value={`$${pendingAmount.toLocaleString()}`}
           icon={Clock}
-          trend={{ value: "5 overdue", positive: false }}
+          trend={invoiceStats.overdue > 0 ? { value: `${invoiceStats.overdue} overdue`, positive: false } : undefined}
         />
       </div>
 
@@ -95,33 +114,40 @@ export default function Dashboard() {
           </Link>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {recentInvoices.map((invoice) => (
-              <div
-                key={invoice.id}
-                className="flex items-center justify-between py-3 border-b last:border-0"
-              >
-                <div>
-                  <p className="font-medium">{invoice.id}</p>
-                  <p className="text-sm text-muted-foreground">{invoice.client}</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  <p className="font-semibold">${invoice.amount.toLocaleString()}</p>
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      invoice.status === "paid"
-                        ? "bg-invoice-paid/10 text-invoice-paid"
-                        : invoice.status === "sent"
-                        ? "bg-invoice-sent/10 text-invoice-sent"
-                        : "bg-invoice-overdue/10 text-invoice-overdue"
-                    }`}
-                  >
-                    {invoice.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
+          {recentInvoices.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">No invoices yet</p>
+          ) : (
+            <div className="space-y-3">
+              {recentInvoices.map((invoice) => (
+                <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
+                  <div className="flex items-center justify-between py-3 border-b last:border-0 hover-elevate cursor-pointer">
+                    <div>
+                      <p className="font-medium">{invoice.invoiceNumber}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(invoice.invoiceDate).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <p className="font-semibold">${parseFloat(invoice.total).toLocaleString()}</p>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-medium ${
+                          invoice.status === "paid"
+                            ? "bg-invoice-paid/10 text-invoice-paid"
+                            : invoice.status === "sent"
+                            ? "bg-invoice-sent/10 text-invoice-sent"
+                            : invoice.status === "overdue"
+                            ? "bg-invoice-overdue/10 text-invoice-overdue"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {invoice.status}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

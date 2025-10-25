@@ -1,0 +1,99 @@
+You are an expert full-stack application auditor and builder.  
+Integrate a **complete Invoice Management Module** into the existing CRM/ERP application.  
+Do not change the existing stack, only extend the system using current architecture and database.  
+Ensure seamless linking between Leads, Deals, Clients, Payments, Inventory, and Reports.
+
+---------------------------------------------------
+MODULE OBJECTIVE:
+---------------------------------------------------
+Add an advanced, Zoho-Invoice-style invoicing system that allows users to:
+- Create, send, and manage invoices
+- Automate recurring invoices
+- Track payments and outstanding balances
+- Integrate with CRM leads/deals and ERP accounting modules
+- Be fully responsive and compatible with mobile interfaces
+
+---------------------------------------------------
+INVOICE FEATURES & OPERATIONS:
+---------------------------------------------------
+1. Invoice Dashboard:
+   - View all invoices with filters (status, customer, date range)
+   - Show quick stats: Total Invoices, Paid, Overdue, Upcoming
+   - Include charts for revenue trends, overdue invoices, and payment breakdown
+
+2. Invoice Form (CRUD):
+   - Customer Details: customer name, email, billing/shipping address, GST/VAT no.
+   - Invoice Details: invoice number, reference, invoice date, due date, terms, currency
+   - Line Items: item/service name, description, quantity, rate, discount, tax, amount
+   - Totals: subtotal, discount, shipping, adjustment, tax, grand total
+   - Notes, Terms & Conditions, Attachments (optional)
+   - Auto calculations for tax and totals
+   - Save, Draft, Send (email/link/WhatsApp), or Download PDF options
+
+3. Recurring Invoices:
+   - Allow setting recurrence schedule (daily, weekly, monthly, yearly)
+   - Auto-send invoices to customers
+   - Pause/resume recurring schedules
+   - Auto-charge via payment integration if enabled
+
+4. Payments & Receipts:
+   - Record payments manually or via payment gateway
+   - Support partial payments, refunds, and credit notes
+   - Auto-update status (Paid, Partially Paid, Overdue)
+   - Generate payment receipts and auto-notifications
+
+5. Invoice Automation:
+   - Auto reminders (before due, on due, after due)
+   - Event triggers (on new invoice, on payment received, on overdue)
+   - Webhooks and internal notification system
+
+6. Integrations:
+   - Payment Gateways: Stripe, Razorpay, PayPal
+   - Communication: WhatsApp, Gmail, Outlook
+   - File Storage: Google Drive, Dropbox
+   - Accounting/ERP Sync: sync invoice entries to accounting module
+   - Inventory Sync: auto-deduct stock when invoiced
+   - CRM Sync: auto-generate invoice when a deal is marked “Won”
+
+7. Reports & Analytics:
+   - Sales by Month, Customer, and Product
+   - Overdue and Outstanding Reports
+   - Revenue Forecasts
+   - Tax Summary Report
+   - Custom report generator with export to CSV/PDF
+
+8. Client Portal (optional):
+   - Customers can log in to view invoices, pay online, and download receipts
+
+---------------------------------------------------
+DATA FLOW & WORKFLOW INTEGRATION:
+---------------------------------------------------
+- Lead → Deal → Invoice (auto-fill customer & item details)
+- Invoice → Payments → Reports → Analytics
+- Invoice → Accounting → Ledger/Profit-Loss tracking
+- Invoice → Inventory (adjust stock quantities)
+- Invoice → Notifications (trigger email/SMS reminders)
+
+---------------------------------------------------
+VALIDATION & TESTING REQUIREMENTS:
+---------------------------------------------------
+- Validate all required fields (number, date, customer, items)
+- Check totals, tax, and discount calculations
+- Verify links between CRM → ERP modules (leads, clients, payments)
+- Ensure recurring invoice cron or scheduler runs correctly
+- Test all email/WhatsApp/PDF sending functions
+- Ensure responsiveness across desktop, tablet, and mobile
+- Test that all buttons, modals, CRUD actions, and workflows work without bugs
+
+---------------------------------------------------
+DEPLOYMENT READINESS:
+---------------------------------------------------
+- Ensure the Invoice module is added to the sidebar navigation
+- All routes and links integrated (Dashboard → Invoice → Payments → Reports)
+- Test for data consistency and cross-module synchronization
+- Confirm module ready for production deployment
+
+---------------------------------------------------
+TASK:
+---------------------------------------------------
+Analyze the existing CRM/ERP app structure, create this entire Invoice Module, integrate it with related pages and workflows, and verify all functions and UI elements are working seamlessly without any errors or bugs.

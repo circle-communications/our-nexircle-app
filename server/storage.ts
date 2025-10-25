@@ -1,38 +1,419 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
+import { db } from "./db";
+import * as schema from "@shared/schema";
+import type {
+  User, InsertUser,
+  Client, InsertClient,
+  Item, InsertItem,
+  Invoice, InsertInvoice,
+  InvoiceItem, InsertInvoiceItem,
+  Estimate, InsertEstimate,
+  EstimateItem, InsertEstimateItem,
+  Payment, InsertPayment,
+  Expense, InsertExpense,
+  RecurringInvoice, InsertRecurringInvoice
+} from "@shared/schema";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  getAllClients(): Promise<Client[]>;
+  getClient(id: string): Promise<Client | undefined>;
+  createClient(client: InsertClient): Promise<Client>;
+  updateClient(id: string, client: Partial<InsertClient>): Promise<Client | undefined>;
+  deleteClient(id: string): Promise<boolean>;
+
+  getAllItems(): Promise<Item[]>;
+  getItem(id: string): Promise<Item | undefined>;
+  createItem(item: InsertItem): Promise<Item>;
+  updateItem(id: string, item: Partial<InsertItem>): Promise<Item | undefined>;
+  deleteItem(id: string): Promise<boolean>;
+
+  getAllInvoices(): Promise<Invoice[]>;
+  getInvoice(id: string): Promise<Invoice | undefined>;
+  getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[] } | undefined>;
+  createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice>;
+  updateInvoice(id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined>;
+  updateInvoiceStatus(id: string, status: string, amountPaid: string, amountDue: string): Promise<void>;
+  deleteInvoice(id: string): Promise<boolean>;
+  getInvoicesByClient(clientId: string): Promise<Invoice[]>;
+  getInvoiceStats(): Promise<{
+    total: number;
+    paid: number;
+    overdue: number;
+    draft: number;
+    totalRevenue: string;
+  }>;
+
+  getAllEstimates(): Promise<Estimate[]>;
+  getEstimate(id: string): Promise<Estimate | undefined>;
+  getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[] } | undefined>;
+  createEstimate(estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate>;
+  updateEstimate(id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined>;
+  deleteEstimate(id: string): Promise<boolean>;
+  convertEstimateToInvoice(estimateId: string, invoiceData: InsertInvoice, invoiceItems: InsertInvoiceItem[]): Promise<Invoice>;
+
+  getAllPayments(): Promise<Payment[]>;
+  getPaymentsByInvoice(invoiceId: string): Promise<Payment[]>;
+  createPayment(payment: InsertPayment): Promise<Payment>;
+  deletePayment(id: string): Promise<boolean>;
+
+  getAllExpenses(): Promise<Expense[]>;
+  getExpense(id: string): Promise<Expense | undefined>;
+  createExpense(expense: InsertExpense): Promise<Expense>;
+  updateExpense(id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
+  deleteExpense(id: string): Promise<boolean>;
+  getExpenseStats(): Promise<{ total: number; totalAmount: string }>;
+
+  getAllRecurringInvoices(): Promise<RecurringInvoice[]>;
+  getRecurringInvoice(id: string): Promise<RecurringInvoice | undefined>;
+  createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice>;
+  updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
+  deleteRecurringInvoice(id: string): Promise<boolean>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const result = await db.select().from(schema.users).where(eq(schema.users.id, id));
+    return result[0];
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const result = await db.select().from(schema.users).where(eq(schema.users.username, username));
+    return result[0];
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const result = await db.insert(schema.users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async getAllClients(): Promise<Client[]> {
+    return await db.select().from(schema.clients).orderBy(desc(schema.clients.createdAt));
+  }
+
+  async getClient(id: string): Promise<Client | undefined> {
+    const result = await db.select().from(schema.clients).where(eq(schema.clients.id, id));
+    return result[0];
+  }
+
+  async createClient(client: InsertClient): Promise<Client> {
+    const result = await db.insert(schema.clients).values(client).returning();
+    return result[0];
+  }
+
+  async updateClient(id: string, client: Partial<InsertClient>): Promise<Client | undefined> {
+    const result = await db
+      .update(schema.clients)
+      .set({ ...client, updatedAt: new Date() })
+      .where(eq(schema.clients.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteClient(id: string): Promise<boolean> {
+    const result = await db.delete(schema.clients).where(eq(schema.clients.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllItems(): Promise<Item[]> {
+    return await db.select().from(schema.items).orderBy(desc(schema.items.createdAt));
+  }
+
+  async getItem(id: string): Promise<Item | undefined> {
+    const result = await db.select().from(schema.items).where(eq(schema.items.id, id));
+    return result[0];
+  }
+
+  async createItem(item: InsertItem): Promise<Item> {
+    const result = await db.insert(schema.items).values(item).returning();
+    return result[0];
+  }
+
+  async updateItem(id: string, item: Partial<InsertItem>): Promise<Item | undefined> {
+    const result = await db
+      .update(schema.items)
+      .set({ ...item, updatedAt: new Date() })
+      .where(eq(schema.items.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteItem(id: string): Promise<boolean> {
+    const result = await db.delete(schema.items).where(eq(schema.items.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllInvoices(): Promise<Invoice[]> {
+    return await db.select().from(schema.invoices).orderBy(desc(schema.invoices.invoiceDate));
+  }
+
+  async getInvoice(id: string): Promise<Invoice | undefined> {
+    const result = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
+    return result[0];
+  }
+
+  async getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[] } | undefined> {
+    const invoice = await this.getInvoice(id);
+    if (!invoice) return undefined;
+
+    const items = await db
+      .select()
+      .from(schema.invoiceItems)
+      .where(eq(schema.invoiceItems.invoiceId, id));
+
+    return { invoice, items };
+  }
+
+  async createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice> {
+    const result = await db.insert(schema.invoices).values(invoice).returning();
+    const createdInvoice = result[0];
+
+    const itemsWithInvoiceId = items.map(item => ({
+      ...item,
+      invoiceId: createdInvoice.id
+    }));
+
+    await db.insert(schema.invoiceItems).values(itemsWithInvoiceId);
+
+    return createdInvoice;
+  }
+
+  async updateInvoice(id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined> {
+    const result = await db
+      .update(schema.invoices)
+      .set({ ...invoice, updatedAt: new Date() })
+      .where(eq(schema.invoices.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async updateInvoiceStatus(id: string, status: string, amountPaid: string, amountDue: string): Promise<void> {
+    await db
+      .update(schema.invoices)
+      .set({ 
+        status: status as any,
+        amountPaid,
+        amountDue,
+        updatedAt: new Date()
+      })
+      .where(eq(schema.invoices.id, id));
+  }
+
+  async deleteInvoice(id: string): Promise<boolean> {
+    const result = await db.delete(schema.invoices).where(eq(schema.invoices.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getInvoicesByClient(clientId: string): Promise<Invoice[]> {
+    return await db
+      .select()
+      .from(schema.invoices)
+      .where(eq(schema.invoices.clientId, clientId))
+      .orderBy(desc(schema.invoices.invoiceDate));
+  }
+
+  async getInvoiceStats(): Promise<{
+    total: number;
+    paid: number;
+    overdue: number;
+    draft: number;
+    totalRevenue: string;
+  }> {
+    const allInvoices = await this.getAllInvoices();
+    const now = new Date();
+
+    return {
+      total: allInvoices.length,
+      paid: allInvoices.filter(inv => inv.status === 'paid').length,
+      overdue: allInvoices.filter(inv => 
+        inv.status !== 'paid' && 
+        inv.status !== 'cancelled' && 
+        new Date(inv.dueDate) < now
+      ).length,
+      draft: allInvoices.filter(inv => inv.status === 'draft').length,
+      totalRevenue: allInvoices
+        .filter(inv => inv.status === 'paid')
+        .reduce((sum, inv) => sum + parseFloat(inv.total), 0)
+        .toFixed(2)
+    };
+  }
+
+  async getAllEstimates(): Promise<Estimate[]> {
+    return await db.select().from(schema.estimates).orderBy(desc(schema.estimates.estimateDate));
+  }
+
+  async getEstimate(id: string): Promise<Estimate | undefined> {
+    const result = await db.select().from(schema.estimates).where(eq(schema.estimates.id, id));
+    return result[0];
+  }
+
+  async getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[] } | undefined> {
+    const estimate = await this.getEstimate(id);
+    if (!estimate) return undefined;
+
+    const items = await db
+      .select()
+      .from(schema.estimateItems)
+      .where(eq(schema.estimateItems.estimateId, id));
+
+    return { estimate, items };
+  }
+
+  async createEstimate(estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate> {
+    const result = await db.insert(schema.estimates).values(estimate).returning();
+    const createdEstimate = result[0];
+
+    const itemsWithEstimateId = items.map(item => ({
+      ...item,
+      estimateId: createdEstimate.id
+    }));
+
+    await db.insert(schema.estimateItems).values(itemsWithEstimateId);
+
+    return createdEstimate;
+  }
+
+  async updateEstimate(id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined> {
+    const result = await db
+      .update(schema.estimates)
+      .set({ ...estimate, updatedAt: new Date() })
+      .where(eq(schema.estimates.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteEstimate(id: string): Promise<boolean> {
+    const result = await db.delete(schema.estimates).where(eq(schema.estimates.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async convertEstimateToInvoice(
+    estimateId: string,
+    invoiceData: InsertInvoice,
+    invoiceItems: InsertInvoiceItem[]
+  ): Promise<Invoice> {
+    const invoice = await this.createInvoice(invoiceData, invoiceItems);
+
+    await db
+      .update(schema.estimates)
+      .set({
+        status: 'converted',
+        convertedToInvoiceId: invoice.id,
+        updatedAt: new Date()
+      })
+      .where(eq(schema.estimates.id, estimateId));
+
+    return invoice;
+  }
+
+  async getAllPayments(): Promise<Payment[]> {
+    return await db.select().from(schema.payments).orderBy(desc(schema.payments.paymentDate));
+  }
+
+  async getPaymentsByInvoice(invoiceId: string): Promise<Payment[]> {
+    return await db
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.invoiceId, invoiceId))
+      .orderBy(desc(schema.payments.paymentDate));
+  }
+
+  async createPayment(payment: InsertPayment): Promise<Payment> {
+    const result = await db.insert(schema.payments).values(payment).returning();
+    const createdPayment = result[0];
+
+    const invoice = await this.getInvoice(payment.invoiceId);
+    if (invoice) {
+      const currentAmountPaid = invoice.amountPaid || "0";
+      const newAmountPaid = (parseFloat(currentAmountPaid) + parseFloat(payment.amount as string)).toFixed(2);
+      const newAmountDue = (parseFloat(invoice.total) - parseFloat(newAmountPaid)).toFixed(2);
+      
+      let newStatus = invoice.status;
+      if (parseFloat(newAmountDue) <= 0) {
+        newStatus = 'paid';
+      } else if (parseFloat(newAmountPaid) > 0) {
+        newStatus = 'partially_paid';
+      }
+
+      await this.updateInvoiceStatus(payment.invoiceId, newStatus, newAmountPaid, newAmountDue);
+    }
+
+    return createdPayment;
+  }
+
+  async deletePayment(id: string): Promise<boolean> {
+    const result = await db.delete(schema.payments).where(eq(schema.payments.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllExpenses(): Promise<Expense[]> {
+    return await db.select().from(schema.expenses).orderBy(desc(schema.expenses.expenseDate));
+  }
+
+  async getExpense(id: string): Promise<Expense | undefined> {
+    const result = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id));
+    return result[0];
+  }
+
+  async createExpense(expense: InsertExpense): Promise<Expense> {
+    const result = await db.insert(schema.expenses).values(expense).returning();
+    return result[0];
+  }
+
+  async updateExpense(id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined> {
+    const result = await db
+      .update(schema.expenses)
+      .set({ ...expense, updatedAt: new Date() })
+      .where(eq(schema.expenses.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteExpense(id: string): Promise<boolean> {
+    const result = await db.delete(schema.expenses).where(eq(schema.expenses.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getExpenseStats(): Promise<{ total: number; totalAmount: string }> {
+    const allExpenses = await this.getAllExpenses();
+    return {
+      total: allExpenses.length,
+      totalAmount: allExpenses
+        .reduce((sum, exp) => sum + parseFloat(exp.amount), 0)
+        .toFixed(2)
+    };
+  }
+
+  async getAllRecurringInvoices(): Promise<RecurringInvoice[]> {
+    return await db.select().from(schema.recurringInvoices).orderBy(desc(schema.recurringInvoices.createdAt));
+  }
+
+  async getRecurringInvoice(id: string): Promise<RecurringInvoice | undefined> {
+    const result = await db.select().from(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id));
+    return result[0];
+  }
+
+  async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice> {
+    const result = await db.insert(schema.recurringInvoices).values(recurringInvoice).returning();
+    return result[0];
+  }
+
+  async updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined> {
+    const result = await db
+      .update(schema.recurringInvoices)
+      .set({ ...recurringInvoice, updatedAt: new Date() })
+      .where(eq(schema.recurringInvoices.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteRecurringInvoice(id: string): Promise<boolean> {
+    const result = await db.delete(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id)).returning();
+    return result.length > 0;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
