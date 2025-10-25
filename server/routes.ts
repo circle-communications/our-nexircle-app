@@ -424,6 +424,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/reports/analytics", async (req, res) => {
+    try {
+      const [invoiceStats, expenseStats, revenueByClient, expensesByCategory] = await Promise.all([
+        storage.getInvoiceStats(),
+        storage.getExpenseStats(),
+        storage.getRevenueByClient(),
+        storage.getExpensesByCategory()
+      ]);
+
+      const totalRevenue = parseFloat(invoiceStats.totalRevenue);
+      const totalExpenses = parseFloat(expenseStats.totalAmount);
+      const netProfit = totalRevenue - totalExpenses;
+
+      res.json({
+        summary: {
+          totalRevenue: invoiceStats.totalRevenue,
+          totalExpenses: expenseStats.totalAmount,
+          netProfit: netProfit.toFixed(2),
+        },
+        topClients: revenueByClient.slice(0, 5),
+        expenseBreakdown: expensesByCategory
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch analytics data" });
+    }
+  });
+
   app.get("/api/recurring-invoices", async (req, res) => {
     try {
       const recurringInvoices = await storage.getAllRecurringInvoices();

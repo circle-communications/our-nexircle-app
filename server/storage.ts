@@ -72,6 +72,9 @@ export interface IStorage {
   createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice>;
   updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
   deleteRecurringInvoice(id: string): Promise<boolean>;
+
+  getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
+  getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -413,6 +416,49 @@ export class DatabaseStorage implements IStorage {
   async deleteRecurringInvoice(id: string): Promise<boolean> {
     const result = await db.delete(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>> {
+    const invoices = await this.getAllInvoices();
+    const clients = await this.getAllClients();
+    
+    const revenueMap = new Map<string, number>();
+    
+    invoices
+      .filter(inv => inv.status === 'paid')
+      .forEach(inv => {
+        const current = revenueMap.get(inv.clientId) || 0;
+        revenueMap.set(inv.clientId, current + parseFloat(inv.total));
+      });
+    
+    return Array.from(revenueMap.entries())
+      .map(([clientId, revenue]) => {
+        const client = clients.find(c => c.id === clientId);
+        return {
+          clientId,
+          clientName: client?.name || 'Unknown Client',
+          revenue: revenue.toFixed(2)
+        };
+      })
+      .sort((a, b) => parseFloat(b.revenue) - parseFloat(a.revenue));
+  }
+
+  async getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>> {
+    const expenses = await this.getAllExpenses();
+    
+    const categoryMap = new Map<string, number>();
+    
+    expenses.forEach(exp => {
+      const current = categoryMap.get(exp.category) || 0;
+      categoryMap.set(exp.category, current + parseFloat(exp.amount));
+    });
+    
+    return Array.from(categoryMap.entries())
+      .map(([category, totalAmount]) => ({
+        category,
+        totalAmount: totalAmount.toFixed(2)
+      }))
+      .sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount));
   }
 }
 
