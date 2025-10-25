@@ -1,12 +1,11 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, DollarSign, Loader2 } from "lucide-react";
-import { Link } from "wouter";
+import { Search, DollarSign, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Expense } from "@shared/schema";
 import EmptyState from "@/components/EmptyState";
+import ModuleHeader from "@/components/ModuleHeader";
 
 export default function Expenses() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -30,18 +29,13 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Expenses</h1>
-          <p className="text-muted-foreground">Track your business expenses</p>
-        </div>
-        <Link href="/expenses/new">
-          <Button data-testid="button-record-expense">
-            <Plus className="w-4 h-4 mr-2" />
-            Record Expense
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Expenses"
+        description="Track your business expenses"
+        createButtonText="Record Expense"
+        createButtonLink="/expenses/new"
+        showAnalytics={true}
+      />
 
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-md">

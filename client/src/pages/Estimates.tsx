@@ -1,13 +1,12 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, Receipt, Loader2 } from "lucide-react";
-import { Link } from "wouter";
+import { Search, Receipt, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Estimate, Client } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
+import ModuleHeader from "@/components/ModuleHeader";
 
 export default function Estimates() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -45,18 +44,13 @@ export default function Estimates() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Estimates</h1>
-          <p className="text-muted-foreground">Create and manage project estimates</p>
-        </div>
-        <Link href="/estimates/new">
-          <Button data-testid="button-create-estimate">
-            <Plus className="w-4 h-4 mr-2" />
-            Create Estimate
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Estimates"
+        description="Create and manage project estimates"
+        createButtonText="Create Estimate"
+        createButtonLink="/estimates/new"
+        showAnalytics={true}
+      />
 
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-md">

@@ -1,12 +1,12 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, Package } from "lucide-react";
+import { Search, Package } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
 import EmptyState from "@/components/EmptyState";
 import { useQuery } from "@tanstack/react-query";
 import type { Item } from "@shared/schema";
+import ModuleHeader from "@/components/ModuleHeader";
 
 export default function Items() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -22,12 +22,13 @@ export default function Items() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold mb-2">Items</h1>
-            <p className="text-muted-foreground">Manage your products and services catalog</p>
-          </div>
-        </div>
+        <ModuleHeader
+          title="Items"
+          description="Manage your products and services catalog"
+          createButtonText="Add Item"
+          createButtonLink="/items/new"
+          showAnalytics={true}
+        />
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <Card key={i}>
@@ -43,18 +44,13 @@ export default function Items() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Items</h1>
-          <p className="text-muted-foreground">Manage your products and services catalog</p>
-        </div>
-        <Link href="/items/new">
-          <Button data-testid="button-create-item">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Item
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Items"
+        description="Manage your products and services catalog"
+        createButtonText="Add Item"
+        createButtonLink="/items/new"
+        showAnalytics={true}
+      />
 
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-md">

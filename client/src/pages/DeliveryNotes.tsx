@@ -1,15 +1,14 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Package, Truck, Loader2, Camera, PenTool, MapPin, CheckCircle } from "lucide-react";
-import { Link } from "wouter";
+import { Search, Package, Truck, Loader2, Camera, PenTool, MapPin, CheckCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DeliveryNote, Client, DeliveryProof } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
+import ModuleHeader from "@/components/ModuleHeader";
 
 interface EnrichedDeliveryNote extends DeliveryNote {
   clientName: string;
@@ -113,18 +112,13 @@ export default function DeliveryNotes() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Delivery Notes</h1>
-          <p className="text-muted-foreground">Track and manage product deliveries</p>
-        </div>
-        <Link href="/delivery-notes/new">
-          <Button data-testid="button-create-delivery-note">
-            <Plus className="w-4 h-4 mr-2" />
-            Create Delivery Note
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Delivery Notes"
+        description="Track and manage product deliveries"
+        createButtonText="Create Delivery Note"
+        createButtonLink="/delivery-notes/new"
+        showAnalytics={true}
+      />
 
       <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
         <div className="relative flex-1 max-w-md">

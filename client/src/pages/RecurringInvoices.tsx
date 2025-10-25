@@ -1,13 +1,14 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Play, Pause, Edit, Trash2, Calendar } from "lucide-react";
+import { Play, Pause, Edit, Trash2, Calendar, Plus } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { RecurringInvoice } from "@shared/schema";
 import { format } from "date-fns";
+import ModuleHeader from "@/components/ModuleHeader";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,10 +68,13 @@ export default function RecurringInvoices() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Recurring Invoices</h1>
-          <p className="text-muted-foreground">Automate your regular invoicing</p>
-        </div>
+        <ModuleHeader
+          title="Recurring Invoices"
+          description="Automate your regular invoicing"
+          createButtonText="New Recurring Invoice"
+          createButtonLink="/recurring-invoices/new"
+          showAnalytics={true}
+        />
         <div className="animate-pulse space-y-4">
           {[1, 2, 3].map((i) => (
             <Card key={i}>
@@ -86,20 +90,13 @@ export default function RecurringInvoices() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Recurring Invoices</h1>
-          <p className="text-muted-foreground">
-            Automate your regular invoicing with scheduled invoices
-          </p>
-        </div>
-        <Link href="/recurring-invoices/new">
-          <Button data-testid="button-new-recurring-invoice">
-            <Plus className="w-4 h-4 mr-2" />
-            New Recurring Invoice
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Recurring Invoices"
+        description="Automate your regular invoicing with scheduled invoices"
+        createButtonText="New Recurring Invoice"
+        createButtonLink="/recurring-invoices/new"
+        showAnalytics={true}
+      />
 
       {!recurringInvoices || recurringInvoices.length === 0 ? (
         <Card>

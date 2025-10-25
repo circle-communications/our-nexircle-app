@@ -1,12 +1,11 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search, CreditCard, CheckCircle, Loader2 } from "lucide-react";
-import { Link } from "wouter";
+import { Search, CreditCard, CheckCircle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Payment, Invoice, Client } from "@shared/schema";
 import EmptyState from "@/components/EmptyState";
+import ModuleHeader from "@/components/ModuleHeader";
 
 export default function Payments() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -51,18 +50,13 @@ export default function Payments() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Payments</h1>
-          <p className="text-muted-foreground">Track and manage payment receipts</p>
-        </div>
-        <Link href="/payments/new">
-          <Button data-testid="button-record-payment">
-            <Plus className="w-4 h-4 mr-2" />
-            Record Payment
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Payments"
+        description="Track and manage payment receipts"
+        createButtonText="Record Payment"
+        createButtonLink="/payments/new"
+        showAnalytics={true}
+      />
 
       <div className="flex items-center gap-4">
         <div className="relative flex-1 max-w-md">
