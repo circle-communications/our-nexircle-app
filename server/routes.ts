@@ -702,6 +702,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/delivery-notes/:id/proof", async (req, res) => {
+    try {
+      const { proofType, signature, photoData, remarks, gpsLat, gpsLng } = req.body;
+      
+      let fileUrl = null;
+      
+      // Handle signature (base64 data URL)
+      if (proofType === "signature" && signature) {
+        fileUrl = signature; // Store base64 signature data
+      }
+      
+      // Handle photo (base64 data URL)
+      // In production, you'd upload to cloud storage (S3, Cloudinary, etc.) and store the URL
+      // For now, we store the base64 data URL directly
+      if (proofType === "photo" && photoData) {
+        fileUrl = photoData; // Store base64 photo data
+      }
+
+      const proof = await storage.createDeliveryProof({
+        deliveryNoteId: req.params.id,
+        proofType,
+        fileUrl,
+        metadata: remarks || null,
+        gpsLat: gpsLat ? gpsLat.toString() : null,
+        gpsLng: gpsLng ? gpsLng.toString() : null,
+      });
+
+      res.status(201).json(proof);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create delivery proof" });
+    }
+  });
+
   // Delivery Events
   app.post("/api/delivery-notes/:id/event", async (req, res) => {
     try {
@@ -775,6 +808,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(qrCode);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch QR code" });
+    }
+  });
+
+  // Public tracking endpoint (no auth required)
+  app.get("/api/track/:token", async (req, res) => {
+    try {
+      const deliveryNote = await storage.getDeliveryNoteByQrToken(req.params.token);
+      if (!deliveryNote) {
+        return res.status(404).json({ error: "Delivery not found or tracking link expired" });
+      }
+
+      const events = await storage.getDeliveryEventTimeline(deliveryNote.id);
+      
+      res.json({
+        deliveryNote,
+        events
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch tracking information" });
     }
   });
 

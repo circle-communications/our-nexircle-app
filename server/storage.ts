@@ -579,6 +579,23 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async getDeliveryNoteByQrToken(qrToken: string): Promise<DeliveryNote | undefined> {
+    // First find the QR code by token (qrData field contains the token)
+    const qrCode = await this.getDeliveryQrCodeByToken(qrToken);
+    
+    if (!qrCode) {
+      return undefined;
+    }
+    
+    // Check if QR code is expired
+    if (qrCode.expiresAt && new Date(qrCode.expiresAt) < new Date()) {
+      return undefined;
+    }
+    
+    // Get the delivery note
+    return await this.getDeliveryNote(qrCode.deliveryNoteId);
+  }
+
   async validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }> {
     const qrCode = await this.getDeliveryQrCodeByToken(qrData);
     

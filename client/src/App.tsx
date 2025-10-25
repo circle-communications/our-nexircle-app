@@ -26,6 +26,8 @@ import RecurringInvoiceForm from "@/pages/RecurringInvoiceForm";
 import DeliveryNotes from "@/pages/DeliveryNotes";
 import DeliveryNoteForm from "@/pages/DeliveryNoteForm";
 import DeliveryNoteDetail from "@/pages/DeliveryNoteDetail";
+import DeliveryDashboard from "@/pages/DeliveryDashboard";
+import PublicTracking from "@/pages/PublicTracking";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
@@ -74,6 +76,7 @@ function Router() {
     <Switch>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/track/:token" component={PublicTracking} />
       
       <Route path="/">
         {isAuthPage ? null : (
@@ -203,6 +206,12 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
+      <Route path="/delivery-dashboard">
+        <AuthenticatedLayout>
+          <DeliveryDashboard />
+        </AuthenticatedLayout>
+      </Route>
+
       <Route path="/delivery-notes">
         <AuthenticatedLayout>
           <DeliveryNotes />

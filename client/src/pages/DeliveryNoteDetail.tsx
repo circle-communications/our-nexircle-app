@@ -8,15 +8,17 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
-import type { DeliveryNote, DeliveryNoteItem, Client, DeliveryQrCode, DeliveryEvent } from "@shared/schema";
+import type { DeliveryNote, DeliveryNoteItem, Client, DeliveryQrCode, DeliveryEvent, DeliveryProof } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
+import { DeliveryProofCapture } from "@/components/DeliveryProofCapture";
 
 export default function DeliveryNoteDetail() {
   const params = useParams();
   const { toast } = useToast();
   const [qrCode, setQrCode] = useState<DeliveryQrCode | null>(null);
   const [events, setEvents] = useState<DeliveryEvent[]>([]);
+  const [showProofCapture, setShowProofCapture] = useState(false);
 
   const { data, isLoading } = useQuery<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] }>({
     queryKey: ["/api/delivery-notes", params.id],
@@ -24,6 +26,10 @@ export default function DeliveryNoteDetail() {
 
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
+  });
+
+  const { data: proofs = [] } = useQuery<DeliveryProof[]>({
+    queryKey: ["/api/delivery-notes", params.id, "proofs"],
   });
 
   // Generate QR code when page loads
@@ -380,25 +386,75 @@ export default function DeliveryNoteDetail() {
             </Card>
           )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick Actions</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button className="w-full" variant="outline" data-testid="button-add-proof">
-                <Camera className="w-4 h-4 mr-2" />
-                Add Delivery Proof
-              </Button>
-              <Button className="w-full" variant="outline" data-testid="button-print">
-                <FileText className="w-4 h-4 mr-2" />
-                Print Delivery Note
-              </Button>
-              <Button className="w-full" variant="outline" data-testid="button-share-qr">
-                <QrCode className="w-4 h-4 mr-2" />
-                Share QR Code
-              </Button>
-            </CardContent>
-          </Card>
+          {showProofCapture ? (
+            <DeliveryProofCapture 
+              deliveryNoteId={params.id || ""} 
+              onSuccess={() => setShowProofCapture(false)}
+            />
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Quick Actions</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <Button 
+                  className="w-full" 
+                  variant="outline" 
+                  onClick={() => setShowProofCapture(true)}
+                  data-testid="button-add-proof"
+                >
+                  <Camera className="w-4 h-4 mr-2" />
+                  Add Delivery Proof
+                </Button>
+                <Button className="w-full" variant="outline" data-testid="button-print">
+                  <FileText className="w-4 h-4 mr-2" />
+                  Print Delivery Note
+                </Button>
+                <Button className="w-full" variant="outline" data-testid="button-share-qr">
+                  <QrCode className="w-4 h-4 mr-2" />
+                  Share QR Code
+                </Button>
+              </CardContent>
+            </Card>
+          )}
+
+          {proofs.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Delivery Proofs</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {proofs.map((proof, index) => (
+                  <div key={proof.id} className="border rounded-lg p-4" data-testid={`proof-${index}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <Badge variant="outline" data-testid={`proof-type-${index}`}>
+                        {proof.proofType === "photo" ? "Photo" : "Signature"}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(proof.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    {proof.fileUrl && (
+                      <img 
+                        src={proof.fileUrl} 
+                        alt={proof.proofType === "signature" ? "Signature" : "Delivery proof"} 
+                        className="w-full border rounded"
+                        data-testid={`proof-${proof.proofType}-${index}`}
+                      />
+                    )}
+                    {proof.metadata && (
+                      <p className="text-sm mt-2 text-muted-foreground">{proof.metadata}</p>
+                    )}
+                    {proof.gpsLat && proof.gpsLng && (
+                      <p className="text-xs mt-2 text-muted-foreground">
+                        📍 {proof.gpsLat}, {proof.gpsLng}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>
