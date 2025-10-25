@@ -355,10 +355,29 @@ export type InsertIntegrationEvent = z.infer<typeof insertIntegrationEventSchema
 export type IntegrationEvent = typeof integrationEvents.$inferSelect;
 
 export const deliveryNoteStatusEnum = pgEnum("delivery_note_status", [
-  "pending",
-  "in_transit",
+  "draft",
+  "dispatched",
+  "out_for_delivery",
   "delivered",
+  "returned",
   "cancelled"
+]);
+
+export const proofTypeEnum = pgEnum("proof_type", [
+  "photo",
+  "signature",
+  "gps",
+  "qr_confirmation"
+]);
+
+export const deliveryEventTypeEnum = pgEnum("delivery_event_type", [
+  "assigned",
+  "dispatched",
+  "attempted",
+  "out_for_delivery",
+  "delivered",
+  "failed",
+  "returned"
 ]);
 
 export const deliveryNotes = pgTable("delivery_notes", {
@@ -366,9 +385,14 @@ export const deliveryNotes = pgTable("delivery_notes", {
   deliveryNoteNumber: text("delivery_note_number").notNull().unique(),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id),
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  salesOrderId: varchar("sales_order_id"),
+  warehouseId: varchar("warehouse_id"),
   deliveryDate: timestamp("delivery_date").notNull(),
-  status: deliveryNoteStatusEnum("status").default("pending").notNull(),
+  status: deliveryNoteStatusEnum("status").default("draft").notNull(),
   deliveryAddress: text("delivery_address").notNull(),
+  gpsLat: decimal("gps_lat", { precision: 10, scale: 8 }),
+  gpsLng: decimal("gps_lng", { precision: 11, scale: 8 }),
   contactPerson: text("contact_person"),
   contactPhone: text("contact_phone"),
   deliveredBy: text("delivered_by"),
@@ -378,6 +402,7 @@ export const deliveryNotes = pgTable("delivery_notes", {
   vehicleNumber: text("vehicle_number"),
   driverName: text("driver_name"),
   driverPhone: text("driver_phone"),
+  totalItems: integer("total_items").default(0),
   notes: text("notes"),
   specialInstructions: text("special_instructions"),
   signature: text("signature"),
@@ -417,3 +442,60 @@ export const insertDeliveryNoteItemSchema = createInsertSchema(deliveryNoteItems
 
 export type InsertDeliveryNoteItem = z.infer<typeof insertDeliveryNoteItemSchema>;
 export type DeliveryNoteItem = typeof deliveryNoteItems.$inferSelect;
+
+export const deliveryProofs = pgTable("delivery_proofs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
+  proofType: proofTypeEnum("proof_type").notNull(),
+  fileUrl: text("file_url"),
+  gpsLat: decimal("gps_lat", { precision: 10, scale: 8 }),
+  gpsLng: decimal("gps_lng", { precision: 11, scale: 8 }),
+  metadata: text("metadata"),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDeliveryProofSchema = createInsertSchema(deliveryProofs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDeliveryProof = z.infer<typeof insertDeliveryProofSchema>;
+export type DeliveryProof = typeof deliveryProofs.$inferSelect;
+
+export const deliveryEvents = pgTable("delivery_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
+  eventType: deliveryEventTypeEnum("event_type").notNull(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+  gpsLat: decimal("gps_lat", { precision: 10, scale: 8 }),
+  gpsLng: decimal("gps_lng", { precision: 11, scale: 8 }),
+  remarks: text("remarks"),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDeliveryEventSchema = createInsertSchema(deliveryEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDeliveryEvent = z.infer<typeof insertDeliveryEventSchema>;
+export type DeliveryEvent = typeof deliveryEvents.$inferSelect;
+
+export const deliveryQrCodes = pgTable("delivery_qr_codes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
+  qrData: text("qr_data").notNull().unique(),
+  qrImageUrl: text("qr_image_url"),
+  expiresAt: timestamp("expires_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDeliveryQrCodeSchema = createInsertSchema(deliveryQrCodes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDeliveryQrCode = z.infer<typeof insertDeliveryQrCodeSchema>;
+export type DeliveryQrCode = typeof deliveryQrCodes.$inferSelect;

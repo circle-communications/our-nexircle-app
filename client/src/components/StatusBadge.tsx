@@ -2,7 +2,7 @@ import { Badge } from "@/components/ui/badge";
 
 type InvoiceStatus = "draft" | "sent" | "viewed" | "partially_paid" | "paid" | "overdue" | "cancelled";
 type EstimateStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired" | "converted";
-type DeliveryStatus = "pending" | "in_transit" | "delivered" | "cancelled";
+type DeliveryStatus = "draft" | "dispatched" | "out_for_delivery" | "delivered" | "returned" | "cancelled";
 
 interface StatusBadgeProps {
   status: InvoiceStatus | EstimateStatus | DeliveryStatus;
@@ -49,9 +49,13 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
       switch (status as DeliveryStatus) {
         case "delivered":
           return "bg-invoice-paid/10 text-invoice-paid border-invoice-paid/20";
-        case "in_transit":
+        case "out_for_delivery":
           return "bg-invoice-sent/10 text-invoice-sent border-invoice-sent/20";
-        case "pending":
+        case "dispatched":
+          return "bg-estimate-sent/10 text-estimate-sent border-estimate-sent/20";
+        case "returned":
+          return "bg-invoice-partial/10 text-invoice-partial border-invoice-partial/20";
+        case "draft":
           return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
         case "cancelled":
           return "bg-invoice-overdue/10 text-invoice-overdue border-invoice-overdue/20";
@@ -61,7 +65,7 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
 
   const getStatusLabel = () => {
     if (status === "partially_paid") return "Partial";
-    if (status === "in_transit") return "In Transit";
+    if (status === "out_for_delivery") return "Out for Delivery";
     return status;
   };
 
