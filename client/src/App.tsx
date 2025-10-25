@@ -3,11 +3,10 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
+import { SidebarProvider, SidebarTrigger, SidebarInset, useSidebar } from "@/components/ui/sidebar";
 import AppSidebar from "@/components/AppSidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileNav from "@/components/MobileNav";
-import { useState } from "react";
 
 import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
@@ -30,15 +29,11 @@ import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import NotFound from "@/pages/not-found";
 
-function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  const style = {
-    "--sidebar-width": "16rem",
-  };
+function AuthenticatedLayoutContent({ children }: { children: React.ReactNode }) {
+  const { toggleSidebar } = useSidebar();
 
   return (
-    <SidebarProvider style={style as React.CSSProperties}>
+    <>
       <div className="flex h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1">
@@ -50,8 +45,20 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </SidebarInset>
-        <MobileNav onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+        <MobileNav onMenuClick={toggleSidebar} />
       </div>
+    </>
+  );
+}
+
+function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
+  const style = {
+    "--sidebar-width": "16rem",
+  };
+
+  return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <AuthenticatedLayoutContent>{children}</AuthenticatedLayoutContent>
     </SidebarProvider>
   );
 }
