@@ -712,7 +712,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getIntegrationByProvider(provider: string): Promise<Integration | undefined> {
-    const result = await db.select().from(schema.integrations).where(eq(schema.integrations.provider, provider));
+    const result = await db.select().from(schema.integrations).where(eq(schema.integrations.provider, provider as any));
     if (!result[0]) return undefined;
     return {
       ...result[0],
