@@ -123,6 +123,7 @@ export default function Payments() {
         createButtonText="Record Payment"
         createButtonLink="/payments/new"
         showAnalytics={true}
+        exportEndpoint="/api/payments/export"
       />
 
       <AdvancedDataTable

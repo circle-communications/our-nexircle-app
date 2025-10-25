@@ -115,6 +115,7 @@ export default function Expenses() {
         createButtonText="Record Expense"
         createButtonLink="/expenses/new"
         showAnalytics={true}
+        exportEndpoint="/api/expenses/export"
       />
 
       <AdvancedDataTable

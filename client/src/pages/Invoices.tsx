@@ -148,6 +148,7 @@ export default function Invoices() {
         createButtonText="Create Invoice"
         createButtonLink="/invoices/new"
         showAnalytics={true}
+        exportEndpoint="/api/invoices/export"
       />
 
       <Tabs value={statusFilter} onValueChange={(value) => {

@@ -132,6 +132,7 @@ export default function DeliveryNotes() {
         createButtonText="Create Delivery Note"
         createButtonLink="/delivery-notes/new"
         showAnalytics={true}
+        exportEndpoint="/api/delivery-notes/export"
       />
 
       <AdvancedDataTable

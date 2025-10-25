@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { BarChart3, Plus } from "lucide-react";
+import ExportButton from "./ExportButton";
 
 interface ModuleHeaderProps {
   title: string;
@@ -9,6 +10,8 @@ interface ModuleHeaderProps {
   createButtonLink?: string;
   onCreateClick?: () => void;
   showAnalytics?: boolean;
+  exportEndpoint?: string;
+  exportFilters?: string;
 }
 
 export default function ModuleHeader({
@@ -18,6 +21,8 @@ export default function ModuleHeader({
   createButtonLink,
   onCreateClick,
   showAnalytics = true,
+  exportEndpoint,
+  exportFilters,
 }: ModuleHeaderProps) {
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
@@ -33,6 +38,14 @@ export default function ModuleHeader({
       </div>
 
       <div className="flex items-center gap-2">
+        {exportEndpoint && (
+          <ExportButton
+            moduleName={title}
+            endpoint={exportEndpoint}
+            currentFilters={exportFilters}
+          />
+        )}
+
         {showAnalytics && (
           <Link href="/" data-testid="link-analytics">
             <Button variant="outline" size="default">

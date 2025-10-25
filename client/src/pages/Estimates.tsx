@@ -130,6 +130,7 @@ export default function Estimates() {
         createButtonText="Create Estimate"
         createButtonLink="/estimates/new"
         showAnalytics={true}
+        exportEndpoint="/api/estimates/export"
       />
 
       <AdvancedDataTable

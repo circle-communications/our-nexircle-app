@@ -122,6 +122,7 @@ export default function RecurringInvoices() {
         createButtonText="New Recurring Invoice"
         createButtonLink="/recurring-invoices/new"
         showAnalytics={true}
+        exportEndpoint="/api/recurring-invoices/export"
       />
 
       <AdvancedDataTable

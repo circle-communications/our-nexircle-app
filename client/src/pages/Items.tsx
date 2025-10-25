@@ -128,6 +128,7 @@ export default function Items() {
         createButtonText="Add Item"
         createButtonLink="/items/new"
         showAnalytics={true}
+        exportEndpoint="/api/items/export"
       />
 
       <AdvancedDataTable
