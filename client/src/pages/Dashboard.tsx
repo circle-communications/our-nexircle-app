@@ -1,10 +1,11 @@
 import KPICard from "@/components/KPICard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package } from "lucide-react";
+import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Invoice } from "@shared/schema";
+import type { Invoice, DeliveryNote } from "@shared/schema";
+import StatusBadge from "@/components/StatusBadge";
 
 export default function Dashboard() {
   const { data: stats } = useQuery<{
@@ -18,7 +19,15 @@ export default function Dashboard() {
     queryKey: ["/api/invoices"],
   });
 
+  const { data: deliveries = [] } = useQuery<DeliveryNote[]>({
+    queryKey: ["/api/delivery-notes"],
+  });
+
   const recentInvoices = invoices.slice(0, 5);
+  const recentDeliveries = deliveries
+    .filter(d => d.status === "out_for_delivery" || d.status === "dispatched")
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5);
 
   const invoiceStats = stats?.invoices || { total: 0, paid: 0, overdue: 0, draft: 0, totalRevenue: "0" };
   const expenseStats = stats?.expenses || { total: 0, totalAmount: "0" };
@@ -26,6 +35,20 @@ export default function Dashboard() {
   const pendingAmount = invoices
     .filter(inv => inv.status !== 'paid' && inv.status !== 'cancelled')
     .reduce((sum, inv) => sum + parseFloat(inv.amountDue || "0"), 0);
+
+  // Calculate delivery stats
+  const deliveryStats = {
+    total: deliveries.length,
+    pending: deliveries.filter(d => d.status === "dispatched" || d.status === "out_for_delivery").length,
+    delivered: deliveries.filter(d => d.status === "delivered").length,
+    deliveredToday: deliveries.filter(d => {
+      if (d.status !== "delivered") return false;
+      const updatedAt = new Date(d.updatedAt || d.createdAt);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return updatedAt >= today;
+    }).length,
+  };
 
   return (
     <div className="space-y-6">
@@ -60,7 +83,31 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPICard
+          title="Total Deliveries"
+          value={deliveryStats.total.toString()}
+          icon={Package}
+        />
+        <KPICard
+          title="Pending Deliveries"
+          value={deliveryStats.pending.toString()}
+          icon={Truck}
+          trend={deliveryStats.pending > 0 ? { value: "In transit", positive: true } : undefined}
+        />
+        <KPICard
+          title="Completed Deliveries"
+          value={deliveryStats.delivered.toString()}
+          icon={CheckCircle}
+        />
+        <KPICard
+          title="Delivered Today"
+          value={deliveryStats.deliveredToday.toString()}
+          icon={TrendingUp}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Link href="/invoices/new">
           <Card className="hover-elevate active-elevate-2 cursor-pointer">
             <CardContent className="flex items-center gap-4 p-6">
@@ -70,6 +117,20 @@ export default function Dashboard() {
               <div>
                 <h3 className="font-semibold">Create Invoice</h3>
                 <p className="text-sm text-muted-foreground">New invoice for client</p>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link href="/delivery-notes/new">
+          <Card className="hover-elevate active-elevate-2 cursor-pointer">
+            <CardContent className="flex items-center gap-4 p-6">
+              <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 text-primary">
+                <Truck className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="font-semibold">Create Delivery</h3>
+                <p className="text-sm text-muted-foreground">New delivery note</p>
               </div>
             </CardContent>
           </Card>
@@ -104,52 +165,86 @@ export default function Dashboard() {
         </Link>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Recent Invoices</CardTitle>
-          <Link href="/invoices">
-            <Button variant="ghost" size="sm" data-testid="link-view-all-invoices">
-              View All
-            </Button>
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {recentInvoices.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">No invoices yet</p>
-          ) : (
-            <div className="space-y-3">
-              {recentInvoices.map((invoice) => (
-                <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
-                  <div className="flex items-center justify-between py-3 border-b last:border-0 hover-elevate cursor-pointer">
-                    <div>
-                      <p className="font-medium">{invoice.invoiceNumber}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(invoice.invoiceDate).toLocaleDateString()}
-                      </p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Recent Invoices</CardTitle>
+            <Link href="/invoices">
+              <Button variant="ghost" size="sm" data-testid="link-view-all-invoices">
+                View All
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {recentInvoices.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No invoices yet</p>
+            ) : (
+              <div className="space-y-3">
+                {recentInvoices.map((invoice) => (
+                  <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
+                    <div className="flex items-center justify-between py-3 border-b last:border-0 hover-elevate cursor-pointer">
+                      <div>
+                        <p className="font-medium">{invoice.invoiceNumber}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(invoice.invoiceDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <p className="font-semibold">${parseFloat(invoice.total).toLocaleString()}</p>
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${
+                            invoice.status === "paid"
+                              ? "bg-invoice-paid/10 text-invoice-paid"
+                              : invoice.status === "sent"
+                              ? "bg-invoice-sent/10 text-invoice-sent"
+                              : invoice.status === "overdue"
+                              ? "bg-invoice-overdue/10 text-invoice-overdue"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {invoice.status}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-4">
-                      <p className="font-semibold">${parseFloat(invoice.total).toLocaleString()}</p>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          invoice.status === "paid"
-                            ? "bg-invoice-paid/10 text-invoice-paid"
-                            : invoice.status === "sent"
-                            ? "bg-invoice-sent/10 text-invoice-sent"
-                            : invoice.status === "overdue"
-                            ? "bg-invoice-overdue/10 text-invoice-overdue"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {invoice.status}
-                      </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle>Active Deliveries</CardTitle>
+            <Link href="/delivery-notes">
+              <Button variant="ghost" size="sm" data-testid="link-view-all-deliveries">
+                View All
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {recentDeliveries.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">No active deliveries</p>
+            ) : (
+              <div className="space-y-3">
+                {recentDeliveries.map((delivery) => (
+                  <Link key={delivery.id} href={`/delivery-notes/${delivery.id}`}>
+                    <div className="flex items-center justify-between py-3 border-b last:border-0 hover-elevate cursor-pointer">
+                      <div>
+                        <p className="font-medium">{delivery.deliveryNoteNumber}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(delivery.deliveryDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <StatusBadge status={delivery.status} type="delivery" />
                     </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
