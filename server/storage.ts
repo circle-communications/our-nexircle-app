@@ -15,7 +15,10 @@ import type {
   Integration, InsertIntegration,
   IntegrationEvent, InsertIntegrationEvent,
   DeliveryNote, InsertDeliveryNote,
-  DeliveryNoteItem, InsertDeliveryNoteItem
+  DeliveryNoteItem, InsertDeliveryNoteItem,
+  DeliveryProof, InsertDeliveryProof,
+  DeliveryEvent, InsertDeliveryEvent,
+  DeliveryQrCode, InsertDeliveryQrCode
 } from "@shared/schema";
 
 export interface IStorage {
@@ -84,6 +87,19 @@ export interface IStorage {
   updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined>;
   deleteDeliveryNote(id: string): Promise<boolean>;
   getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]>;
+
+  createDeliveryProof(proof: InsertDeliveryProof): Promise<DeliveryProof>;
+  getDeliveryProofs(deliveryNoteId: string): Promise<DeliveryProof[]>;
+  deleteDeliveryProof(id: string): Promise<boolean>;
+
+  createDeliveryEvent(event: InsertDeliveryEvent): Promise<DeliveryEvent>;
+  getDeliveryEvents(deliveryNoteId: string): Promise<DeliveryEvent[]>;
+  getDeliveryEventTimeline(deliveryNoteId: string): Promise<DeliveryEvent[]>;
+
+  createDeliveryQrCode(qrCode: InsertDeliveryQrCode): Promise<DeliveryQrCode>;
+  getDeliveryQrCode(deliveryNoteId: string): Promise<DeliveryQrCode | undefined>;
+  getDeliveryQrCodeByToken(qrData: string): Promise<DeliveryQrCode | undefined>;
+  validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }>;
 
   getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
   getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>>;
@@ -495,6 +511,82 @@ export class DatabaseStorage implements IStorage {
       .from(schema.deliveryNotes)
       .where(eq(schema.deliveryNotes.clientId, clientId))
       .orderBy(desc(schema.deliveryNotes.deliveryDate));
+  }
+
+  async createDeliveryProof(proof: InsertDeliveryProof): Promise<DeliveryProof> {
+    const result = await db.insert(schema.deliveryProofs).values(proof).returning();
+    return result[0];
+  }
+
+  async getDeliveryProofs(deliveryNoteId: string): Promise<DeliveryProof[]> {
+    return await db
+      .select()
+      .from(schema.deliveryProofs)
+      .where(eq(schema.deliveryProofs.deliveryNoteId, deliveryNoteId))
+      .orderBy(desc(schema.deliveryProofs.createdAt));
+  }
+
+  async deleteDeliveryProof(id: string): Promise<boolean> {
+    const result = await db.delete(schema.deliveryProofs).where(eq(schema.deliveryProofs.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async createDeliveryEvent(event: InsertDeliveryEvent): Promise<DeliveryEvent> {
+    const result = await db.insert(schema.deliveryEvents).values(event).returning();
+    return result[0];
+  }
+
+  async getDeliveryEvents(deliveryNoteId: string): Promise<DeliveryEvent[]> {
+    return await db
+      .select()
+      .from(schema.deliveryEvents)
+      .where(eq(schema.deliveryEvents.deliveryNoteId, deliveryNoteId))
+      .orderBy(desc(schema.deliveryEvents.timestamp));
+  }
+
+  async getDeliveryEventTimeline(deliveryNoteId: string): Promise<DeliveryEvent[]> {
+    return await db
+      .select()
+      .from(schema.deliveryEvents)
+      .where(eq(schema.deliveryEvents.deliveryNoteId, deliveryNoteId))
+      .orderBy(schema.deliveryEvents.timestamp);
+  }
+
+  async createDeliveryQrCode(qrCode: InsertDeliveryQrCode): Promise<DeliveryQrCode> {
+    const result = await db.insert(schema.deliveryQrCodes).values(qrCode).returning();
+    return result[0];
+  }
+
+  async getDeliveryQrCode(deliveryNoteId: string): Promise<DeliveryQrCode | undefined> {
+    const result = await db
+      .select()
+      .from(schema.deliveryQrCodes)
+      .where(eq(schema.deliveryQrCodes.deliveryNoteId, deliveryNoteId))
+      .orderBy(desc(schema.deliveryQrCodes.createdAt))
+      .limit(1);
+    return result[0];
+  }
+
+  async getDeliveryQrCodeByToken(qrData: string): Promise<DeliveryQrCode | undefined> {
+    const result = await db
+      .select()
+      .from(schema.deliveryQrCodes)
+      .where(eq(schema.deliveryQrCodes.qrData, qrData));
+    return result[0];
+  }
+
+  async validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }> {
+    const qrCode = await this.getDeliveryQrCodeByToken(qrData);
+    
+    if (!qrCode) {
+      return { valid: false };
+    }
+
+    if (qrCode.expiresAt && new Date(qrCode.expiresAt) < new Date()) {
+      return { valid: false };
+    }
+
+    return { valid: true, deliveryNoteId: qrCode.deliveryNoteId };
   }
 
   async getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>> {
