@@ -14,6 +14,7 @@ import ClientForm from "@/pages/ClientForm";
 import Items from "@/pages/Items";
 import ItemForm from "@/pages/ItemForm";
 import Invoices from "@/pages/Invoices";
+import InvoicesTable from "@/pages/InvoicesTable";
 import InvoiceForm from "@/pages/InvoiceForm";
 import Estimates from "@/pages/Estimates";
 import EstimateForm from "@/pages/EstimateForm";
@@ -130,6 +131,12 @@ function Router() {
       <Route path="/invoices">
         <AuthenticatedLayout>
           <Invoices />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/invoices-table">
+        <AuthenticatedLayout>
+          <InvoicesTable />
         </AuthenticatedLayout>
       </Route>
       
