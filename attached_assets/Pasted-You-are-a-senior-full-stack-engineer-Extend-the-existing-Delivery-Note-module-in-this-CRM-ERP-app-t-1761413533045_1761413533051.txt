@@ -1,0 +1,241 @@
+You are a senior full-stack engineer. Extend the existing Delivery Note module in this CRM/ERP app to add the following mobile-first production features:
+
+Required features (mobile + backend + web):
+  1. Digital Signature Capture (on mobile)
+  2. GPS Tag / Delivery Location Map (capture coordinates, show map)
+  3. Photo Upload proof-of-delivery (multiple images)
+  4. QR Code on Delivery Note (generate & print)
+  5. Mobile Push Notifications (delivery assigned, delivered, failed)
+
+General constraints:
+- Do not change the overall stack; extend current architecture and database.
+- Mobile implementation: React Native (Expo) + TypeScript.
+- Web admin UI: React + existing design system.
+- Backend: existing Node/Nest/Express + PostgreSQL (Prisma/Drizzle) — add routes and migrations as needed.
+- Secure API keys in environment variables; store secrets encrypted.
+- Support offline capture on mobile (SQLite queue) and background sync when online.
+- Provide unit tests / integration tests for new endpoints and mobile flows.
+- Provide documentation and README updates for setup (API keys, push creds, map keys).
+
+-------------------------------------------------------------------------------
+1) DATABASE / SCHEMA UPDATES
+-------------------------------------------------------------------------------
+Add/extend tables (Prisma/Drizzle migrations):
+
+table: delivery_notes
+  - id (uuid)
+  - delivery_no (string, unique)
+  - sales_order_id (uuid | nullable)
+  - invoice_id (uuid | nullable)
+  - customer_id (uuid)
+  - warehouse_id (uuid)
+  - status (enum: DRAFT, DISPATCHED, DELIVERED, PARTIAL, RETURNED)
+  - created_at, updated_at, created_by
+
+table: delivery_proofs
+  - id (uuid)
+  - delivery_note_id (fk)
+  - type (enum: PHOTO, SIGNATURE, QR_SCAN)
+  - url (string) // cloud storage path
+  - meta jsonb // { filename, size, mime, lat, lng, timestamp }
+  - created_at, created_by
+
+table: delivery_events
+  - id (uuid)
+  - delivery_note_id (fk)
+  - event_type (enum: ASSIGNED, DISPATCHED, ATTEMPTED, DELIVERED, FAILED)
+  - notes (text)
+  - location jsonb // { lat, lng }
+  - created_at, created_by
+
+table: delivery_qr_codes
+  - id (uuid)
+  - delivery_note_id (fk)
+  - qr_data (string) // encoded data or short URL
+  - qr_image_url (string) // stored QR image path
+  - created_at
+
+Additional: local_mobile_queue table for offline entries (mobile-only sync queue).
+
+-------------------------------------------------------------------------------
+2) BACKEND API ENDPOINTS (examples)
+-------------------------------------------------------------------------------
+Authentication: Authorization: Bearer <JWT> or session cookie.
+
+Delivery note endpoints:
+- GET /api/delivery                 -> list / filters
+- GET /api/delivery/:id             -> details (include proofs, events)
+- POST /api/delivery                -> create delivery note
+- PUT  /api/delivery/:id            -> update note
+- POST /api/delivery/:id/mark-delivered
+- POST /api/delivery/:id/mark-returned
+
+Proofs & media:
+- POST /api/delivery/:id/proofs     -> multipart/form-data (file[], type, lat, lng, timestamp)
+  - validation: max files, max size, mime types
+  - server: store via cloud storage (GCS / S3) or local /attached_assets then return secure URL
+- POST /api/delivery/:id/signature  -> body: { svgBase64 | dataUrl, lat, lng, timestamp }
+  - saves signature as PNG/SVG and stores reference in delivery_proofs
+- POST /api/delivery/:id/qr-generate -> generate qr_data (signed short URL) + store image
+- GET  /api/delivery/:id/qr         -> returns QR image or data URL
+
+Events & location:
+- POST /api/delivery/:id/events     -> record attempt/delivery with lat/lng, notes
+
+Push notifications & testing:
+- POST /api/notifications/send      -> send push to user(s) (uses Expo push / FCM/APNs)
+
+Admin/logs:
+- GET /api/delivery/:id/logs        -> delivery_events + proof list
+
+-------------------------------------------------------------------------------
+3) BACKEND LOGIC / BEHAVIORS
+-------------------------------------------------------------------------------
+- File storage:
+  - Accept uploads, run virus scan (optional), create thumbnails, store in cloud storage (GCS/S3) or app storage.
+  - Return signed URLs or proxied fetch endpoints.
+- Signature:
+  - Accept vector (SVG/path) or raster data (PNG Base64). Normalize + store both PNG and SVG.
+  - Link signature proof to delivery_proofs (type=SIGNATURE) and mark event DELIVERED on success.
+- Geo-tag:
+  - Validate lat/lng presence. Reverse geocode optional.
+  - Save location in delivery_events and delivery_proofs meta.
+- QR:
+  - QR payload: short secure URL like `https://app.example.com/delivery/confirm/<signed-token>`
+  - Generate QR image, store it and attach to delivery record.
+  - Scanning can trigger a public endpoint to record recipient acknowledgment (optional verify).
+- Offline & Queue:
+  - Mobile app will store capture entries to SQLite queue. On reconnect flush queue to appropriate endpoints with retries.
+  - Track retries and conflict resolution (last-write-wins or server timestamp).
+- Security:
+  - Validate uploaded files belong to the delivery note and the user’s organization.
+  - Signed QR tokens should have expiry and be one-time use if used for confirmation.
+- Notifications:
+  - On assignment/dispatch/delivery/failure send push via Expo / FCM / APNs and an email if configured.
+  - Provide webhooks for external systems.
+
+-------------------------------------------------------------------------------
+4) MOBILE (React Native - Expo) IMPLEMENTATION
+-------------------------------------------------------------------------------
+New screens & flows:
+- Delivery List (with filters)
+- Delivery Details (show items, status, events, proofs)
+- New Delivery (if agents can create) or Delivery Task view (for assigned drivers)
+- Delivery Capture Screen:
+  - Photo Upload UI (camera + gallery) – support multiple photos
+  - Signature Pad UI (use react-native-signature-canvas or react-native-signature-capture)
+  - GPS capture: get current location via expo-location (ask permission, fallback)
+  - Optional geofencing / confirm location accuracy
+  - QR Scanner: use expo-barcode-scanner to scan QR codes on packages
+  - Notes input
+  - Submit button: saves locally if offline, pushes if online; shows progress indicator
+- Map View:
+  - Show captured lat/lng on map (react-native-maps or Mapbox)
+  - Optionally show route from warehouse to delivered location
+- Proof gallery:
+  - List photos & signatures for the delivery; tap to view full screen
+
+Mobile offline behavior:
+- Use expo-sqlite / WatermelonDB for local queue
+- Save media to local FS (expo-file-system) until uploaded
+- Sync worker: monitor connectivity (expo-network) and upload queue in FIFO order; retry exponential backoff
+- Show sync status indicator in header (Syncing / Last synced X min ago / Pending items)
+
+Push notifications:
+- Register device push token (Expo push token or FCM/APNs)
+- Backend API to store device token per user.
+- Send pushes on events (assignment, new delivery task, delivery success/failure)
+- Handle notification tap to open delivery detail in app (deep link)
+
+Libraries (suggested):
+- react-native-signature-canvas or react-native-signature-capture
+- expo-location
+- react-native-maps or react-native-maps + Google Maps API
+- expo-barcode-scanner
+- expo-file-system
+- expo-notifications (or custom FCM integration)
+- expo-sqlite
+- axios, react-query for sync
+
+-------------------------------------------------------------------------------
+5) WEB ADMIN (React) UPDATES
+-------------------------------------------------------------------------------
+- Delivery Note Detail page:
+  - Show map preview (leaflet or Google Maps JS) with captured coordinates
+  - Show gallery of photos and signature
+  - Button: View QR / download QR image
+  - Button: Mark delivered / Create return / Add event (manual)
+- Delivery listing: new columns for proofs, signature status, GPS captured Y/N
+- Print delivery note: include QR image and signature thumbnail on printable PDF (server-side PDF generation or client-side)
+- Logs: show delivery_events with location + link to map view
+
+-------------------------------------------------------------------------------
+6) QR WORKFLOW (two options)
+-------------------------------------------------------------------------------
+A) QR for Receiver Confirmation:
+  - Generate QR linked to a one-time signed confirmation URL.
+  - Receiver scans QR with phone -> opens public endpoint -> asks for name/signature -> sends confirmation to backend -> marks delivery delivered.
+  - Use token expiry and optional OTP.
+
+B) QR to identify package:
+  - Scan QR with driver mobile app -> app loads delivery record -> capture proof -> mark delivered.
+
+Include both flows; make QR generation configurable per delivery note.
+
+-------------------------------------------------------------------------------
+7) TESTING & VALIDATION
+-------------------------------------------------------------------------------
+Automated tests:
+  - Backend: unit tests for endpoints (file upload, signature save, qr generate, event create)
+  - Integration tests: simulate upload photos + signature + event + mark-delivered
+  - Mobile: unit tests and a set of E2E flows using Detox or Appium (basic: capture signature, take photo, offline queue, sync)
+Manual tests:
+  - Offline capture and sync
+  - Push notifications on events
+  - Map coordinate accuracy and reverse geocoding (if enabled)
+  - QR scan flows (driver & receiver)
+Security tests:
+  - Validate file access controls
+  - Ensure signed QR tokens expire and cannot be reused
+  - Validate upload size limits and mime types
+
+-------------------------------------------------------------------------------
+8) DELIVERABLES
+-------------------------------------------------------------------------------
+- Backend: new DB migrations, API endpoints, file storage integration, QR generation, push notification endpoints.
+- Mobile: screens + offline queue + signature, photo capture, GPS, QR scanning, push handling, map view.
+- Web admin: UI to view proofs, maps, QR, event logs, print/export PDF with signature/QR.
+- Tests: unit + integration + mobile test scripts (basic E2E)
+- Documentation: README sections covering:
+  - Environment variables (MAP_API_KEY, STORAGE creds, PUSH creds)
+  - How offline sync works
+  - How to test QR flows and signature capture
+  - How to configure courier/shipping partners
+- Sample data & curl examples for APIs.
+
+-------------------------------------------------------------------------------
+9) SECURITY & PRIVACY NOTES
+-------------------------------------------------------------------------------
+- Encrypt file storage URLs & sign download URLs for limited time
+- Only authorized org users can access proof media
+- GDPR: redact personal data on request and keep minimal storage duration if requested
+- Provide audit trail for each proof upload (user, timestamp, coordinates)
+
+-------------------------------------------------------------------------------
+10) TIMING & PRIORITY
+-------------------------------------------------------------------------------
+- Implement in phases:
+  Phase 1: Signature capture + photo upload + backend store + web gallery
+  Phase 2: GPS capture + map view + deliver event logging
+  Phase 3: QR generation + scanning flows (driver & receiver)
+  Phase 4: Push notifications + offline queue hardening
+  Phase 5: Testing, docs, and performance tuning
+
+-------------------------------------------------------------------------------
+FINAL TASK:
+-------------------------------------------------------------------------------
+- Implement all of the above in the existing project, integrating with current Delivery Note, Inventory, and Invoice modules.
+- Ensure mobile-first UX, offline reliability, secure storage, and seamless admin visibility on web.
+- Provide tests, docs, and a clean migration path.
+
+Return a checklist of completed items, test results, any failing tests, and setup steps for production keys (map provider, cloud storage, push credentials).

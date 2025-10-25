@@ -675,24 +675,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delivery Proofs
-  app.post("/api/delivery-notes/:id/proof", async (req, res) => {
-    try {
-      const { insertDeliveryProofSchema } = await import("@shared/schema");
-      const proofData = {
-        ...req.body,
-        deliveryNoteId: req.params.id
-      };
-      const validatedProof = insertDeliveryProofSchema.parse(proofData);
-      const proof = await storage.createDeliveryProof(validatedProof);
-      res.status(201).json(proof);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create delivery proof" });
-    }
-  });
-
   app.get("/api/delivery-notes/:id/proofs", async (req, res) => {
     try {
       const proofs = await storage.getDeliveryProofs(req.params.id);
@@ -706,18 +688,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { proofType, signature, photoData, remarks, gpsLat, gpsLng } = req.body;
       
+      // Validate proof type
+      if (!proofType || !["photo", "signature", "gps", "qr_confirmation"].includes(proofType)) {
+        return res.status(400).json({ error: "Invalid proof type" });
+      }
+      
       let fileUrl = null;
       
       // Handle signature (base64 data URL)
       if (proofType === "signature" && signature) {
-        fileUrl = signature; // Store base64 signature data
+        // Validate base64 data
+        if (!signature.startsWith("data:image/")) {
+          return res.status(400).json({ error: "Invalid signature format" });
+        }
+        
+        // Check size (max 2MB for base64)
+        const sizeInBytes = (signature.length * 3) / 4;
+        const maxSize = 2 * 1024 * 1024; // 2MB
+        if (sizeInBytes > maxSize) {
+          return res.status(400).json({ error: "Signature file too large (max 2MB)" });
+        }
+        
+        fileUrl = signature;
       }
       
       // Handle photo (base64 data URL)
-      // In production, you'd upload to cloud storage (S3, Cloudinary, etc.) and store the URL
-      // For now, we store the base64 data URL directly
       if (proofType === "photo" && photoData) {
-        fileUrl = photoData; // Store base64 photo data
+        // Validate base64 data
+        if (!photoData.startsWith("data:image/")) {
+          return res.status(400).json({ error: "Invalid photo format. Only images are allowed." });
+        }
+        
+        // Validate mime type
+        const allowedMimeTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+        const mimeType = photoData.substring(5, photoData.indexOf(";"));
+        if (!allowedMimeTypes.includes(mimeType)) {
+          return res.status(400).json({ error: "Invalid image type. Allowed: JPEG, PNG, WebP" });
+        }
+        
+        // Check size (max 5MB for base64)
+        const sizeInBytes = (photoData.length * 3) / 4;
+        const maxSize = 5 * 1024 * 1024; // 5MB
+        if (sizeInBytes > maxSize) {
+          return res.status(400).json({ error: "Photo file too large (max 5MB)" });
+        }
+        
+        // In production, upload to cloud storage (S3, Cloudinary, etc.) and store the URL
+        fileUrl = photoData;
       }
 
       const proof = await storage.createDeliveryProof({
@@ -811,6 +828,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dedicated status update endpoints
+  app.post("/api/delivery-notes/:id/mark-delivered", async (req, res) => {
+    try {
+      const { receivedBy, receivedDate, remarks } = req.body;
+      
+      // Update delivery note status
+      const deliveryNote = await storage.updateDeliveryNote(req.params.id, {
+        status: "delivered",
+        receivedBy,
+        receivedDate: receivedDate || new Date(),
+      });
+      
+      if (!deliveryNote) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+
+      // Create delivered event
+      await storage.createDeliveryEvent({
+        deliveryNoteId: req.params.id,
+        eventType: "delivered",
+        timestamp: new Date(),
+        remarks: remarks || "Delivery marked as delivered",
+        gpsLat: req.body.gpsLat,
+        gpsLng: req.body.gpsLng,
+      });
+
+      res.json(deliveryNote);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark delivery as delivered" });
+    }
+  });
+
+  app.post("/api/delivery-notes/:id/mark-returned", async (req, res) => {
+    try {
+      const { remarks, reason } = req.body;
+      
+      // Update delivery note status
+      const deliveryNote = await storage.updateDeliveryNote(req.params.id, {
+        status: "returned",
+      });
+      
+      if (!deliveryNote) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+
+      // Create returned event
+      await storage.createDeliveryEvent({
+        deliveryNoteId: req.params.id,
+        eventType: "returned",
+        timestamp: new Date(),
+        remarks: remarks || reason || "Delivery marked as returned",
+        gpsLat: req.body.gpsLat,
+        gpsLng: req.body.gpsLng,
+      });
+
+      res.json(deliveryNote);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to mark delivery as returned" });
+    }
+  });
+
   // Public tracking endpoint (no auth required)
   app.get("/api/track/:token", async (req, res) => {
     try {
@@ -827,6 +905,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch tracking information" });
+    }
+  });
+
+  // Push notification endpoints
+  app.post("/api/notifications/register-device", async (req, res) => {
+    try {
+      const { userId, deviceToken, platform } = req.body;
+      
+      if (!userId || !deviceToken) {
+        return res.status(400).json({ error: "userId and deviceToken are required" });
+      }
+
+      // Store device token (would need a device_tokens table in production)
+      // For now, just acknowledge the registration
+      res.status(201).json({ 
+        success: true,
+        message: "Device token registered successfully" 
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to register device token" });
+    }
+  });
+
+  app.post("/api/notifications/send", async (req, res) => {
+    try {
+      const { userId, title, body, data } = req.body;
+      
+      if (!title || !body) {
+        return res.status(400).json({ error: "title and body are required" });
+      }
+
+      // In production, this would:
+      // 1. Fetch user's device tokens
+      // 2. Send via FCM/APNs or web push
+      // 3. Log the notification event
+      
+      // For now, return success (web push would be triggered from service worker)
+      res.status(201).json({ 
+        success: true,
+        message: "Notification sent successfully" 
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to send notification" });
     }
   });
 

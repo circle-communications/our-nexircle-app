@@ -2,17 +2,27 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Search, Package, Truck, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Search, Package, Truck, Loader2, Camera, PenTool, MapPin, CheckCircle } from "lucide-react";
 import { Link } from "wouter";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { DeliveryNote, Client } from "@shared/schema";
+import type { DeliveryNote, Client, DeliveryProof } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
+
+interface EnrichedDeliveryNote extends DeliveryNote {
+  clientName: string;
+  hasPhotos: boolean;
+  hasSignature: boolean;
+  hasGPS: boolean;
+  proofCount: number;
+}
 
 export default function DeliveryNotes() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("all");
+  const [enrichedNotes, setEnrichedNotes] = useState<EnrichedDeliveryNote[]>([]);
 
   const { data: deliveryNotes = [], isLoading: loadingNotes } = useQuery<DeliveryNote[]>({
     queryKey: ["/api/delivery-notes"],
@@ -24,13 +34,66 @@ export default function DeliveryNotes() {
 
   const isLoading = loadingNotes || loadingClients;
 
-  const enrichedNotes = deliveryNotes.map(note => {
-    const client = clients.find(c => c.id === note.clientId);
-    return {
-      ...note,
-      clientName: client?.name || "Unknown Client",
+  // Fetch proofs for each delivery note and enrich data
+  useEffect(() => {
+    let isCancelled = false;
+
+    async function enrichNotesWithProofs() {
+      // Handle empty case - clear enriched notes immediately
+      if (deliveryNotes.length === 0) {
+        if (!isCancelled) {
+          setEnrichedNotes([]);
+        }
+        return;
+      }
+
+      const enriched = await Promise.all(
+        deliveryNotes.map(async (note) => {
+          const client = clients.find(c => c.id === note.clientId);
+          
+          // Fetch proofs for this delivery note
+          let hasPhotos = false;
+          let hasSignature = false;
+          let hasGPS = false;
+          let proofCount = 0;
+
+          try {
+            const proofsResponse = await fetch(`/api/delivery-notes/${note.id}/proofs`);
+            if (proofsResponse.ok) {
+              const proofs: DeliveryProof[] = await proofsResponse.json();
+              proofCount = proofs.length;
+              hasPhotos = proofs.some(p => p.proofType === "photo");
+              hasSignature = proofs.some(p => p.proofType === "signature");
+              hasGPS = proofs.some(p => p.gpsLat && p.gpsLng) || !!(note.gpsLat && note.gpsLng);
+            }
+          } catch (error) {
+            console.error('Failed to fetch proofs for note:', note.id);
+          }
+
+          return {
+            ...note,
+            clientName: client?.name || "Unknown Client",
+            hasPhotos,
+            hasSignature,
+            hasGPS,
+            proofCount,
+          };
+        })
+      );
+
+      // Only update state if this effect hasn't been cancelled
+      if (!isCancelled) {
+        setEnrichedNotes(enriched);
+      }
+    }
+
+    enrichNotesWithProofs();
+
+    // Cleanup function to cancel stale updates
+    return () => {
+      isCancelled = true;
     };
-  });
+  }, [deliveryNotes, clients]);
 
   const filteredNotes = enrichedNotes.filter((note) => {
     const matchesSearch =
@@ -123,6 +186,28 @@ export default function DeliveryNotes() {
                           </span>
                         )}
                       </div>
+                      {note.proofCount > 0 && (
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
+                          {note.hasPhotos && (
+                            <Badge variant="secondary" className="text-xs gap-1" data-testid={`badge-has-photos-${note.deliveryNoteNumber}`}>
+                              <Camera className="w-3 h-3" />
+                              Photo
+                            </Badge>
+                          )}
+                          {note.hasSignature && (
+                            <Badge variant="secondary" className="text-xs gap-1" data-testid={`badge-has-signature-${note.deliveryNoteNumber}`}>
+                              <PenTool className="w-3 h-3" />
+                              Signature
+                            </Badge>
+                          )}
+                          {note.hasGPS && (
+                            <Badge variant="secondary" className="text-xs gap-1" data-testid={`badge-has-gps-${note.deliveryNoteNumber}`}>
+                              <MapPin className="w-3 h-3" />
+                              GPS
+                            </Badge>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-4">
