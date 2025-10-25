@@ -277,3 +277,74 @@ export const insertRecurringInvoiceSchema = createInsertSchema(recurringInvoices
 
 export type InsertRecurringInvoice = z.infer<typeof insertRecurringInvoiceSchema>;
 export type RecurringInvoice = typeof recurringInvoices.$inferSelect;
+
+export const integrationProviderEnum = pgEnum("integration_provider", [
+  "stripe",
+  "paypal",
+  "razorpay",
+  "gmail",
+  "outlook",
+  "whatsapp",
+  "google_drive",
+  "dropbox"
+]);
+
+export const integrationStatusEnum = pgEnum("integration_status", [
+  "active",
+  "inactive",
+  "error"
+]);
+
+export const integrations = pgTable("integrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  provider: integrationProviderEnum("provider").notNull(),
+  name: text("name").notNull(),
+  status: integrationStatusEnum("status").default("inactive").notNull(),
+  isEnabled: boolean("is_enabled").default(false).notNull(),
+  config: text("config"),
+  errorMessage: text("error_message"),
+  lastSyncedAt: timestamp("last_synced_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertIntegrationSchema = createInsertSchema(integrations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertIntegration = z.infer<typeof insertIntegrationSchema>;
+export type Integration = typeof integrations.$inferSelect;
+
+export const integrationEventTypeEnum = pgEnum("integration_event_type", [
+  "payment_created",
+  "payment_succeeded",
+  "payment_failed",
+  "email_sent",
+  "email_failed",
+  "notification_sent",
+  "notification_failed",
+  "sync_completed",
+  "sync_failed"
+]);
+
+export const integrationEvents = pgTable("integration_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  integrationId: varchar("integration_id").references(() => integrations.id).notNull(),
+  eventType: integrationEventTypeEnum("event_type").notNull(),
+  entityType: text("entity_type"),
+  entityId: varchar("entity_id"),
+  status: text("status").notNull(),
+  payload: text("payload"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertIntegrationEventSchema = createInsertSchema(integrationEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertIntegrationEvent = z.infer<typeof insertIntegrationEventSchema>;
+export type IntegrationEvent = typeof integrationEvents.$inferSelect;

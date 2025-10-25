@@ -11,7 +11,9 @@ import type {
   EstimateItem, InsertEstimateItem,
   Payment, InsertPayment,
   Expense, InsertExpense,
-  RecurringInvoice, InsertRecurringInvoice
+  RecurringInvoice, InsertRecurringInvoice,
+  Integration, InsertIntegration,
+  IntegrationEvent, InsertIntegrationEvent
 } from "@shared/schema";
 
 export interface IStorage {
@@ -75,6 +77,16 @@ export interface IStorage {
 
   getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
   getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>>;
+
+  getAllIntegrations(): Promise<Integration[]>;
+  getIntegration(id: string): Promise<Integration | undefined>;
+  getIntegrationByProvider(provider: string): Promise<Integration | undefined>;
+  createIntegration(integration: InsertIntegration): Promise<Integration>;
+  updateIntegration(id: string, integration: Partial<InsertIntegration>): Promise<Integration | undefined>;
+  deleteIntegration(id: string): Promise<boolean>;
+  
+  logIntegrationEvent(event: InsertIntegrationEvent): Promise<IntegrationEvent>;
+  getIntegrationEvents(integrationId: string): Promise<IntegrationEvent[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -459,6 +471,91 @@ export class DatabaseStorage implements IStorage {
         totalAmount: totalAmount.toFixed(2)
       }))
       .sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount));
+  }
+
+  async getAllIntegrations(): Promise<Integration[]> {
+    const integrations = await db.select().from(schema.integrations).orderBy(schema.integrations.provider);
+    return integrations.map(integration => ({
+      ...integration,
+      config: integration.config ? JSON.parse(integration.config) : null
+    }));
+  }
+
+  async getIntegration(id: string): Promise<Integration | undefined> {
+    const result = await db.select().from(schema.integrations).where(eq(schema.integrations.id, id));
+    if (!result[0]) return undefined;
+    return {
+      ...result[0],
+      config: result[0].config ? JSON.parse(result[0].config) : null
+    };
+  }
+
+  async getIntegrationByProvider(provider: string): Promise<Integration | undefined> {
+    const result = await db.select().from(schema.integrations).where(eq(schema.integrations.provider, provider));
+    if (!result[0]) return undefined;
+    return {
+      ...result[0],
+      config: result[0].config ? JSON.parse(result[0].config) : null
+    };
+  }
+
+  async createIntegration(integration: InsertIntegration): Promise<Integration> {
+    const data = {
+      ...integration,
+      config: integration.config ? JSON.stringify(integration.config) : null
+    };
+    const result = await db.insert(schema.integrations).values(data).returning();
+    return {
+      ...result[0],
+      config: result[0].config ? JSON.parse(result[0].config) : null
+    };
+  }
+
+  async updateIntegration(id: string, integration: Partial<InsertIntegration>): Promise<Integration | undefined> {
+    const data: any = {
+      ...integration,
+      updatedAt: new Date()
+    };
+    if (integration.config !== undefined) {
+      data.config = integration.config ? JSON.stringify(integration.config) : null;
+    }
+    const result = await db
+      .update(schema.integrations)
+      .set(data)
+      .where(eq(schema.integrations.id, id))
+      .returning();
+    if (!result[0]) return undefined;
+    return {
+      ...result[0],
+      config: result[0].config ? JSON.parse(result[0].config) : null
+    };
+  }
+
+  async deleteIntegration(id: string): Promise<boolean> {
+    const result = await db.delete(schema.integrations).where(eq(schema.integrations.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async logIntegrationEvent(event: InsertIntegrationEvent): Promise<IntegrationEvent> {
+    const data = {
+      ...event,
+      payload: event.payload ? JSON.stringify(event.payload) : null
+    };
+    const result = await db.insert(schema.integrationEvents).values(data).returning();
+    return result[0];
+  }
+
+  async getIntegrationEvents(integrationId: string): Promise<IntegrationEvent[]> {
+    const events = await db
+      .select()
+      .from(schema.integrationEvents)
+      .where(eq(schema.integrationEvents.integrationId, integrationId))
+      .orderBy(desc(schema.integrationEvents.createdAt))
+      .limit(100);
+    return events.map(event => ({
+      ...event,
+      payload: event.payload ? JSON.parse(event.payload) : null
+    }));
   }
 }
 

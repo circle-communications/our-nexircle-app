@@ -472,6 +472,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/integrations", async (req, res) => {
+    try {
+      const integrations = await storage.getAllIntegrations();
+      res.json(integrations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch integrations" });
+    }
+  });
+
+  app.get("/api/integrations/:id", async (req, res) => {
+    try {
+      const integration = await storage.getIntegration(req.params.id);
+      if (!integration) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      res.json(integration);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch integration" });
+    }
+  });
+
+  app.post("/api/integrations", async (req, res) => {
+    try {
+      const integration = await storage.createIntegration(req.body);
+      res.status(201).json(integration);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create integration" });
+    }
+  });
+
+  app.put("/api/integrations/:id", async (req, res) => {
+    try {
+      const integration = await storage.updateIntegration(req.params.id, req.body);
+      if (!integration) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      res.json(integration);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update integration" });
+    }
+  });
+
+  app.delete("/api/integrations/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteIntegration(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete integration" });
+    }
+  });
+
+  app.get("/api/integrations/:id/events", async (req, res) => {
+    try {
+      const events = await storage.getIntegrationEvents(req.params.id);
+      res.json(events);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch integration events" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
