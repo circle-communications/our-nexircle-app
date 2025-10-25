@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { DateRange } from "react-day-picker";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
 interface PaymentRow {
   id: string;
@@ -20,6 +22,7 @@ export default function Payments() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("paymentDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -35,11 +38,18 @@ export default function Payments() {
       params.set("sortDirection", sortOrder);
     }
     
+    if (dateRange?.from) {
+      params.set("dateFrom", dateRange.from.toISOString());
+    }
+    if (dateRange?.to) {
+      params.set("dateTo", dateRange.to.toISOString());
+    }
+    
     return params.toString();
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/payments/paginated", page, perPage, searchQuery, sortBy, sortOrder],
+    queryKey: ["/api/payments/paginated", page, perPage, searchQuery, sortBy, sortOrder, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/payments/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -125,6 +135,16 @@ export default function Payments() {
         showAnalytics={true}
         exportEndpoint="/api/payments/export"
       />
+
+      <div className="flex justify-end">
+        <DateRangePicker
+          dateRange={dateRange}
+          onDateRangeChange={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <AdvancedDataTable
         columns={columns}

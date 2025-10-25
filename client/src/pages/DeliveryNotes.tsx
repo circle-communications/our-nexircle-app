@@ -1,11 +1,13 @@
 import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { DateRange } from "react-day-picker";
 import { Package } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
 interface DeliveryNoteRow {
   id: string;
@@ -25,6 +27,7 @@ export default function DeliveryNotes() {
   const [sortBy, setSortBy] = useState<string>("deliveryDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -46,11 +49,18 @@ export default function DeliveryNotes() {
       ]));
     }
     
+    if (dateRange?.from) {
+      params.set("dateFrom", dateRange.from.toISOString());
+    }
+    if (dateRange?.to) {
+      params.set("dateTo", dateRange.to.toISOString());
+    }
+    
     return params.toString();
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/delivery-notes/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter],
+    queryKey: ["/api/delivery-notes/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/delivery-notes/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -143,19 +153,28 @@ export default function DeliveryNotes() {
         exportEndpoint="/api/delivery-notes/export"
       />
 
-      <Tabs value={statusFilter} onValueChange={(value) => {
-        setStatusFilter(value);
-        setPage(1);
-      }} className="w-full">
-        <TabsList>
-          <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
-          <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
-          <TabsTrigger value="dispatched" data-testid="tab-dispatched">Dispatched</TabsTrigger>
-          <TabsTrigger value="out_for_delivery" data-testid="tab-out-for-delivery">Out for Delivery</TabsTrigger>
-          <TabsTrigger value="delivered" data-testid="tab-delivered">Delivered</TabsTrigger>
-          <TabsTrigger value="returned" data-testid="tab-returned">Returned</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="flex items-center justify-between gap-4">
+        <Tabs value={statusFilter} onValueChange={(value) => {
+          setStatusFilter(value);
+          setPage(1);
+        }} className="flex-1">
+          <TabsList>
+            <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+            <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
+            <TabsTrigger value="dispatched" data-testid="tab-dispatched">Dispatched</TabsTrigger>
+            <TabsTrigger value="out_for_delivery" data-testid="tab-out-for-delivery">Out for Delivery</TabsTrigger>
+            <TabsTrigger value="delivered" data-testid="tab-delivered">Delivered</TabsTrigger>
+            <TabsTrigger value="returned" data-testid="tab-returned">Returned</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <DateRangePicker
+          dateRange={dateRange}
+          onDateRangeChange={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <AdvancedDataTable
         columns={columns}

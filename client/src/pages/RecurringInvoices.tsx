@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { DateRange } from "react-day-picker";
 import { Calendar } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
 interface RecurringInvoiceRow {
   id: string;
@@ -21,6 +23,7 @@ export default function RecurringInvoices() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("nextInvoiceDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -36,11 +39,18 @@ export default function RecurringInvoices() {
       params.set("sortDirection", sortOrder);
     }
     
+    if (dateRange?.from) {
+      params.set("dateFrom", dateRange.from.toISOString());
+    }
+    if (dateRange?.to) {
+      params.set("dateTo", dateRange.to.toISOString());
+    }
+    
     return params.toString();
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/recurring-invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder],
+    queryKey: ["/api/recurring-invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/recurring-invoices/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -124,6 +134,16 @@ export default function RecurringInvoices() {
         showAnalytics={true}
         exportEndpoint="/api/recurring-invoices/export"
       />
+
+      <div className="flex justify-end">
+        <DateRangePicker
+          dateRange={dateRange}
+          onDateRangeChange={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <AdvancedDataTable
         columns={columns}

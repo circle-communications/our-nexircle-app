@@ -2,9 +2,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { DateRange } from "react-day-picker";
 import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
 interface InvoiceRow {
   id: string;
@@ -24,6 +26,7 @@ export default function Invoices() {
   const [sortBy, setSortBy] = useState<string>("invoiceDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -45,11 +48,18 @@ export default function Invoices() {
       ]));
     }
     
+    if (dateRange?.from) {
+      params.set("dateFrom", dateRange.from.toISOString());
+    }
+    if (dateRange?.to) {
+      params.set("dateTo", dateRange.to.toISOString());
+    }
+    
     return params.toString();
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter],
+    queryKey: ["/api/invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/invoices/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -151,18 +161,27 @@ export default function Invoices() {
         exportEndpoint="/api/invoices/export"
       />
 
-      <Tabs value={statusFilter} onValueChange={(value) => {
-        setStatusFilter(value);
-        setPage(1);
-      }} className="w-full">
-        <TabsList>
-          <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
-          <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
-          <TabsTrigger value="sent" data-testid="tab-sent">Sent</TabsTrigger>
-          <TabsTrigger value="paid" data-testid="tab-paid">Paid</TabsTrigger>
-          <TabsTrigger value="overdue" data-testid="tab-overdue">Overdue</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="flex items-center justify-between gap-4">
+        <Tabs value={statusFilter} onValueChange={(value) => {
+          setStatusFilter(value);
+          setPage(1);
+        }} className="flex-1">
+          <TabsList>
+            <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+            <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
+            <TabsTrigger value="sent" data-testid="tab-sent">Sent</TabsTrigger>
+            <TabsTrigger value="paid" data-testid="tab-paid">Paid</TabsTrigger>
+            <TabsTrigger value="overdue" data-testid="tab-overdue">Overdue</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <DateRangePicker
+          dateRange={dateRange}
+          onDateRangeChange={(range) => {
+            setDateRange(range);
+            setPage(1);
+          }}
+        />
+      </div>
 
       <AdvancedDataTable
         columns={columns}
