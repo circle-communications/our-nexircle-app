@@ -13,7 +13,9 @@ import type {
   Expense, InsertExpense,
   RecurringInvoice, InsertRecurringInvoice,
   Integration, InsertIntegration,
-  IntegrationEvent, InsertIntegrationEvent
+  IntegrationEvent, InsertIntegrationEvent,
+  DeliveryNote, InsertDeliveryNote,
+  DeliveryNoteItem, InsertDeliveryNoteItem
 } from "@shared/schema";
 
 export interface IStorage {
@@ -74,6 +76,14 @@ export interface IStorage {
   createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice>;
   updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
   deleteRecurringInvoice(id: string): Promise<boolean>;
+
+  getAllDeliveryNotes(): Promise<DeliveryNote[]>;
+  getDeliveryNote(id: string): Promise<DeliveryNote | undefined>;
+  getDeliveryNoteWithItems(id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined>;
+  createDeliveryNote(deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
+  updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined>;
+  deleteDeliveryNote(id: string): Promise<boolean>;
+  getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]>;
 
   getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
   getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>>;
@@ -428,6 +438,63 @@ export class DatabaseStorage implements IStorage {
   async deleteRecurringInvoice(id: string): Promise<boolean> {
     const result = await db.delete(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id)).returning();
     return result.length > 0;
+  }
+
+  async getAllDeliveryNotes(): Promise<DeliveryNote[]> {
+    return await db.select().from(schema.deliveryNotes).orderBy(desc(schema.deliveryNotes.deliveryDate));
+  }
+
+  async getDeliveryNote(id: string): Promise<DeliveryNote | undefined> {
+    const result = await db.select().from(schema.deliveryNotes).where(eq(schema.deliveryNotes.id, id));
+    return result[0];
+  }
+
+  async getDeliveryNoteWithItems(id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined> {
+    const deliveryNote = await this.getDeliveryNote(id);
+    if (!deliveryNote) return undefined;
+
+    const items = await db
+      .select()
+      .from(schema.deliveryNoteItems)
+      .where(eq(schema.deliveryNoteItems.deliveryNoteId, id));
+
+    return { deliveryNote, items };
+  }
+
+  async createDeliveryNote(deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
+    const result = await db.insert(schema.deliveryNotes).values(deliveryNote).returning();
+    const createdDeliveryNote = result[0];
+
+    const itemsWithDeliveryNoteId = items.map(item => ({
+      ...item,
+      deliveryNoteId: createdDeliveryNote.id
+    }));
+
+    await db.insert(schema.deliveryNoteItems).values(itemsWithDeliveryNoteId);
+
+    return createdDeliveryNote;
+  }
+
+  async updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined> {
+    const result = await db
+      .update(schema.deliveryNotes)
+      .set({ ...deliveryNote, updatedAt: new Date() })
+      .where(eq(schema.deliveryNotes.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteDeliveryNote(id: string): Promise<boolean> {
+    const result = await db.delete(schema.deliveryNotes).where(eq(schema.deliveryNotes.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]> {
+    return await db
+      .select()
+      .from(schema.deliveryNotes)
+      .where(eq(schema.deliveryNotes.clientId, clientId))
+      .orderBy(desc(schema.deliveryNotes.deliveryDate));
   }
 
   async getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>> {
