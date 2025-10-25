@@ -31,7 +31,7 @@ export default function Expenses() {
     
     if (sortBy) {
       params.set("sortBy", sortBy);
-      params.set("sortOrder", sortOrder);
+      params.set("sortDirection", sortOrder);
     }
     
     return params.toString();

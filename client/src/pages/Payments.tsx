@@ -32,7 +32,7 @@ export default function Payments() {
     
     if (sortBy) {
       params.set("sortBy", sortBy);
-      params.set("sortOrder", sortOrder);
+      params.set("sortDirection", sortOrder);
     }
     
     return params.toString();

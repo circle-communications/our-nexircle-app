@@ -30,7 +30,7 @@ export default function Estimates() {
     if (searchQuery) params.set("search", searchQuery);
     if (sortBy) {
       params.set("sortBy", sortBy);
-      params.set("sortOrder", sortOrder);
+      params.set("sortDirection", sortOrder);
     }
     return params.toString();
   };

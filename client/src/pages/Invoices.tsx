@@ -36,7 +36,7 @@ export default function Invoices() {
     
     if (sortBy) {
       params.set("sortBy", sortBy);
-      params.set("sortOrder", sortOrder);
+      params.set("sortDirection", sortOrder);
     }
     
     if (statusFilter && statusFilter !== "all") {
