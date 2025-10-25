@@ -44,9 +44,7 @@ export default function DeliveryNotes() {
     }
     
     if (statusFilter && statusFilter !== "all") {
-      params.set("filters", JSON.stringify([
-        { field: "status", operator: "eq", value: statusFilter }
-      ]));
+      params.set("status", statusFilter);
     }
     
     if (dateRange?.from) {

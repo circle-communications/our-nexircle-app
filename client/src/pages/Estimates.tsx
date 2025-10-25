@@ -38,9 +38,7 @@ export default function Estimates() {
       params.set("sortDirection", sortOrder);
     }
     if (statusFilter && statusFilter !== "all") {
-      params.set("filters", JSON.stringify([
-        { field: "status", operator: "eq", value: statusFilter }
-      ]));
+      params.set("status", statusFilter);
     }
     
     if (dateRange?.from) {
