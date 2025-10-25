@@ -1010,8 +1010,27 @@ export class DatabaseStorage implements IStorage {
       .where(whereClause);
 
     let query_builder = db
-      .select()
+      .select({
+        id: schema.deliveryNotes.id,
+        deliveryNoteNumber: schema.deliveryNotes.deliveryNoteNumber,
+        clientId: schema.deliveryNotes.clientId,
+        clientName: schema.clients.name,
+        invoiceId: schema.deliveryNotes.invoiceId,
+        deliveryDate: schema.deliveryNotes.deliveryDate,
+        status: schema.deliveryNotes.status,
+        assignedTo: schema.deliveryNotes.assignedTo,
+        recipientName: schema.deliveryNotes.recipientName,
+        recipientPhone: schema.deliveryNotes.recipientPhone,
+        deliveryAddress: schema.deliveryNotes.deliveryAddress,
+        gpsLat: schema.deliveryNotes.gpsLat,
+        gpsLng: schema.deliveryNotes.gpsLng,
+        notes: schema.deliveryNotes.notes,
+        trackingCode: schema.deliveryNotes.trackingCode,
+        createdAt: schema.deliveryNotes.createdAt,
+        updatedAt: schema.deliveryNotes.updatedAt,
+      })
       .from(schema.deliveryNotes)
+      .leftJoin(schema.clients, eq(schema.deliveryNotes.clientId, schema.clients.id))
       .where(whereClause)
       .limit(perPage)
       .offset(offset);
@@ -1026,7 +1045,7 @@ export class DatabaseStorage implements IStorage {
     const data = await query_builder;
 
     return {
-      data,
+      data: data as any,
       pagination: {
         page,
         perPage,
@@ -1067,8 +1086,22 @@ export class DatabaseStorage implements IStorage {
       .where(whereClause);
 
     let query_builder = db
-      .select()
+      .select({
+        id: schema.payments.id,
+        invoiceId: schema.payments.invoiceId,
+        invoiceNumber: schema.invoices.invoiceNumber,
+        clientName: schema.clients.name,
+        paymentDate: schema.payments.paymentDate,
+        amount: schema.payments.amount,
+        paymentMethod: schema.payments.paymentMethod,
+        reference: schema.payments.reference,
+        notes: schema.payments.notes,
+        createdAt: schema.payments.createdAt,
+        updatedAt: schema.payments.updatedAt,
+      })
       .from(schema.payments)
+      .leftJoin(schema.invoices, eq(schema.payments.invoiceId, schema.invoices.id))
+      .leftJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
       .where(whereClause)
       .limit(perPage)
       .offset(offset);
@@ -1083,7 +1116,7 @@ export class DatabaseStorage implements IStorage {
     const data = await query_builder;
 
     return {
-      data,
+      data: data as any,
       pagination: {
         page,
         perPage,
@@ -1116,8 +1149,30 @@ export class DatabaseStorage implements IStorage {
       .where(whereClause);
 
     let query_builder = db
-      .select()
+      .select({
+        id: schema.recurringInvoices.id,
+        clientId: schema.recurringInvoices.clientId,
+        clientName: schema.clients.name,
+        frequency: schema.recurringInvoices.frequency,
+        startDate: schema.recurringInvoices.startDate,
+        endDate: schema.recurringInvoices.endDate,
+        lastGenerated: schema.recurringInvoices.lastGenerated,
+        nextGenerationDate: schema.recurringInvoices.nextGenerationDate,
+        isActive: schema.recurringInvoices.isActive,
+        subtotal: schema.recurringInvoices.subtotal,
+        discount: schema.recurringInvoices.discount,
+        taxAmount: schema.recurringInvoices.taxAmount,
+        shippingCost: schema.recurringInvoices.shippingCost,
+        adjustment: schema.recurringInvoices.adjustment,
+        total: schema.recurringInvoices.total,
+        currency: schema.recurringInvoices.currency,
+        terms: schema.recurringInvoices.terms,
+        notes: schema.recurringInvoices.notes,
+        createdAt: schema.recurringInvoices.createdAt,
+        updatedAt: schema.recurringInvoices.updatedAt,
+      })
       .from(schema.recurringInvoices)
+      .leftJoin(schema.clients, eq(schema.recurringInvoices.clientId, schema.clients.id))
       .where(whereClause)
       .limit(perPage)
       .offset(offset);
@@ -1132,7 +1187,7 @@ export class DatabaseStorage implements IStorage {
     const data = await query_builder;
 
     return {
-      data,
+      data: data as any,
       pagination: {
         page,
         perPage,
