@@ -918,8 +918,30 @@ export class DatabaseStorage implements IStorage {
       .where(whereClause);
 
     let query_builder = db
-      .select()
+      .select({
+        id: schema.estimates.id,
+        estimateNumber: schema.estimates.estimateNumber,
+        clientId: schema.estimates.clientId,
+        clientName: schema.clients.name,
+        estimateDate: schema.estimates.estimateDate,
+        expiryDate: schema.estimates.expiryDate,
+        status: schema.estimates.status,
+        subtotal: schema.estimates.subtotal,
+        discount: schema.estimates.discount,
+        taxAmount: schema.estimates.taxAmount,
+        shippingCost: schema.estimates.shippingCost,
+        adjustment: schema.estimates.adjustment,
+        total: schema.estimates.total,
+        currency: schema.estimates.currency,
+        reference: schema.estimates.reference,
+        terms: schema.estimates.terms,
+        notes: schema.estimates.notes,
+        attachments: schema.estimates.attachments,
+        createdAt: schema.estimates.createdAt,
+        updatedAt: schema.estimates.updatedAt,
+      })
       .from(schema.estimates)
+      .leftJoin(schema.clients, eq(schema.estimates.clientId, schema.clients.id))
       .where(whereClause)
       .limit(perPage)
       .offset(offset);
@@ -934,7 +956,7 @@ export class DatabaseStorage implements IStorage {
     const data = await query_builder;
 
     return {
-      data,
+      data: data as any,
       pagination: {
         page,
         perPage,
