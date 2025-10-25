@@ -12,6 +12,7 @@ import type { DeliveryNote, DeliveryNoteItem, Client, DeliveryQrCode, DeliveryEv
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 import { DeliveryProofCapture } from "@/components/DeliveryProofCapture";
+import { DeliveryMap } from "@/components/DeliveryMap";
 
 export default function DeliveryNoteDetail() {
   const params = useParams();
@@ -419,41 +420,60 @@ export default function DeliveryNoteDetail() {
           )}
 
           {proofs.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Delivery Proofs</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {proofs.map((proof, index) => (
-                  <div key={proof.id} className="border rounded-lg p-4" data-testid={`proof-${index}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <Badge variant="outline" data-testid={`proof-type-${index}`}>
-                        {proof.proofType === "photo" ? "Photo" : "Signature"}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(proof.createdAt).toLocaleString()}
-                      </span>
+            <>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Delivery Proofs</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {proofs.map((proof, index) => (
+                    <div key={proof.id} className="border rounded-lg p-4" data-testid={`proof-${index}`}>
+                      <div className="flex items-center justify-between mb-2">
+                        <Badge variant="outline" data-testid={`proof-type-${index}`}>
+                          {proof.proofType === "photo" ? "Photo" : "Signature"}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(proof.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                      {proof.fileUrl && (
+                        <img 
+                          src={proof.fileUrl} 
+                          alt={proof.proofType === "signature" ? "Signature" : "Delivery proof"} 
+                          className="w-full border rounded"
+                          data-testid={`proof-${proof.proofType}-${index}`}
+                        />
+                      )}
+                      {proof.metadata && (
+                        <p className="text-sm mt-2 text-muted-foreground">{proof.metadata}</p>
+                      )}
+                      {proof.gpsLat && proof.gpsLng && (
+                        <p className="text-xs mt-2 text-muted-foreground">
+                          📍 {proof.gpsLat}, {proof.gpsLng}
+                        </p>
+                      )}
                     </div>
-                    {proof.fileUrl && (
-                      <img 
-                        src={proof.fileUrl} 
-                        alt={proof.proofType === "signature" ? "Signature" : "Delivery proof"} 
-                        className="w-full border rounded"
-                        data-testid={`proof-${proof.proofType}-${index}`}
-                      />
-                    )}
-                    {proof.metadata && (
-                      <p className="text-sm mt-2 text-muted-foreground">{proof.metadata}</p>
-                    )}
-                    {proof.gpsLat && proof.gpsLng && (
-                      <p className="text-xs mt-2 text-muted-foreground">
-                        📍 {proof.gpsLat}, {proof.gpsLng}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+                  ))}
+                </CardContent>
+              </Card>
+
+              {/* Show map for the latest proof with GPS coordinates */}
+              {proofs.find(p => p.gpsLat && p.gpsLng) && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Delivery Location</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <DeliveryMap
+                      latitude={parseFloat(proofs.find(p => p.gpsLat && p.gpsLng)?.gpsLat || "0")}
+                      longitude={parseFloat(proofs.find(p => p.gpsLat && p.gpsLng)?.gpsLng || "0")}
+                      title="Delivery Location"
+                      description={`Proof captured at ${new Date(proofs.find(p => p.gpsLat && p.gpsLng)?.createdAt || "").toLocaleString()}`}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
 
           <Card>

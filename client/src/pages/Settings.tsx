@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Building2, CreditCard, Bell, Users } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { NotificationSettings } from "@/components/NotificationSettings";
 
 export default function Settings() {
   const { toast } = useToast();
@@ -239,6 +240,8 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="notifications" className="space-y-4">
+          <NotificationSettings />
+
           <Card>
             <CardHeader>
               <CardTitle>Email Notifications</CardTitle>
