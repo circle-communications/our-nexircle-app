@@ -13,11 +13,15 @@ import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
 import ClientForm from "@/pages/ClientForm";
 import Items from "@/pages/Items";
+import ItemForm from "@/pages/ItemForm";
 import Invoices from "@/pages/Invoices";
 import InvoiceForm from "@/pages/InvoiceForm";
 import Estimates from "@/pages/Estimates";
+import EstimateForm from "@/pages/EstimateForm";
 import Payments from "@/pages/Payments";
+import PaymentForm from "@/pages/PaymentForm";
 import Expenses from "@/pages/Expenses";
+import ExpenseForm from "@/pages/ExpenseForm";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
@@ -97,6 +101,18 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
+      <Route path="/items/new">
+        <AuthenticatedLayout>
+          <ItemForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/items/:id">
+        <AuthenticatedLayout>
+          <ItemForm />
+        </AuthenticatedLayout>
+      </Route>
+      
       <Route path="/invoices">
         <AuthenticatedLayout>
           <Invoices />
@@ -121,15 +137,39 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
+      <Route path="/estimates/new">
+        <AuthenticatedLayout>
+          <EstimateForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/estimates/:id">
+        <AuthenticatedLayout>
+          <EstimateForm />
+        </AuthenticatedLayout>
+      </Route>
+      
       <Route path="/payments">
         <AuthenticatedLayout>
           <Payments />
         </AuthenticatedLayout>
       </Route>
       
+      <Route path="/payments/new">
+        <AuthenticatedLayout>
+          <PaymentForm />
+        </AuthenticatedLayout>
+      </Route>
+      
       <Route path="/expenses">
         <AuthenticatedLayout>
           <Expenses />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/expenses/new">
+        <AuthenticatedLayout>
+          <ExpenseForm />
         </AuthenticatedLayout>
       </Route>
       
