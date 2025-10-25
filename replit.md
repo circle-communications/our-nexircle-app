@@ -57,6 +57,33 @@ Preferred communication style: Simple, everyday language.
 - All database queries go through this storage layer for maintainability
 - Supports complex operations like invoice creation with line items in transactions
 
+**Advanced Filtering & Pagination Infrastructure**
+- Unified server-side pagination system (`server/services/pagination.ts`) with:
+  - `PaginationQuery` interface: page, perPage, sortBy, sortDirection, search, filters, dateRange, userId, userRole
+  - `PaginatedResponse<T>` interface: data array + pagination metadata (page, perPage, total, totalPages)
+  - Zod validation schemas for type-safe query parsing
+- Paginated storage methods for all 7 finance modules:
+  - `getInvoicesPaginated()`, `getEstimatesPaginated()`, `getDeliveryNotesPaginated()`, etc.
+  - RBAC enforcement integrated at storage layer (returns empty for unauthorized roles)
+  - Data enrichment pattern: leftJoin with related tables (e.g., invoices + clients) for display names
+  - Support for search, filtering, sorting, and date range queries
+- Dedicated paginated API endpoints:
+  - `/api/invoices/paginated`, `/api/estimates/paginated`, etc.
+  - RBAC pre-checks via `hasModuleAccess()` before storage queries
+  - Query parameters: page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo
+- **AdvancedDataTable Component** (`client/src/components/AdvancedDataTable.tsx`):
+  - Reusable, type-safe table component with customizable columns
+  - 500ms debounced search input for performance
+  - Popover-based filter panel with add/remove/clear filter handlers
+  - Active filter chips display with individual remove capability
+  - Sort toggle on column headers (asc/desc indicators)
+  - Pagination controls with page size selector (10/25/50/100 per page)
+  - Loading skeleton states and empty state messages
+  - Full accessibility support with data-testid attributes
+- **Integration Status**:
+  - ✅ Invoices: Complete with client name enrichment, all features working
+  - 🔲 Estimates, Delivery Notes, Payments, Recurring Invoices, Items, Expenses: Pattern established, ready for replication
+
 ### Data Storage
 
 **Database**
@@ -96,12 +123,19 @@ Core entities include:
 - Basic user authentication structure with username/password fields
 - Password storage prepared for bcrypt hashing
 - Session-based authentication ready (connect-pg-simple for PostgreSQL session store)
-- Role-based access mentioned in requirements (Admin/Accountant/Client) but not yet fully implemented
+- **Role-Based Access Control (RBAC)** fully implemented with two-layer enforcement:
+  - API layer: `hasModuleAccess()` checks before processing requests (returns 403 if denied)
+  - Storage layer: `getRoleBasedFilter()` applies row-level security based on user role
+  - Supported roles: Admin, Manager, Accountant, Sales, Viewer, Driver, Client
+  - Module-level permissions enforced across all 7 finance modules (Invoices, Estimates, Delivery Notes, Payments, Recurring Invoices, Items, Expenses)
+- **Development Testing**: X-User-Role header allows role simulation when NODE_ENV=development (ENV-gated for security)
+- Mock `getUserContext()` currently returns admin by default; needs replacement with real session/token auth
 
 **Security Considerations**
 - HTTPS enforced in production
 - Credential-based fetch requests throughout frontend
 - Raw body capture for webhook signature verification
+- Two-layer RBAC prevents unauthorized access at both API and data levels
 
 ### External Dependencies
 

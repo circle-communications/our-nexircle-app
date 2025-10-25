@@ -1,11 +1,9 @@
-import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus } from "lucide-react";
-import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import ModuleHeader from "@/components/ModuleHeader";
 
 interface InvoiceRow {
   id: string;
@@ -143,18 +141,13 @@ export default function Invoices() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Invoices</h1>
-          <p className="text-muted-foreground">Create and manage your invoices</p>
-        </div>
-        <Link href="/invoices/new">
-          <Button data-testid="button-create-invoice">
-            <Plus className="w-4 h-4 mr-2" />
-            Create Invoice
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Invoices"
+        description="Create and manage your invoices"
+        createButtonText="Create Invoice"
+        createButtonLink="/invoices/new"
+        showAnalytics={true}
+      />
 
       <Tabs value={statusFilter} onValueChange={(value) => {
         setStatusFilter(value);
