@@ -1,0 +1,316 @@
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Building2, CreditCard, Bell, Users } from "lucide-react";
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+
+export default function Settings() {
+  const { toast } = useToast();
+  //todo: remove mock functionality
+  const [companyData, setCompanyData] = useState({
+    name: "SmartInvoice Co.",
+    email: "contact@smartinvoice.com",
+    phone: "+1 (555) 123-4567",
+    address: "123 Business Street",
+    city: "New York",
+    state: "NY",
+    zipCode: "10001",
+    taxId: "12-3456789",
+  });
+
+  const handleSaveCompany = (e: React.FormEvent) => {
+    e.preventDefault();
+    console.log("Company data:", companyData);
+    toast({
+      title: "Settings saved",
+      description: "Your company information has been updated.",
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-semibold mb-2">Settings</h1>
+        <p className="text-muted-foreground">Manage your account and application preferences</p>
+      </div>
+
+      <Tabs defaultValue="company" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="company" data-testid="tab-company">
+            <Building2 className="w-4 h-4 mr-2" />
+            Company
+          </TabsTrigger>
+          <TabsTrigger value="integrations" data-testid="tab-integrations">
+            <CreditCard className="w-4 h-4 mr-2" />
+            Integrations
+          </TabsTrigger>
+          <TabsTrigger value="notifications" data-testid="tab-notifications">
+            <Bell className="w-4 h-4 mr-2" />
+            Notifications
+          </TabsTrigger>
+          <TabsTrigger value="team" data-testid="tab-team">
+            <Users className="w-4 h-4 mr-2" />
+            Team
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="company" className="space-y-6">
+          <form onSubmit={handleSaveCompany}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Company Information</CardTitle>
+                <CardDescription>
+                  This information will appear on your invoices and estimates
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="space-y-2">
+                  <Label htmlFor="logo">Company Logo</Label>
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-primary/10 text-primary border-2 border-dashed">
+                      <Building2 className="w-12 h-12" />
+                    </div>
+                    <Button type="button" variant="outline" data-testid="button-upload-logo">
+                      Upload Logo
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="companyName">Company Name *</Label>
+                    <Input
+                      id="companyName"
+                      value={companyData.name}
+                      onChange={(e) => setCompanyData({ ...companyData, name: e.target.value })}
+                      required
+                      data-testid="input-company-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyEmail">Email</Label>
+                    <Input
+                      id="companyEmail"
+                      type="email"
+                      value={companyData.email}
+                      onChange={(e) => setCompanyData({ ...companyData, email: e.target.value })}
+                      data-testid="input-company-email"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="companyPhone">Phone</Label>
+                    <Input
+                      id="companyPhone"
+                      value={companyData.phone}
+                      onChange={(e) => setCompanyData({ ...companyData, phone: e.target.value })}
+                      data-testid="input-company-phone"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyTaxId">Tax ID</Label>
+                    <Input
+                      id="companyTaxId"
+                      value={companyData.taxId}
+                      onChange={(e) => setCompanyData({ ...companyData, taxId: e.target.value })}
+                      data-testid="input-company-tax-id"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="companyAddress">Address</Label>
+                  <Textarea
+                    id="companyAddress"
+                    value={companyData.address}
+                    onChange={(e) => setCompanyData({ ...companyData, address: e.target.value })}
+                    rows={2}
+                    data-testid="input-company-address"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="companyCity">City</Label>
+                    <Input
+                      id="companyCity"
+                      value={companyData.city}
+                      onChange={(e) => setCompanyData({ ...companyData, city: e.target.value })}
+                      data-testid="input-company-city"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyState">State</Label>
+                    <Input
+                      id="companyState"
+                      value={companyData.state}
+                      onChange={(e) => setCompanyData({ ...companyData, state: e.target.value })}
+                      data-testid="input-company-state"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyZip">ZIP Code</Label>
+                    <Input
+                      id="companyZip"
+                      value={companyData.zipCode}
+                      onChange={(e) => setCompanyData({ ...companyData, zipCode: e.target.value })}
+                      data-testid="input-company-zip"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-6 border-t">
+                  <Button type="submit" data-testid="button-save-company">
+                    Save Changes
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </form>
+        </TabsContent>
+
+        <TabsContent value="integrations" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Payment Gateways</CardTitle>
+              <CardDescription>Connect your payment providers</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10">
+                    <CreditCard className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">Stripe</h3>
+                    <p className="text-sm text-muted-foreground">Accept card payments</p>
+                  </div>
+                </div>
+                <Button variant="outline" data-testid="button-connect-stripe">
+                  Connect
+                </Button>
+              </div>
+
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10">
+                    <CreditCard className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">PayPal</h3>
+                    <p className="text-sm text-muted-foreground">PayPal payment integration</p>
+                  </div>
+                </div>
+                <Button variant="outline" data-testid="button-connect-paypal">
+                  Connect
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Email Service</CardTitle>
+              <CardDescription>Configure email delivery for invoices</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10">
+                    <Bell className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">SendGrid</h3>
+                    <p className="text-sm text-muted-foreground">Email delivery service</p>
+                  </div>
+                </div>
+                <Button variant="outline" data-testid="button-configure-email">
+                  Configure
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="notifications" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Email Notifications</CardTitle>
+              <CardDescription>Choose what email updates you receive</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">Invoice Paid</p>
+                  <p className="text-sm text-muted-foreground">
+                    Get notified when a client pays an invoice
+                  </p>
+                </div>
+                <input type="checkbox" defaultChecked className="w-4 h-4" data-testid="checkbox-invoice-paid" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">Payment Reminder</p>
+                  <p className="text-sm text-muted-foreground">
+                    Notify when invoices are approaching due date
+                  </p>
+                </div>
+                <input type="checkbox" defaultChecked className="w-4 h-4" data-testid="checkbox-payment-reminder" />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-medium">New Client</p>
+                  <p className="text-sm text-muted-foreground">
+                    Get notified when a new client is added
+                  </p>
+                </div>
+                <input type="checkbox" className="w-4 h-4" data-testid="checkbox-new-client" />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="team" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Team Members</CardTitle>
+                  <CardDescription>Manage your team and permissions</CardDescription>
+                </div>
+                <Button data-testid="button-invite-member">
+                  <Users className="w-4 h-4 mr-2" />
+                  Invite Member
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary font-semibold">
+                      JD
+                    </div>
+                    <div>
+                      <p className="font-medium">John Doe</p>
+                      <p className="text-sm text-muted-foreground">john@example.com</p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
+                    Admin
+                  </span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

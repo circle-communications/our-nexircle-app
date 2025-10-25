@@ -1,0 +1,164 @@
+import { Switch, Route, useLocation } from "wouter";
+import { queryClient } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
+import AppSidebar from "@/components/AppSidebar";
+import ThemeToggle from "@/components/ThemeToggle";
+import MobileNav from "@/components/MobileNav";
+import { useState } from "react";
+
+import Dashboard from "@/pages/Dashboard";
+import Clients from "@/pages/Clients";
+import ClientForm from "@/pages/ClientForm";
+import Items from "@/pages/Items";
+import Invoices from "@/pages/Invoices";
+import InvoiceForm from "@/pages/InvoiceForm";
+import Estimates from "@/pages/Estimates";
+import Payments from "@/pages/Payments";
+import Expenses from "@/pages/Expenses";
+import Reports from "@/pages/Reports";
+import Settings from "@/pages/Settings";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import NotFound from "@/pages/not-found";
+
+function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const style = {
+    "--sidebar-width": "16rem",
+  };
+
+  return (
+    <SidebarProvider style={style as React.CSSProperties}>
+      <div className="flex h-screen w-full">
+        <AppSidebar />
+        <SidebarInset className="flex flex-col flex-1">
+          <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 border-b bg-background">
+            <SidebarTrigger data-testid="button-sidebar-toggle" />
+            <ThemeToggle />
+          </header>
+          <main className="flex-1 overflow-auto p-6 pb-24 lg:pb-6">
+            {children}
+          </main>
+        </SidebarInset>
+        <MobileNav onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function Router() {
+  const [location] = useLocation();
+  const isAuthPage = location === "/login" || location === "/register";
+
+  return (
+    <Switch>
+      <Route path="/login" component={Login} />
+      <Route path="/register" component={Register} />
+      
+      <Route path="/">
+        {isAuthPage ? null : (
+          <AuthenticatedLayout>
+            <Dashboard />
+          </AuthenticatedLayout>
+        )}
+      </Route>
+      
+      <Route path="/dashboard">
+        <AuthenticatedLayout>
+          <Dashboard />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/clients">
+        <AuthenticatedLayout>
+          <Clients />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/clients/new">
+        <AuthenticatedLayout>
+          <ClientForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/clients/:id">
+        <AuthenticatedLayout>
+          <ClientForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/items">
+        <AuthenticatedLayout>
+          <Items />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/invoices">
+        <AuthenticatedLayout>
+          <Invoices />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/invoices/new">
+        <AuthenticatedLayout>
+          <InvoiceForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/invoices/:id">
+        <AuthenticatedLayout>
+          <InvoiceForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/estimates">
+        <AuthenticatedLayout>
+          <Estimates />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/payments">
+        <AuthenticatedLayout>
+          <Payments />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/expenses">
+        <AuthenticatedLayout>
+          <Expenses />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/reports">
+        <AuthenticatedLayout>
+          <Reports />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/settings">
+        <AuthenticatedLayout>
+          <Settings />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route component={NotFound} />
+    </Switch>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;
