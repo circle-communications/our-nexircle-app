@@ -353,3 +353,67 @@ export const insertIntegrationEventSchema = createInsertSchema(integrationEvents
 
 export type InsertIntegrationEvent = z.infer<typeof insertIntegrationEventSchema>;
 export type IntegrationEvent = typeof integrationEvents.$inferSelect;
+
+export const deliveryNoteStatusEnum = pgEnum("delivery_note_status", [
+  "pending",
+  "in_transit",
+  "delivered",
+  "cancelled"
+]);
+
+export const deliveryNotes = pgTable("delivery_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deliveryNoteNumber: text("delivery_note_number").notNull().unique(),
+  clientId: varchar("client_id").references(() => clients.id).notNull(),
+  invoiceId: varchar("invoice_id").references(() => invoices.id),
+  deliveryDate: timestamp("delivery_date").notNull(),
+  status: deliveryNoteStatusEnum("status").default("pending").notNull(),
+  deliveryAddress: text("delivery_address").notNull(),
+  contactPerson: text("contact_person"),
+  contactPhone: text("contact_phone"),
+  deliveredBy: text("delivered_by"),
+  receivedBy: text("received_by"),
+  receivedDate: timestamp("received_date"),
+  trackingNumber: text("tracking_number"),
+  vehicleNumber: text("vehicle_number"),
+  driverName: text("driver_name"),
+  driverPhone: text("driver_phone"),
+  notes: text("notes"),
+  specialInstructions: text("special_instructions"),
+  signature: text("signature"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDeliveryNoteSchema = createInsertSchema(deliveryNotes).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  deliveryDate: z.coerce.date(),
+  receivedDate: z.coerce.date().optional(),
+});
+
+export type InsertDeliveryNote = z.infer<typeof insertDeliveryNoteSchema>;
+export type DeliveryNote = typeof deliveryNotes.$inferSelect;
+
+export const deliveryNoteItems = pgTable("delivery_note_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
+  itemId: varchar("item_id").references(() => items.id),
+  itemName: text("item_name").notNull(),
+  description: text("description"),
+  quantityOrdered: decimal("quantity_ordered", { precision: 10, scale: 2 }).notNull(),
+  quantityDelivered: decimal("quantity_delivered", { precision: 10, scale: 2 }).notNull(),
+  unit: text("unit").default("unit"),
+  serialNumbers: text("serial_numbers").array(),
+  batchNumber: text("batch_number"),
+  remarks: text("remarks"),
+});
+
+export const insertDeliveryNoteItemSchema = createInsertSchema(deliveryNoteItems).omit({
+  id: true,
+});
+
+export type InsertDeliveryNoteItem = z.infer<typeof insertDeliveryNoteItemSchema>;
+export type DeliveryNoteItem = typeof deliveryNoteItems.$inferSelect;
