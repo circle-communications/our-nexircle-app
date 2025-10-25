@@ -1,0 +1,109 @@
+Build a full-stack SaaS application called “SmartInvoice” — a responsive web + mobile invoicing system similar to Zoho Invoice — using React (frontend) and Node.js/Express (backend) with MongoDB as the database.
+
+🧱 TECH STACK
+Frontend: React + Redux Toolkit + React Router + TailwindCSS (responsive for web & mobile)
+Backend: Node.js + Express.js + JWT authentication + Multer (for uploads)
+Database: MongoDB with Mongoose
+API Layer: RESTful APIs following MVC structure
+Deployment ready: Configurable for GoDaddy or Hostinger deployment with .env and build scripts
+
+📲 RESPONSIVENESS
+- Build responsive layout for desktop, tablet, and mobile
+- Include adaptive sidebar navigation and mobile bottom-nav (like mobile apps)
+- Prepare structure to integrate as PWA or React Native WebView later
+
+---
+
+## 🧾 MODULES & ROUTES
+
+### 1️⃣ Authentication
+- /auth/register
+- /auth/login
+- JWT-based login + password encryption (bcrypt)
+- Role-based access (Admin, Accountant, Client)
+
+### 2️⃣ Dashboard (/dashboard)
+- KPIs: Total Invoices, Paid, Pending, Revenue
+- Charts using Chart.js (Revenue by month, Top clients)
+- Shortcut cards: Create Invoice, Add Client, View Reports
+
+### 3️⃣ Items (/items)
+- CRUD: /items/new, /items/:id/edit
+- Fields: Item Name, Description, SKU, Unit Cost, Tax Rate, Quantity Type
+- Linked to invoices & estimates
+
+### 4️⃣ Clients (/clients)
+- CRUD: /clients/new, /clients/:id/edit
+- Fields: Name, Email, Phone, Company, Address, GST/VAT
+- Link: Clients ↔ Invoices ↔ Payments
+- Import/export CSV
+
+### 5️⃣ Estimates (/estimates)
+- CRUD + Convert to Invoice
+- Status: Draft / Sent / Accepted / Rejected
+- PDF generation using jsPDF or PDFKit
+
+### 6️⃣ Invoices (/invoices)
+- CRUD: /invoices/new, /invoices/:id/edit
+- Fields: Invoice No, Client, Items, Tax, Discount, Due Date, Notes
+- PDF generation and email share
+- Status: Draft / Sent / Paid / Overdue
+- Recurring Invoice option with scheduling (node-cron)
+
+### 7️⃣ Payments (/payments)
+- Record payment entries (manual or via integrations)
+- Payment gateways integration stubs (Stripe, Razorpay, PayPal)
+- Auto-update invoice status
+
+### 8️⃣ Expenses (/expenses)
+- CRUD for company expenses
+- Category, Vendor, Bill Date, Amount
+- Attach bills/images
+
+### 9️⃣ Reports (/reports)
+- Summary by Month, Client, Item
+- Export CSV/PDF
+- Chart visualization
+
+### 🔟 Settings (/settings)
+- Company Profile (logo, address, tax)
+- Invoice Template customization (color, logo)
+- Payment Integrations (Stripe, Razorpay)
+- Notification Preferences
+- User Management (Admin can invite team)
+
+---
+
+## 🔄 INTEGRATIONS & WORKFLOW LINKS
+
+- Invoices ↔ Clients ↔ Items ↔ Payments ↔ Reports
+- Estimates → Convert to Invoice
+- Dashboard ↔ Reports ↔ Analytics
+- Payment gateways: Stripe, Razorpay, PayPal (API-ready)
+- Email Service: Nodemailer for sending invoices
+- Notification triggers: New Invoice, Payment Received, Reminder (cron)
+
+---
+
+## 🧠 ADVANCED FEATURES
+- Role-based access control (Admin/Accountant/Client)
+- Real-time updates (Socket.io for notifications)
+- Offline sync support (Service Worker + IndexedDB)
+- API documentation using Swagger UI
+- Error handling middleware + logging (Winston)
+- Form validation (Yup + React Hook Form)
+
+---
+
+## 🧪 TEST & DEPLOYMENT CHECK
+1. Verify all routes, links, and CRUD APIs work without errors.
+2. Confirm mobile responsiveness (Chrome dev tools).
+3. Ensure PDF and email modules generate and send correctly.
+4. Validate integration settings pages open and save credentials.
+5. Prepare build: `npm run build` (frontend), `npm start` (backend)
+6. Ready for domain + hosting on GoDaddy/Hostinger (Node app + React build in `/client`).
+
+---
+
+🎯 GOAL:
+Deliver a fully working, bug-free, responsive Zoho Invoice–like CRM & invoicing app with modular code, ready for future ERP integration.
