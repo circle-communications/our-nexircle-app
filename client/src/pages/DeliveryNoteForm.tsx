@@ -1,0 +1,648 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient } from "@/lib/queryClient";
+import type { Client, Item, InsertDeliveryNote } from "@shared/schema";
+
+interface DeliveryLineItem {
+  id: string;
+  itemId: string;
+  itemName: string;
+  description: string;
+  quantityOrdered: number;
+  quantityDelivered: number;
+  unit: string;
+  serialNumbers: string[];
+  batchNumber: string;
+  remarks: string;
+}
+
+export default function DeliveryNoteForm() {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
+  const params = useParams();
+  const isEditing = !!params.id;
+  
+  const { data: clients = [] } = useQuery<Client[]>({
+    queryKey: ["/api/clients"],
+  });
+
+  const { data: items = [] } = useQuery<Item[]>({
+    queryKey: ["/api/items"],
+  });
+
+  const [lineItems, setLineItems] = useState<DeliveryLineItem[]>([
+    { 
+      id: "1", 
+      itemId: "", 
+      itemName: "", 
+      description: "", 
+      quantityOrdered: 1, 
+      quantityDelivered: 1, 
+      unit: "unit",
+      serialNumbers: [],
+      batchNumber: "",
+      remarks: ""
+    },
+  ]);
+
+  const [formData, setFormData] = useState({
+    deliveryNoteNumber: "DN-" + Date.now(),
+    clientId: "",
+    invoiceId: "",
+    deliveryDate: new Date().toISOString().split("T")[0],
+    status: "pending" as "pending" | "in_transit" | "delivered" | "cancelled",
+    deliveryAddress: "",
+    contactPerson: "",
+    contactPhone: "",
+    deliveredBy: "",
+    receivedBy: "",
+    trackingNumber: "",
+    vehicleNumber: "",
+    driverName: "",
+    driverPhone: "",
+    notes: "",
+    specialInstructions: "",
+  });
+
+  // Load existing delivery note for editing
+  const { data: existingData } = useQuery({
+    queryKey: ["/api/delivery-notes", params.id],
+    enabled: isEditing,
+  });
+
+  useEffect(() => {
+    if (existingData) {
+      const { deliveryNote, items: deliveryItems } = existingData;
+      setFormData({
+        deliveryNoteNumber: deliveryNote.deliveryNoteNumber,
+        clientId: deliveryNote.clientId,
+        invoiceId: deliveryNote.invoiceId || "",
+        deliveryDate: new Date(deliveryNote.deliveryDate).toISOString().split("T")[0],
+        status: deliveryNote.status,
+        deliveryAddress: deliveryNote.deliveryAddress,
+        contactPerson: deliveryNote.contactPerson || "",
+        contactPhone: deliveryNote.contactPhone || "",
+        deliveredBy: deliveryNote.deliveredBy || "",
+        receivedBy: deliveryNote.receivedBy || "",
+        trackingNumber: deliveryNote.trackingNumber || "",
+        vehicleNumber: deliveryNote.vehicleNumber || "",
+        driverName: deliveryNote.driverName || "",
+        driverPhone: deliveryNote.driverPhone || "",
+        notes: deliveryNote.notes || "",
+        specialInstructions: deliveryNote.specialInstructions || "",
+      });
+
+      if (deliveryItems && deliveryItems.length > 0) {
+        setLineItems(deliveryItems.map((item: any, index: number) => ({
+          id: (index + 1).toString(),
+          itemId: item.itemId || "",
+          itemName: item.itemName,
+          description: item.description || "",
+          quantityOrdered: parseFloat(item.quantityOrdered),
+          quantityDelivered: parseFloat(item.quantityDelivered),
+          unit: item.unit || "unit",
+          serialNumbers: item.serialNumbers || [],
+          batchNumber: item.batchNumber || "",
+          remarks: item.remarks || "",
+        })));
+      }
+    }
+  }, [existingData]);
+
+  // Auto-fill delivery address from selected client
+  useEffect(() => {
+    if (formData.clientId) {
+      const selectedClient = clients.find(c => c.id === formData.clientId);
+      if (selectedClient && !isEditing) {
+        setFormData(prev => ({
+          ...prev,
+          deliveryAddress: selectedClient.shippingAddress || selectedClient.billingAddress || "",
+        }));
+      }
+    }
+  }, [formData.clientId, clients, isEditing]);
+
+  const addLineItem = () => {
+    setLineItems([
+      ...lineItems,
+      { 
+        id: Date.now().toString(), 
+        itemId: "", 
+        itemName: "", 
+        description: "", 
+        quantityOrdered: 1, 
+        quantityDelivered: 1,
+        unit: "unit",
+        serialNumbers: [],
+        batchNumber: "",
+        remarks: ""
+      },
+    ]);
+  };
+
+  const removeLineItem = (id: string) => {
+    if (lineItems.length > 1) {
+      setLineItems(lineItems.filter((item) => item.id !== id));
+    }
+  };
+
+  const updateLineItem = (id: string, field: keyof DeliveryLineItem, value: any) => {
+    setLineItems(
+      lineItems.map((item) => {
+        if (item.id === id) {
+          const updated = { ...item, [field]: value };
+          
+          if (field === "itemId" && value) {
+            const selectedItem = items.find(i => i.id === value);
+            if (selectedItem) {
+              updated.itemName = selectedItem.name;
+              updated.description = selectedItem.description || "";
+              updated.unit = selectedItem.quantityType || "unit";
+            }
+          }
+          
+          return updated;
+        }
+        return item;
+      })
+    );
+  };
+
+  const createDeliveryNoteMutation = useMutation({
+    mutationFn: async (data: any) => {
+      const url = isEditing ? `/api/delivery-notes/${params.id}` : "/api/delivery-notes";
+      const method = isEditing ? "PUT" : "POST";
+      
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to save delivery note");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes"] });
+      toast({
+        title: isEditing ? "Delivery note updated" : "Delivery note created",
+        description: `Delivery note ${formData.deliveryNoteNumber} has been ${isEditing ? "updated" : "created"} successfully.`,
+      });
+      setLocation("/delivery-notes");
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save delivery note. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.clientId) {
+      toast({
+        title: "Error",
+        description: "Please select a client",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!formData.deliveryAddress) {
+      toast({
+        title: "Error",
+        description: "Please enter a delivery address",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (lineItems.length === 0 || lineItems.every(item => !item.itemName)) {
+      toast({
+        title: "Error",
+        description: "Please add at least one line item",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const deliveryNoteData: any = {
+      deliveryNoteNumber: formData.deliveryNoteNumber,
+      clientId: formData.clientId,
+      invoiceId: formData.invoiceId || null,
+      deliveryDate: new Date(formData.deliveryDate).toISOString(),
+      status: formData.status,
+      deliveryAddress: formData.deliveryAddress,
+      contactPerson: formData.contactPerson || null,
+      contactPhone: formData.contactPhone || null,
+      deliveredBy: formData.deliveredBy || null,
+      receivedBy: formData.receivedBy || null,
+      receivedDate: formData.receivedBy ? new Date().toISOString() : null,
+      trackingNumber: formData.trackingNumber || null,
+      vehicleNumber: formData.vehicleNumber || null,
+      driverName: formData.driverName || null,
+      driverPhone: formData.driverPhone || null,
+      notes: formData.notes || null,
+      specialInstructions: formData.specialInstructions || null,
+    };
+
+    const itemsData = lineItems.map(item => ({
+      itemId: item.itemId || null,
+      itemName: item.itemName,
+      description: item.description || null,
+      quantityOrdered: item.quantityOrdered.toString(),
+      quantityDelivered: item.quantityDelivered.toString(),
+      unit: item.unit,
+      serialNumbers: item.serialNumbers.length > 0 ? item.serialNumbers : null,
+      batchNumber: item.batchNumber || null,
+      remarks: item.remarks || null,
+    }));
+
+    if (!isEditing) {
+      createDeliveryNoteMutation.mutate({ ...deliveryNoteData, items: itemsData });
+    } else {
+      createDeliveryNoteMutation.mutate(deliveryNoteData);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Link href="/delivery-notes">
+          <Button type="button" variant="outline" size="icon" data-testid="button-back">
+            <ArrowLeft className="w-4 h-4" />
+          </Button>
+        </Link>
+        <div className="flex-1">
+          <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "Create"} Delivery Note</h1>
+          <p className="text-muted-foreground">{isEditing ? "Update" : "Create a new"} delivery note for your shipments</p>
+        </div>
+        <Button type="submit" disabled={createDeliveryNoteMutation.isPending} data-testid="button-save-delivery-note">
+          {createDeliveryNoteMutation.isPending ? "Saving..." : isEditing ? "Update Delivery Note" : "Create Delivery Note"}
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Delivery Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="deliveryNoteNumber">Delivery Note Number</Label>
+                  <Input
+                    id="deliveryNoteNumber"
+                    value={formData.deliveryNoteNumber}
+                    onChange={(e) => setFormData({ ...formData, deliveryNoteNumber: e.target.value })}
+                    required
+                    data-testid="input-delivery-note-number"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="deliveryDate">Delivery Date</Label>
+                  <Input
+                    id="deliveryDate"
+                    type="date"
+                    value={formData.deliveryDate}
+                    onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
+                    required
+                    data-testid="input-delivery-date"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="client">Client</Label>
+                  <Select value={formData.clientId} onValueChange={(value) => setFormData({ ...formData, clientId: value })} required>
+                    <SelectTrigger id="client" data-testid="select-client">
+                      <SelectValue placeholder="Select client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clients.map((client) => (
+                        <SelectItem key={client.id} value={client.id}>
+                          {client.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="status">Status</Label>
+                  <Select value={formData.status} onValueChange={(value: any) => setFormData({ ...formData, status: value })}>
+                    <SelectTrigger id="status" data-testid="select-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pending">Pending</SelectItem>
+                      <SelectItem value="in_transit">In Transit</SelectItem>
+                      <SelectItem value="delivered">Delivered</SelectItem>
+                      <SelectItem value="cancelled">Cancelled</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="deliveryAddress">Delivery Address</Label>
+                <Textarea
+                  id="deliveryAddress"
+                  value={formData.deliveryAddress}
+                  onChange={(e) => setFormData({ ...formData, deliveryAddress: e.target.value })}
+                  placeholder="Enter delivery address..."
+                  rows={3}
+                  required
+                  data-testid="input-delivery-address"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="contactPerson">Contact Person</Label>
+                  <Input
+                    id="contactPerson"
+                    value={formData.contactPerson}
+                    onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
+                    placeholder="Contact name"
+                    data-testid="input-contact-person"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="contactPhone">Contact Phone</Label>
+                  <Input
+                    id="contactPhone"
+                    value={formData.contactPhone}
+                    onChange={(e) => setFormData({ ...formData, contactPhone: e.target.value })}
+                    placeholder="+1234567890"
+                    data-testid="input-contact-phone"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>Items</CardTitle>
+                <Button type="button" variant="outline" onClick={addLineItem} data-testid="button-add-item">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Item
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {lineItems.map((item, index) => (
+                  <div key={item.id} className="p-4 border rounded-lg space-y-3" data-testid={`line-item-${index}`}>
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">Item {index + 1}</h4>
+                      {lineItems.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => removeLineItem(item.id)}
+                          data-testid={`button-remove-item-${index}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>Item</Label>
+                        <Select
+                          value={item.itemId}
+                          onValueChange={(value) => updateLineItem(item.id, "itemId", value)}
+                        >
+                          <SelectTrigger data-testid={`select-item-${index}`}>
+                            <SelectValue placeholder="Select item" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {items.map((i) => (
+                              <SelectItem key={i.id} value={i.id}>
+                                {i.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Item Name</Label>
+                        <Input
+                          value={item.itemName}
+                          onChange={(e) => updateLineItem(item.id, "itemName", e.target.value)}
+                          placeholder="Item name"
+                          required
+                          data-testid={`input-item-name-${index}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Description</Label>
+                      <Input
+                        value={item.description}
+                        onChange={(e) => updateLineItem(item.id, "description", e.target.value)}
+                        placeholder="Item description"
+                        data-testid={`input-description-${index}`}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="space-y-2">
+                        <Label>Ordered</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.quantityOrdered}
+                          onChange={(e) => updateLineItem(item.id, "quantityOrdered", parseFloat(e.target.value) || 0)}
+                          data-testid={`input-quantity-ordered-${index}`}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Delivered</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.quantityDelivered}
+                          onChange={(e) => updateLineItem(item.id, "quantityDelivered", parseFloat(e.target.value) || 0)}
+                          data-testid={`input-quantity-delivered-${index}`}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Unit</Label>
+                        <Input
+                          value={item.unit}
+                          onChange={(e) => updateLineItem(item.id, "unit", e.target.value)}
+                          placeholder="unit"
+                          data-testid={`input-unit-${index}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label>Batch Number</Label>
+                        <Input
+                          value={item.batchNumber}
+                          onChange={(e) => updateLineItem(item.id, "batchNumber", e.target.value)}
+                          placeholder="Batch #"
+                          data-testid={`input-batch-number-${index}`}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Remarks</Label>
+                        <Input
+                          value={item.remarks}
+                          onChange={(e) => updateLineItem(item.id, "remarks", e.target.value)}
+                          placeholder="Any remarks"
+                          data-testid={`input-remarks-${index}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Additional Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea
+                  id="notes"
+                  value={formData.notes}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  placeholder="Additional notes..."
+                  rows={3}
+                  data-testid="input-notes"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="specialInstructions">Special Instructions</Label>
+                <Textarea
+                  id="specialInstructions"
+                  value={formData.specialInstructions}
+                  onChange={(e) => setFormData({ ...formData, specialInstructions: e.target.value })}
+                  placeholder="Special delivery instructions..."
+                  rows={3}
+                  data-testid="input-special-instructions"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Shipping Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="trackingNumber">Tracking Number</Label>
+                <Input
+                  id="trackingNumber"
+                  value={formData.trackingNumber}
+                  onChange={(e) => setFormData({ ...formData, trackingNumber: e.target.value })}
+                  placeholder="Tracking #"
+                  data-testid="input-tracking-number"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="vehicleNumber">Vehicle Number</Label>
+                <Input
+                  id="vehicleNumber"
+                  value={formData.vehicleNumber}
+                  onChange={(e) => setFormData({ ...formData, vehicleNumber: e.target.value })}
+                  placeholder="Vehicle #"
+                  data-testid="input-vehicle-number"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="driverName">Driver Name</Label>
+                <Input
+                  id="driverName"
+                  value={formData.driverName}
+                  onChange={(e) => setFormData({ ...formData, driverName: e.target.value })}
+                  placeholder="Driver name"
+                  data-testid="input-driver-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="driverPhone">Driver Phone</Label>
+                <Input
+                  id="driverPhone"
+                  value={formData.driverPhone}
+                  onChange={(e) => setFormData({ ...formData, driverPhone: e.target.value })}
+                  placeholder="+1234567890"
+                  data-testid="input-driver-phone"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Delivery Confirmation</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="deliveredBy">Delivered By</Label>
+                <Input
+                  id="deliveredBy"
+                  value={formData.deliveredBy}
+                  onChange={(e) => setFormData({ ...formData, deliveredBy: e.target.value })}
+                  placeholder="Deliverer name"
+                  data-testid="input-delivered-by"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="receivedBy">Received By</Label>
+                <Input
+                  id="receivedBy"
+                  value={formData.receivedBy}
+                  onChange={(e) => setFormData({ ...formData, receivedBy: e.target.value })}
+                  placeholder="Receiver name"
+                  data-testid="input-received-by"
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </form>
+  );
+}

@@ -9,6 +9,7 @@ import {
   Settings,
   DollarSign,
   RefreshCw,
+  Truck,
 } from "lucide-react";
 import {
   Sidebar,
@@ -53,6 +54,11 @@ const menuItems = [
     title: "Recurring Invoices",
     url: "/recurring-invoices",
     icon: RefreshCw,
+  },
+  {
+    title: "Delivery Notes",
+    url: "/delivery-notes",
+    icon: Truck,
   },
   {
     title: "Payments",

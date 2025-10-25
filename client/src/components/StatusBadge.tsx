@@ -2,10 +2,11 @@ import { Badge } from "@/components/ui/badge";
 
 type InvoiceStatus = "draft" | "sent" | "viewed" | "partially_paid" | "paid" | "overdue" | "cancelled";
 type EstimateStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired" | "converted";
+type DeliveryStatus = "pending" | "in_transit" | "delivered" | "cancelled";
 
 interface StatusBadgeProps {
-  status: InvoiceStatus | EstimateStatus;
-  type: "invoice" | "estimate";
+  status: InvoiceStatus | EstimateStatus | DeliveryStatus;
+  type: "invoice" | "estimate" | "delivery";
 }
 
 export default function StatusBadge({ status, type }: StatusBadgeProps) {
@@ -27,7 +28,7 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
         case "draft":
           return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
       }
-    } else {
+    } else if (type === "estimate") {
       switch (status as EstimateStatus) {
         case "accepted":
           return "bg-estimate-accepted/10 text-estimate-accepted border-estimate-accepted/20";
@@ -44,11 +45,23 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
         case "draft":
           return "bg-estimate-draft/10 text-estimate-draft border-estimate-draft/20";
       }
+    } else {
+      switch (status as DeliveryStatus) {
+        case "delivered":
+          return "bg-invoice-paid/10 text-invoice-paid border-invoice-paid/20";
+        case "in_transit":
+          return "bg-invoice-sent/10 text-invoice-sent border-invoice-sent/20";
+        case "pending":
+          return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
+        case "cancelled":
+          return "bg-invoice-overdue/10 text-invoice-overdue border-invoice-overdue/20";
+      }
     }
   };
 
   const getStatusLabel = () => {
     if (status === "partially_paid") return "Partial";
+    if (status === "in_transit") return "In Transit";
     return status;
   };
 
