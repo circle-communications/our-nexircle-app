@@ -831,10 +831,34 @@ export class DatabaseStorage implements IStorage {
       .from(schema.invoices)
       .where(whereClause);
 
-    // Get paginated data
+    // Get paginated data with client name join
     let query_builder = db
-      .select()
+      .select({
+        id: schema.invoices.id,
+        invoiceNumber: schema.invoices.invoiceNumber,
+        clientId: schema.invoices.clientId,
+        clientName: schema.clients.name,
+        invoiceDate: schema.invoices.invoiceDate,
+        dueDate: schema.invoices.dueDate,
+        status: schema.invoices.status,
+        subtotal: schema.invoices.subtotal,
+        discount: schema.invoices.discount,
+        taxAmount: schema.invoices.taxAmount,
+        shippingCost: schema.invoices.shippingCost,
+        adjustment: schema.invoices.adjustment,
+        total: schema.invoices.total,
+        amountPaid: schema.invoices.amountPaid,
+        amountDue: schema.invoices.amountDue,
+        currency: schema.invoices.currency,
+        reference: schema.invoices.reference,
+        terms: schema.invoices.terms,
+        notes: schema.invoices.notes,
+        attachments: schema.invoices.attachments,
+        createdAt: schema.invoices.createdAt,
+        updatedAt: schema.invoices.updatedAt,
+      })
       .from(schema.invoices)
+      .leftJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
       .where(whereClause)
       .limit(perPage)
       .offset(offset);
@@ -850,7 +874,7 @@ export class DatabaseStorage implements IStorage {
     const data = await query_builder;
 
     return {
-      data,
+      data: data as any,
       pagination: {
         page,
         perPage,
