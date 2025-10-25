@@ -663,6 +663,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Delivery Proofs
+  app.post("/api/delivery-notes/:id/proof", async (req, res) => {
+    try {
+      const { insertDeliveryProofSchema } = await import("@shared/schema");
+      const proofData = {
+        ...req.body,
+        deliveryNoteId: req.params.id
+      };
+      const validatedProof = insertDeliveryProofSchema.parse(proofData);
+      const proof = await storage.createDeliveryProof(validatedProof);
+      res.status(201).json(proof);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create delivery proof" });
+    }
+  });
+
+  app.get("/api/delivery-notes/:id/proofs", async (req, res) => {
+    try {
+      const proofs = await storage.getDeliveryProofs(req.params.id);
+      res.json(proofs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery proofs" });
+    }
+  });
+
+  // Delivery Events
+  app.post("/api/delivery-notes/:id/event", async (req, res) => {
+    try {
+      const { insertDeliveryEventSchema } = await import("@shared/schema");
+      const eventData = {
+        ...req.body,
+        deliveryNoteId: req.params.id
+      };
+      const validatedEvent = insertDeliveryEventSchema.parse(eventData);
+      const event = await storage.createDeliveryEvent(validatedEvent);
+      res.status(201).json(event);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create delivery event" });
+    }
+  });
+
+  app.get("/api/delivery-notes/:id/events", async (req, res) => {
+    try {
+      const events = await storage.getDeliveryEventTimeline(req.params.id);
+      res.json(events);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery events" });
+    }
+  });
+
+  // Delivery QR Codes
+  app.post("/api/delivery-notes/:id/qr", async (req, res) => {
+    try {
+      const QRCode = (await import("qrcode")).default;
+      const { nanoid } = await import("nanoid");
+      
+      // Generate unique QR data token
+      const qrData = `DN-${req.params.id}-${nanoid(12)}`;
+      
+      // Generate QR code image as data URL
+      const qrImageUrl = await QRCode.toDataURL(qrData, {
+        width: 300,
+        margin: 2,
+        color: {
+          dark: '#000000',
+          light: '#FFFFFF'
+        }
+      });
+
+      // Set expiration to 30 days from now (optional)
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 30);
+
+      const qrCode = await storage.createDeliveryQrCode({
+        deliveryNoteId: req.params.id,
+        qrData,
+        qrImageUrl,
+        expiresAt
+      });
+
+      res.status(201).json(qrCode);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to generate QR code" });
+    }
+  });
+
+  app.get("/api/delivery-notes/:id/qr", async (req, res) => {
+    try {
+      const qrCode = await storage.getDeliveryQrCode(req.params.id);
+      if (!qrCode) {
+        return res.status(404).json({ error: "QR code not found" });
+      }
+      res.json(qrCode);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch QR code" });
+    }
+  });
+
   app.get("/api/integrations", async (req, res) => {
     try {
       const integrations = await storage.getAllIntegrations();
