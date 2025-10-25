@@ -116,11 +116,19 @@ export class MockEmailProvider implements EmailProvider {
 export function createEmailProvider(provider: string, config: any): EmailProvider {
   switch (provider) {
     case "sendgrid":
+      if (!config?.apiKey || !config?.fromEmail) {
+        throw new Error("SendGrid requires apiKey and fromEmail in config");
+      }
       return new SendGridEmailProvider(config);
     case "resend":
+      if (!config?.apiKey || !config?.fromEmail) {
+        throw new Error("Resend requires apiKey and fromEmail in config");
+      }
       return new ResendEmailProvider(config);
-    default:
+    case "mock":
       return new MockEmailProvider();
+    default:
+      throw new Error(`Unsupported email provider: ${provider}. Supported providers: sendgrid, resend`);
   }
 }
 

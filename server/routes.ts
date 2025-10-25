@@ -3,6 +3,19 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema } from "@shared/schema";
 import { z } from "zod";
+import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
+
+async function getEnabledEmailIntegrations() {
+  const providers = ["sendgrid", "resend"];
+  const integrations = [];
+  for (const provider of providers) {
+    const integration = await storage.getIntegrationByProvider(provider);
+    if (integration && integration.isEnabled && integration.config) {
+      integrations.push(integration);
+    }
+  }
+  return integrations;
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
@@ -170,6 +183,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const invoice = await storage.createInvoice(validatedInvoice, items);
+      
+      // Send automated email if email integration is enabled
+      try {
+        const client = await storage.getClient(invoice.clientId);
+        if (client && client.email) {
+          const emailIntegrations = await getEnabledEmailIntegrations();
+          const enrichedInvoice = { ...invoice, clientName: client.name };
+          const template = generateInvoiceEmailTemplate(enrichedInvoice, client, "created");
+          
+          let emailSent = false;
+          for (const emailIntegration of emailIntegrations) {
+            try {
+              const emailProvider = createEmailProvider(emailIntegration.provider, emailIntegration.config);
+              const result = await emailProvider.sendTemplate(client.email, template);
+              
+              await storage.logIntegrationEvent({
+                integrationId: emailIntegration.id,
+                eventType: result.success ? "email_sent" : "email_failed",
+                entityType: "invoice",
+                entityId: invoice.id,
+                status: result.success ? "success" : "failed",
+                payload: { to: client.email, subject: template.subject, messageId: result.messageId } as any,
+                errorMessage: result.error || null,
+              });
+              
+              if (result.success) {
+                emailSent = true;
+                break; // Email sent successfully, stop trying other providers
+              }
+            } catch (providerError) {
+              const errorMessage = providerError instanceof Error ? providerError.message : "Unknown error";
+              console.error(`Failed with ${emailIntegration.provider}:`, errorMessage);
+              await storage.logIntegrationEvent({
+                integrationId: emailIntegration.id,
+                eventType: "email_failed",
+                entityType: "invoice",
+                entityId: invoice.id,
+                status: "failed",
+                payload: { to: client.email } as any,
+                errorMessage,
+              });
+              // Continue to next provider
+            }
+          }
+          
+          if (!emailSent && emailIntegrations.length > 0) {
+            console.warn(`All email providers failed for invoice ${invoice.invoiceNumber}`);
+          }
+        }
+      } catch (emailError) {
+        console.error("Failed to send invoice email:", emailError);
+      }
+      
       res.status(201).json(invoice);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -238,6 +304,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const estimate = await storage.createEstimate(validatedEstimate, items);
+      
+      // Send automated email if email integration is enabled
+      try {
+        const client = await storage.getClient(estimate.clientId);
+        if (client && client.email) {
+          const emailIntegrations = await getEnabledEmailIntegrations();
+          const enrichedEstimate = { ...estimate, clientName: client.name };
+          const template = generateEstimateEmailTemplate(enrichedEstimate, client);
+          
+          let emailSent = false;
+          for (const emailIntegration of emailIntegrations) {
+            try {
+              const emailProvider = createEmailProvider(emailIntegration.provider, emailIntegration.config);
+              const result = await emailProvider.sendTemplate(client.email, template);
+              
+              await storage.logIntegrationEvent({
+                integrationId: emailIntegration.id,
+                eventType: result.success ? "email_sent" : "email_failed",
+                entityType: "estimate",
+                entityId: estimate.id,
+                status: result.success ? "success" : "failed",
+                payload: { to: client.email, subject: template.subject, messageId: result.messageId } as any,
+                errorMessage: result.error || null,
+              });
+              
+              if (result.success) {
+                emailSent = true;
+                break; // Email sent successfully, stop trying other providers
+              }
+            } catch (providerError) {
+              const errorMessage = providerError instanceof Error ? providerError.message : "Unknown error";
+              console.error(`Failed with ${emailIntegration.provider}:`, errorMessage);
+              await storage.logIntegrationEvent({
+                integrationId: emailIntegration.id,
+                eventType: "email_failed",
+                entityType: "estimate",
+                entityId: estimate.id,
+                status: "failed",
+                payload: { to: client.email } as any,
+                errorMessage,
+              });
+              // Continue to next provider
+            }
+          }
+          
+          if (!emailSent && emailIntegrations.length > 0) {
+            console.warn(`All email providers failed for estimate ${estimate.estimateNumber}`);
+          }
+        }
+      } catch (emailError) {
+        console.error("Failed to send estimate email:", emailError);
+      }
+      
       res.status(201).json(estimate);
     } catch (error) {
       if (error instanceof z.ZodError) {
