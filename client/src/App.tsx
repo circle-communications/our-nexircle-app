@@ -22,6 +22,8 @@ import Payments from "@/pages/Payments";
 import PaymentForm from "@/pages/PaymentForm";
 import Expenses from "@/pages/Expenses";
 import ExpenseForm from "@/pages/ExpenseForm";
+import RecurringInvoices from "@/pages/RecurringInvoices";
+import RecurringInvoiceForm from "@/pages/RecurringInvoiceForm";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
@@ -170,6 +172,24 @@ function Router() {
       <Route path="/expenses/new">
         <AuthenticatedLayout>
           <ExpenseForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/recurring-invoices">
+        <AuthenticatedLayout>
+          <RecurringInvoices />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/recurring-invoices/new">
+        <AuthenticatedLayout>
+          <RecurringInvoiceForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/recurring-invoices/:id">
+        <AuthenticatedLayout>
+          <RecurringInvoiceForm />
         </AuthenticatedLayout>
       </Route>
       

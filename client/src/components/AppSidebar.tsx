@@ -8,6 +8,7 @@ import {
   TrendingUp,
   Settings,
   DollarSign,
+  RefreshCw,
 } from "lucide-react";
 import {
   Sidebar,
@@ -47,6 +48,11 @@ const menuItems = [
     title: "Estimates",
     url: "/estimates",
     icon: Receipt,
+  },
+  {
+    title: "Recurring Invoices",
+    url: "/recurring-invoices",
+    icon: RefreshCw,
   },
   {
     title: "Payments",
