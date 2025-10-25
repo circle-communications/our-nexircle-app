@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema } from "@shared/schema";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 
@@ -588,6 +588,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(recurringInvoice);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch recurring invoice" });
+    }
+  });
+
+  app.get("/api/delivery-notes", async (req, res) => {
+    try {
+      const deliveryNotes = await storage.getAllDeliveryNotes();
+      res.json(deliveryNotes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery notes" });
+    }
+  });
+
+  app.get("/api/delivery-notes/:id", async (req, res) => {
+    try {
+      const result = await storage.getDeliveryNoteWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery note" });
+    }
+  });
+
+  app.post("/api/delivery-notes", async (req, res) => {
+    try {
+      const { items, ...deliveryNoteData } = req.body;
+      
+      if (!items || items.length === 0) {
+        return res.status(400).json({ error: "At least one item is required" });
+      }
+
+      const validatedDeliveryNote = insertDeliveryNoteSchema.parse(deliveryNoteData);
+      const validatedItems = items.map((item: any) => 
+        insertDeliveryNoteItemSchema.parse(item)
+      );
+
+      const deliveryNote = await storage.createDeliveryNote(validatedDeliveryNote, validatedItems);
+      res.status(201).json(deliveryNote);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create delivery note" });
+    }
+  });
+
+  app.put("/api/delivery-notes/:id", async (req, res) => {
+    try {
+      const validatedData = insertDeliveryNoteSchema.partial().parse(req.body);
+      const deliveryNote = await storage.updateDeliveryNote(req.params.id, validatedData);
+      if (!deliveryNote) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+      res.json(deliveryNote);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update delivery note" });
+    }
+  });
+
+  app.delete("/api/delivery-notes/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteDeliveryNote(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete delivery note" });
     }
   });
 
