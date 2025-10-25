@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
+import { paginationQuerySchema } from "./services/pagination";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -15,6 +16,56 @@ async function getEnabledEmailIntegrations() {
     }
   }
   return integrations;
+}
+
+// TODO: Replace with actual session-based authentication
+// This is a temporary mock until full authentication is implemented
+function getUserContext(req: any): { userId: string; userRole: string } {
+  // DEVELOPMENT ONLY: Allow role override via X-User-Role header for testing RBAC
+  // Remove this in production and use req.session or req.user instead
+  const isDevelopment = process.env.NODE_ENV === "development";
+  const roleOverride = req.headers["x-user-role"];
+  
+  if (isDevelopment && roleOverride) {
+    // Validate role is one of the allowed values
+    const validRoles = ["admin", "manager", "accountant", "sales", "driver", "client", "viewer"];
+    const role = String(roleOverride).toLowerCase();
+    
+    if (validRoles.includes(role)) {
+      return {
+        userId: `mock-${role}-user`,
+        userRole: role,
+      };
+    }
+  }
+  
+  // In production or without override, this should extract from req.session or req.user
+  // For now, default to admin for development
+  return {
+    userId: "mock-admin-user",
+    userRole: "admin",
+  };
+}
+
+// Role-based module access control matrix
+// Returns true if the given role has access to the specified module
+function hasModuleAccess(userRole: string, module: string): boolean {
+  const accessMatrix: Record<string, string[]> = {
+    invoices: ["admin", "manager", "accountant", "sales", "viewer"],
+    estimates: ["admin", "manager", "accountant", "sales", "viewer"],
+    "delivery-notes": ["admin", "manager", "accountant", "sales", "driver", "viewer"],
+    payments: ["admin", "manager", "accountant", "viewer"],
+    "recurring-invoices": ["admin", "manager", "accountant", "sales", "viewer"],
+    items: ["admin", "manager", "accountant", "sales", "viewer"],
+    expenses: ["admin", "manager", "accountant", "viewer"],
+  };
+  
+  const allowedRoles = accessMatrix[module];
+  if (!allowedRoles) {
+    return false; // Unknown module, deny by default
+  }
+  
+  return allowedRoles.includes(userRole);
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -101,6 +152,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Paginated items endpoint with RBAC
+  app.get("/api/items/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "items")) {
+        return res.status(403).json({ error: "Access denied to items module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getItemsPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to fetch items" });
+    }
+  });
+
   app.get("/api/items/:id", async (req, res) => {
     try {
       const item = await storage.getItem(req.params.id);
@@ -159,6 +236,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const invoices = await storage.getAllInvoices();
       res.json(invoices);
     } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  // Paginated invoices endpoint with RBAC
+  app.get("/api/invoices/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "invoices")) {
+        return res.status(403).json({ error: "Access denied to invoices module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getInvoicesPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to fetch invoices" });
     }
   });
@@ -289,6 +392,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const estimates = await storage.getAllEstimates();
       res.json(estimates);
     } catch (error) {
+      res.status(500).json({ error: "Failed to fetch estimates" });
+    }
+  });
+
+  // Paginated estimates endpoint with RBAC
+  app.get("/api/estimates/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "estimates")) {
+        return res.status(403).json({ error: "Access denied to estimates module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getEstimatesPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to fetch estimates" });
     }
   });
@@ -433,6 +562,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Paginated payments endpoint with RBAC
+  app.get("/api/payments/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "payments")) {
+        return res.status(403).json({ error: "Access denied to payments module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getPaymentsPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
   app.get("/api/invoices/:id/payments", async (req, res) => {
     try {
       const payments = await storage.getPaymentsByInvoice(req.params.id);
@@ -472,6 +627,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expenses = await storage.getAllExpenses();
       res.json(expenses);
     } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expenses" });
+    }
+  });
+
+  // Paginated expenses endpoint with RBAC
+  app.get("/api/expenses/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "expenses")) {
+        return res.status(403).json({ error: "Access denied to expenses module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getExpensesPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to fetch expenses" });
     }
   });
@@ -590,6 +771,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Paginated recurring invoices endpoint with RBAC
+  app.get("/api/recurring-invoices/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "recurring-invoices")) {
+        return res.status(403).json({ error: "Access denied to recurring invoices module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getRecurringInvoicesPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to fetch recurring invoices" });
+    }
+  });
+
   app.get("/api/recurring-invoices/:id", async (req, res) => {
     try {
       const recurringInvoice = await storage.getRecurringInvoice(req.params.id);
@@ -607,6 +814,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const deliveryNotes = await storage.getAllDeliveryNotes();
       res.json(deliveryNotes);
     } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery notes" });
+    }
+  });
+
+  // Paginated delivery notes endpoint with RBAC
+  app.get("/api/delivery-notes/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access BEFORE calling storage
+      if (!hasModuleAccess(userContext.userRole, "delivery-notes")) {
+        return res.status(403).json({ error: "Access denied to delivery notes module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getDeliveryNotesPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
       res.status(500).json({ error: "Failed to fetch delivery notes" });
     }
   });
