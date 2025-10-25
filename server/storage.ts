@@ -1,4 +1,4 @@
-import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
+import { eq, desc, asc, and, gte, lte, sql } from "drizzle-orm";
 import { db } from "./db";
 import * as schema from "@shared/schema";
 import type {
@@ -18,8 +18,15 @@ import type {
   DeliveryNoteItem, InsertDeliveryNoteItem,
   DeliveryProof, InsertDeliveryProof,
   DeliveryEvent, InsertDeliveryEvent,
-  DeliveryQrCode, InsertDeliveryQrCode
+  DeliveryQrCode, InsertDeliveryQrCode,
+  PaginatedResponse,
+  UserPreference, InsertUserPreference,
+  SavedView, InsertSavedView,
+  SmartFilter, InsertSmartFilter,
+  RoleAssignment, InsertRoleAssignment,
+  AuditLog, InsertAuditLog
 } from "@shared/schema";
+import type { PaginationQuery } from "./services/pagination";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
@@ -113,6 +120,40 @@ export interface IStorage {
   
   logIntegrationEvent(event: InsertIntegrationEvent): Promise<IntegrationEvent>;
   getIntegrationEvents(integrationId: string): Promise<IntegrationEvent[]>;
+
+  // Advanced List Management - Paginated Queries
+  getInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Invoice>>;
+  getEstimatesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Estimate>>;
+  getDeliveryNotesPaginated(query: PaginationQuery): Promise<PaginatedResponse<DeliveryNote>>;
+  getPaymentsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Payment>>;
+  getRecurringInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>>;
+  getItemsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Item>>;
+  getExpensesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Expense>>;
+
+  // User Preferences & Settings
+  getUserPreference(userId: string): Promise<UserPreference | undefined>;
+  createUserPreference(pref: InsertUserPreference): Promise<UserPreference>;
+  updateUserPreference(userId: string, pref: Partial<InsertUserPreference>): Promise<UserPreference | undefined>;
+
+  // Saved Views
+  getSavedViews(userId: string, module: string): Promise<SavedView[]>;
+  getSavedView(id: string): Promise<SavedView | undefined>;
+  createSavedView(view: InsertSavedView): Promise<SavedView>;
+  updateSavedView(id: string, view: Partial<InsertSavedView>): Promise<SavedView | undefined>;
+  deleteSavedView(id: string): Promise<boolean>;
+
+  // Smart Filters
+  getSmartFilters(module: string): Promise<SmartFilter[]>;
+  createSmartFilter(filter: InsertSmartFilter): Promise<SmartFilter>;
+  
+  // Role Assignments
+  getUserRoles(userId: string): Promise<RoleAssignment[]>;
+  createRoleAssignment(assignment: InsertRoleAssignment): Promise<RoleAssignment>;
+  deleteRoleAssignment(id: string): Promise<boolean>;
+  
+  // Audit Log
+  logAudit(log: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(userId?: string, module?: string, limit?: number): Promise<AuditLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -735,6 +776,560 @@ export class DatabaseStorage implements IStorage {
     return events.map(event => ({
       ...event,
       payload: event.payload ? JSON.parse(event.payload) : null
+    }));
+  }
+
+  // Advanced List Management - Paginated Queries Implementation
+  async getInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Invoice>> {
+    const { page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    // Build where conditions
+    const conditions: any[] = [];
+    
+    // Apply role-based filtering
+    // Admin and Manager see everything, Accountant/Sales/Viewer have module access but see all invoices
+    // Other roles are filtered out at module access level
+    if (userRole === "driver" || userRole === "client") {
+      // These roles should not have access to invoices module
+      return {
+        data: [],
+        pagination: {
+          page,
+          perPage,
+          total: 0,
+          totalPages: 0,
+        },
+      };
+    }
+    
+    if (status) {
+      conditions.push(eq(schema.invoices.status, status as any));
+    }
+    if (clientId) {
+      conditions.push(eq(schema.invoices.clientId, clientId));
+    }
+    if (dateFrom) {
+      conditions.push(gte(schema.invoices.invoiceDate, dateFrom));
+    }
+    if (dateTo) {
+      const endOfDay = new Date(dateTo);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(lte(schema.invoices.invoiceDate, endOfDay));
+    }
+    if (search) {
+      conditions.push(
+        sql`LOWER(${schema.invoices.invoiceNumber}) LIKE ${`%${search.toLowerCase()}%`}`
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    // Get total count
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.invoices)
+      .where(whereClause);
+
+    // Get paginated data
+    let query_builder = db
+      .select()
+      .from(schema.invoices)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    // Apply sorting
+    if (sortBy && (schema.invoices as any)[sortBy]) {
+      const column = (schema.invoices as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.invoices.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getEstimatesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Estimate>> {
+    const { page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Role-based filtering: Driver and Client roles don't have access to estimates
+    if (userRole === "driver" || userRole === "client") {
+      return {
+        data: [],
+        pagination: { page, perPage, total: 0, totalPages: 0 },
+      };
+    }
+    
+    if (status) conditions.push(eq(schema.estimates.status, status as any));
+    if (clientId) conditions.push(eq(schema.estimates.clientId, clientId));
+    if (dateFrom) conditions.push(gte(schema.estimates.estimateDate, dateFrom));
+    if (dateTo) {
+      const endOfDay = new Date(dateTo);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(lte(schema.estimates.estimateDate, endOfDay));
+    }
+    if (search) {
+      conditions.push(sql`LOWER(${schema.estimates.estimateNumber}) LIKE ${`%${search.toLowerCase()}%`}`);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.estimates)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.estimates)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.estimates as any)[sortBy]) {
+      const column = (schema.estimates as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.estimates.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getDeliveryNotesPaginated(query: PaginationQuery): Promise<PaginatedResponse<DeliveryNote>> {
+    const { page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Apply role-based filtering
+    // Drivers only see deliveries assigned to them
+    if (userRole === "driver") {
+      conditions.push(eq(schema.deliveryNotes.assignedTo, userId));
+    }
+    // Clients shouldn't have access to delivery notes module
+    if (userRole === "client") {
+      return {
+        data: [],
+        pagination: {
+          page,
+          perPage,
+          total: 0,
+          totalPages: 0,
+        },
+      };
+    }
+    
+    if (status) conditions.push(eq(schema.deliveryNotes.status, status as any));
+    if (clientId) conditions.push(eq(schema.deliveryNotes.clientId, clientId));
+    if (dateFrom) conditions.push(gte(schema.deliveryNotes.deliveryDate, dateFrom));
+    if (dateTo) {
+      const endOfDay = new Date(dateTo);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(lte(schema.deliveryNotes.deliveryDate, endOfDay));
+    }
+    if (search) {
+      conditions.push(sql`LOWER(${schema.deliveryNotes.deliveryNoteNumber}) LIKE ${`%${search.toLowerCase()}%`}`);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.deliveryNotes)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.deliveryNotes)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.deliveryNotes as any)[sortBy]) {
+      const column = (schema.deliveryNotes as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.deliveryNotes.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getPaymentsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Payment>> {
+    const { page, perPage, sortBy, sortDirection, search, dateFrom, dateTo, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Role-based filtering: Sales and Driver roles don't have access to payments
+    if (userRole === "sales" || userRole === "driver" || userRole === "client") {
+      return {
+        data: [],
+        pagination: { page, perPage, total: 0, totalPages: 0 },
+      };
+    }
+    if (dateFrom) conditions.push(gte(schema.payments.paymentDate, dateFrom));
+    if (dateTo) {
+      const endOfDay = new Date(dateTo);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(lte(schema.payments.paymentDate, endOfDay));
+    }
+    if (search) {
+      conditions.push(sql`LOWER(${schema.payments.reference}) LIKE ${`%${search.toLowerCase()}%`}`);
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.payments)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.payments)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.payments as any)[sortBy]) {
+      const column = (schema.payments as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.payments.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getRecurringInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>> {
+    const { page, perPage, sortBy, sortDirection, search, clientId, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Role-based filtering: Driver and Client roles don't have access to recurring invoices
+    if (userRole === "driver" || userRole === "client") {
+      return {
+        data: [],
+        pagination: { page, perPage, total: 0, totalPages: 0 },
+      };
+    }
+    if (clientId) conditions.push(eq(schema.recurringInvoices.clientId, clientId));
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.recurringInvoices)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.recurringInvoices)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.recurringInvoices as any)[sortBy]) {
+      const column = (schema.recurringInvoices as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.recurringInvoices.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getItemsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Item>> {
+    const { page, perPage, sortBy, sortDirection, search, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Role-based filtering: Driver and Client roles don't have access to items
+    if (userRole === "driver" || userRole === "client") {
+      return {
+        data: [],
+        pagination: { page, perPage, total: 0, totalPages: 0 },
+      };
+    }
+    if (search) {
+      conditions.push(
+        sql`LOWER(${schema.items.name}) LIKE ${`%${search.toLowerCase()}%`} OR LOWER(${schema.items.sku}) LIKE ${`%${search.toLowerCase()}%`}`
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.items)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.items)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.items as any)[sortBy]) {
+      const column = (schema.items as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.items.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getExpensesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Expense>> {
+    const { page, perPage, sortBy, sortDirection, search, dateFrom, dateTo, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Role-based filtering: Sales, Driver, and Client roles don't have access to expenses
+    if (userRole === "sales" || userRole === "driver" || userRole === "client") {
+      return {
+        data: [],
+        pagination: { page, perPage, total: 0, totalPages: 0 },
+      };
+    }
+    if (dateFrom) conditions.push(gte(schema.expenses.expenseDate, dateFrom));
+    if (dateTo) {
+      const endOfDay = new Date(dateTo);
+      endOfDay.setHours(23, 59, 59, 999);
+      conditions.push(lte(schema.expenses.expenseDate, endOfDay));
+    }
+    if (search) {
+      conditions.push(
+        sql`LOWER(${schema.expenses.category}) LIKE ${`%${search.toLowerCase()}%`} OR LOWER(${schema.expenses.vendor}) LIKE ${`%${search.toLowerCase()}%`}`
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.expenses)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.expenses)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.expenses as any)[sortBy]) {
+      const column = (schema.expenses as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(desc(schema.expenses.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  // User Preferences
+  async getUserPreference(userId: string): Promise<UserPreference | undefined> {
+    const result = await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, userId));
+    return result[0];
+  }
+
+  async createUserPreference(pref: InsertUserPreference): Promise<UserPreference> {
+    const result = await db.insert(schema.userPreferences).values(pref).returning();
+    return result[0];
+  }
+
+  async updateUserPreference(userId: string, pref: Partial<InsertUserPreference>): Promise<UserPreference | undefined> {
+    const result = await db
+      .update(schema.userPreferences)
+      .set({ ...pref, updatedAt: new Date() })
+      .where(eq(schema.userPreferences.userId, userId))
+      .returning();
+    return result[0];
+  }
+
+  // Saved Views
+  async getSavedViews(userId: string, module: string): Promise<SavedView[]> {
+    return await db
+      .select()
+      .from(schema.savedViews)
+      .where(
+        and(
+          eq(schema.savedViews.userId, userId),
+          eq(schema.savedViews.module, module as any)
+        )
+      )
+      .orderBy(desc(schema.savedViews.createdAt));
+  }
+
+  async getSavedView(id: string): Promise<SavedView | undefined> {
+    const result = await db.select().from(schema.savedViews).where(eq(schema.savedViews.id, id));
+    return result[0];
+  }
+
+  async createSavedView(view: InsertSavedView): Promise<SavedView> {
+    const result = await db.insert(schema.savedViews).values(view).returning();
+    return result[0];
+  }
+
+  async updateSavedView(id: string, view: Partial<InsertSavedView>): Promise<SavedView | undefined> {
+    const result = await db
+      .update(schema.savedViews)
+      .set({ ...view, updatedAt: new Date() })
+      .where(eq(schema.savedViews.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSavedView(id: string): Promise<boolean> {
+    const result = await db.delete(schema.savedViews).where(eq(schema.savedViews.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Smart Filters
+  async getSmartFilters(module: string): Promise<SmartFilter[]> {
+    return await db
+      .select()
+      .from(schema.smartFilters)
+      .where(
+        and(
+          eq(schema.smartFilters.module, module as any),
+          eq(schema.smartFilters.isActive, true)
+        )
+      )
+      .orderBy(schema.smartFilters.name);
+  }
+
+  async createSmartFilter(filter: InsertSmartFilter): Promise<SmartFilter> {
+    const result = await db.insert(schema.smartFilters).values(filter).returning();
+    return result[0];
+  }
+
+  // Role Assignments
+  async getUserRoles(userId: string): Promise<RoleAssignment[]> {
+    return await db
+      .select()
+      .from(schema.roleAssignments)
+      .where(eq(schema.roleAssignments.userId, userId));
+  }
+
+  async createRoleAssignment(assignment: InsertRoleAssignment): Promise<RoleAssignment> {
+    const result = await db.insert(schema.roleAssignments).values(assignment).returning();
+    return result[0];
+  }
+
+  async deleteRoleAssignment(id: string): Promise<boolean> {
+    const result = await db.delete(schema.roleAssignments).where(eq(schema.roleAssignments.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Audit Log
+  async logAudit(log: InsertAuditLog): Promise<AuditLog> {
+    const data = {
+      ...log,
+      details: log.details ? JSON.stringify(log.details) : null
+    };
+    const result = await db.insert(schema.auditLog).values(data).returning();
+    return result[0];
+  }
+
+  async getAuditLogs(userId?: string, module?: string, limit = 100): Promise<AuditLog[]> {
+    const conditions: any[] = [];
+    if (userId) conditions.push(eq(schema.auditLog.userId, userId));
+    if (module) conditions.push(eq(schema.auditLog.module, module as any));
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const logs = await db
+      .select()
+      .from(schema.auditLog)
+      .where(whereClause)
+      .orderBy(desc(schema.auditLog.createdAt))
+      .limit(limit);
+
+    return logs.map(log => ({
+      ...log,
+      details: log.details ? JSON.parse(log.details) : null
     }));
   }
 }

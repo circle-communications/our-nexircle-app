@@ -499,3 +499,172 @@ export const insertDeliveryQrCodeSchema = createInsertSchema(deliveryQrCodes).om
 
 export type InsertDeliveryQrCode = z.infer<typeof insertDeliveryQrCodeSchema>;
 export type DeliveryQrCode = typeof deliveryQrCodes.$inferSelect;
+
+// Advanced List Management System Tables
+
+export const userRoleEnum = pgEnum("user_role", [
+  "admin",
+  "manager",
+  "accountant",
+  "sales",
+  "driver",
+  "client",
+  "viewer"
+]);
+
+export const userPreferences = pgTable("user_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull().unique(),
+  defaultRecordsPerPage: integer("default_records_per_page").default(25),
+  dateFormat: text("date_format").default("MM/DD/YYYY"),
+  timezone: text("timezone").default("UTC"),
+  currency: text("currency").default("USD"),
+  theme: text("theme").default("light"),
+  emailNotifications: boolean("email_notifications").default(true),
+  pushNotifications: boolean("push_notifications").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertUserPreferenceSchema = createInsertSchema(userPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertUserPreference = z.infer<typeof insertUserPreferenceSchema>;
+export type UserPreference = typeof userPreferences.$inferSelect;
+
+export const moduleTypeEnum = pgEnum("module_type", [
+  "invoices",
+  "estimates",
+  "delivery_notes",
+  "payments",
+  "recurring_invoices",
+  "items",
+  "expenses"
+]);
+
+export const savedViews = pgTable("saved_views", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  module: moduleTypeEnum("module").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  filters: text("filters").notNull(), // JSON string of filter configuration
+  sortBy: text("sort_by"),
+  sortDirection: text("sort_direction").default("asc"),
+  columns: text("columns").array(), // Array of column names to display
+  isDefault: boolean("is_default").default(false),
+  isPublic: boolean("is_public").default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSavedViewSchema = createInsertSchema(savedViews).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSavedView = z.infer<typeof insertSavedViewSchema>;
+export type SavedView = typeof savedViews.$inferSelect;
+
+export const smartFilters = pgTable("smart_filters", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  module: moduleTypeEnum("module").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  filterConfig: text("filter_config").notNull(), // JSON string of smart filter logic
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSmartFilterSchema = createInsertSchema(smartFilters).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSmartFilter = z.infer<typeof insertSmartFilterSchema>;
+export type SmartFilter = typeof smartFilters.$inferSelect;
+
+export const roleAssignments = pgTable("role_assignments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  role: userRoleEnum("role").notNull(),
+  assignedAt: timestamp("assigned_at").defaultNow().notNull(),
+});
+
+export const insertRoleAssignmentSchema = createInsertSchema(roleAssignments).omit({
+  id: true,
+  assignedAt: true,
+});
+
+export type InsertRoleAssignment = z.infer<typeof insertRoleAssignmentSchema>;
+export type RoleAssignment = typeof roleAssignments.$inferSelect;
+
+export const auditActionEnum = pgEnum("audit_action", [
+  "create",
+  "read",
+  "update",
+  "delete",
+  "export",
+  "import",
+  "login",
+  "logout",
+  "filter",
+  "sort"
+]);
+
+export const auditLog = pgTable("audit_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  action: auditActionEnum("action").notNull(),
+  module: moduleTypeEnum("module"),
+  entityId: varchar("entity_id"),
+  entityType: text("entity_type"),
+  details: text("details"), // JSON string with action details
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLog).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type AuditLog = typeof auditLog.$inferSelect;
+
+// Pagination and Filtering Types
+export interface PaginationParams {
+  page: number;
+  perPage: number;
+}
+
+export interface SortParams {
+  sortBy?: string;
+  sortDirection?: "asc" | "desc";
+}
+
+export interface FilterParams {
+  search?: string;
+  status?: string;
+  dateFrom?: Date;
+  dateTo?: Date;
+  clientId?: string;
+  [key: string]: any;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    perPage: number;
+    total: number;
+    totalPages: number;
+  };
+}
