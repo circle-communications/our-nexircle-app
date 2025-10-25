@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Table,
   TableBody,
@@ -26,16 +26,25 @@ import {
   ArrowUp,
   ArrowDown,
   Filter,
+  X,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Label } from "@/components/ui/label";
 
 export interface ColumnDef<T = any> {
   key: string;
   label: string;
   sortable?: boolean;
   filterable?: boolean;
+  filterType?: "text" | "select" | "number" | "date";
+  filterOptions?: { label: string; value: any }[];
   render?: (value: any, row: T) => React.ReactNode;
   width?: string;
   align?: "left" | "center" | "right";
@@ -102,12 +111,48 @@ export function AdvancedDataTable<T = any>({
   onRowClick,
 }: AdvancedDataTableProps<T>) {
   const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery);
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+
+  // Sync local search with parent prop
+  useEffect(() => {
+    setLocalSearchQuery(searchQuery);
+  }, [searchQuery]);
+
+  // Debounced search - 500ms delay
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (onSearch && localSearchQuery !== searchQuery) {
+        onSearch(localSearchQuery);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [localSearchQuery, onSearch, searchQuery]);
 
   const handleSearchChange = (value: string) => {
     setLocalSearchQuery(value);
-    if (onSearch) {
-      onSearch(value);
-    }
+  };
+
+  const handleAddFilter = (filter: FilterConfig) => {
+    if (!onFilterChange) return;
+    const newFilters = [...filters, filter];
+    onFilterChange(newFilters);
+    setShowFilterPanel(false);
+  };
+
+  const handleRemoveFilter = (index: number) => {
+    if (!onFilterChange) return;
+    const newFilters = filters.filter((_, i) => i !== index);
+    onFilterChange(newFilters);
+  };
+
+  const handleClearAllFilters = () => {
+    if (!onFilterChange) return;
+    onFilterChange([]);
+  };
+
+  const getFilterableColumns = () => {
+    return columns.filter(col => col.filterable);
   };
 
   const handleSort = (key: string) => {
@@ -174,20 +219,118 @@ export function AdvancedDataTable<T = any>({
           )}
           
           {showFilters && (
-            <Button
-              variant="outline"
-              size="default"
-              data-testid="button-filters"
-            >
-              <Filter className="mr-2 h-4 w-4" />
-              Filters
-              {filters.length > 0 && (
-                <Badge variant="secondary" className="ml-2">
-                  {filters.length}
-                </Badge>
-              )}
-            </Button>
+            <Popover open={showFilterPanel} onOpenChange={setShowFilterPanel}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="default"
+                  data-testid="button-filters"
+                >
+                  <Filter className="mr-2 h-4 w-4" />
+                  Filters
+                  {filters.length > 0 && (
+                    <Badge variant="secondary" className="ml-2">
+                      {filters.length}
+                    </Badge>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="end">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-medium text-sm">Add Filter</h4>
+                    {filters.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleClearAllFilters}
+                        data-testid="button-clear-filters"
+                      >
+                        Clear all
+                      </Button>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    {getFilterableColumns().map((column) => (
+                      <div key={column.key} className="space-y-2">
+                        <Label className="text-xs">{column.label}</Label>
+                        {column.filterType === "select" && column.filterOptions ? (
+                          <Select
+                            onValueChange={(value) => {
+                              handleAddFilter({
+                                field: column.key,
+                                operator: "eq",
+                                value,
+                              });
+                            }}
+                          >
+                            <SelectTrigger data-testid={`select-filter-${column.key}`}>
+                              <SelectValue placeholder="Select value..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {column.filterOptions.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input
+                            placeholder={`Filter by ${column.label.toLowerCase()}...`}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                const value = e.currentTarget.value;
+                                if (value) {
+                                  handleAddFilter({
+                                    field: column.key,
+                                    operator: "contains",
+                                    value,
+                                  });
+                                  e.currentTarget.value = "";
+                                }
+                              }
+                            }}
+                            data-testid={`input-filter-${column.key}`}
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           )}
+        </div>
+      )}
+
+      {/* Active Filters */}
+      {filters.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-muted-foreground">Active filters:</span>
+          {filters.map((filter, index) => {
+            const column = columns.find(c => c.key === filter.field);
+            const displayValue = column?.filterOptions?.find(opt => opt.value === filter.value)?.label || filter.value;
+            return (
+              <Badge
+                key={index}
+                variant="secondary"
+                className="gap-1"
+                data-testid={`badge-filter-${index}`}
+              >
+                <span className="text-xs">
+                  {column?.label}: {displayValue}
+                </span>
+                <button
+                  onClick={() => handleRemoveFilter(index)}
+                  className="ml-1 hover:text-destructive"
+                  data-testid={`button-remove-filter-${index}`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            );
+          })}
         </div>
       )}
 
