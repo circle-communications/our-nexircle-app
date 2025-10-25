@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import StatusBadge from "@/components/StatusBadge";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface EstimateRow {
   id: string;
@@ -22,6 +23,7 @@ export default function Estimates() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("estimateDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -32,11 +34,16 @@ export default function Estimates() {
       params.set("sortBy", sortBy);
       params.set("sortDirection", sortOrder);
     }
+    if (statusFilter && statusFilter !== "all") {
+      params.set("filters", JSON.stringify([
+        { field: "status", operator: "eq", value: statusFilter }
+      ]));
+    }
     return params.toString();
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/estimates/paginated", page, perPage, searchQuery, sortBy, sortOrder],
+    queryKey: ["/api/estimates/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter],
     queryFn: async () => {
       const response = await fetch(`/api/estimates/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -133,6 +140,19 @@ export default function Estimates() {
         exportEndpoint="/api/estimates/export"
       />
 
+      <Tabs value={statusFilter} onValueChange={(value) => {
+        setStatusFilter(value);
+        setPage(1);
+      }} className="w-full">
+        <TabsList>
+          <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+          <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
+          <TabsTrigger value="sent" data-testid="tab-sent">Sent</TabsTrigger>
+          <TabsTrigger value="accepted" data-testid="tab-accepted">Accepted</TabsTrigger>
+          <TabsTrigger value="rejected" data-testid="tab-rejected">Rejected</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
       <AdvancedDataTable
         columns={columns}
         data={data?.data || []}
@@ -148,7 +168,7 @@ export default function Estimates() {
         emptyMessage="No estimates found. Create your first estimate to send quotes to potential clients."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );

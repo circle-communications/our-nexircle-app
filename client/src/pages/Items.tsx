@@ -146,7 +146,7 @@ export default function Items() {
         emptyMessage="No items found. Create your first product or service item to use in invoices and estimates."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );

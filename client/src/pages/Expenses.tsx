@@ -133,7 +133,7 @@ export default function Expenses() {
         emptyMessage="No expenses recorded. Start tracking your business expenses for better financial management."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );

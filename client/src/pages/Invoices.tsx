@@ -179,7 +179,7 @@ export default function Invoices() {
         emptyMessage="No invoices found. Create your first invoice to get started."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );

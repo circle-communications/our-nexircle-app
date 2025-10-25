@@ -5,6 +5,7 @@ import { Package } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface DeliveryNoteRow {
   id: string;
@@ -23,6 +24,7 @@ export default function DeliveryNotes() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("deliveryDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -38,11 +40,17 @@ export default function DeliveryNotes() {
       params.set("sortDirection", sortOrder);
     }
     
+    if (statusFilter && statusFilter !== "all") {
+      params.set("filters", JSON.stringify([
+        { field: "status", operator: "eq", value: statusFilter }
+      ]));
+    }
+    
     return params.toString();
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/delivery-notes/paginated", page, perPage, searchQuery, sortBy, sortOrder],
+    queryKey: ["/api/delivery-notes/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter],
     queryFn: async () => {
       const response = await fetch(`/api/delivery-notes/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -135,6 +143,20 @@ export default function DeliveryNotes() {
         exportEndpoint="/api/delivery-notes/export"
       />
 
+      <Tabs value={statusFilter} onValueChange={(value) => {
+        setStatusFilter(value);
+        setPage(1);
+      }} className="w-full">
+        <TabsList>
+          <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+          <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
+          <TabsTrigger value="dispatched" data-testid="tab-dispatched">Dispatched</TabsTrigger>
+          <TabsTrigger value="out_for_delivery" data-testid="tab-out-for-delivery">Out for Delivery</TabsTrigger>
+          <TabsTrigger value="delivered" data-testid="tab-delivered">Delivered</TabsTrigger>
+          <TabsTrigger value="returned" data-testid="tab-returned">Returned</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
       <AdvancedDataTable
         columns={columns}
         data={data?.data || []}
@@ -150,7 +172,7 @@ export default function DeliveryNotes() {
         emptyMessage="No delivery notes found. Create your first delivery note to track shipments."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );

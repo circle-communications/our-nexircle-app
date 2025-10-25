@@ -141,7 +141,7 @@ export default function Payments() {
         emptyMessage="No payments recorded. Record payments received from your clients to track invoice status."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );

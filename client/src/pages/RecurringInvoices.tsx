@@ -140,7 +140,7 @@ export default function RecurringInvoices() {
         emptyMessage="No recurring invoices yet. Set up recurring invoices to automatically generate invoices at regular intervals."
         showPagination={true}
         showSearch={true}
-        showFilters={false}
+        showFilters={true}
       />
     </div>
   );
