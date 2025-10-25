@@ -16,7 +16,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
-import type { Client, Item, InsertDeliveryNote } from "@shared/schema";
+import type { Client, Item, InsertDeliveryNote, DeliveryNote, DeliveryNoteItem } from "@shared/schema";
 
 interface DeliveryLineItem {
   id: string;
@@ -80,7 +80,7 @@ export default function DeliveryNoteForm() {
   });
 
   // Load existing delivery note for editing
-  const { data: existingData } = useQuery({
+  const { data: existingData } = useQuery<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] }>({
     queryKey: ["/api/delivery-notes", params.id],
     enabled: isEditing,
   });

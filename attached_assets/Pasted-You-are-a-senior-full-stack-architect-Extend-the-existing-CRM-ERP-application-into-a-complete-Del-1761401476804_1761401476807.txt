@@ -1,0 +1,268 @@
+You are a senior full-stack architect. Extend the existing CRM + ERP application into a complete Delivery Management System (DMS) that works seamlessly across Web (React) and Mobile (Expo React Native) platforms.
+
+--------------------------------------------------------------------------------
+🧱 SYSTEM MODULE: DELIVERY MANAGEMENT
+--------------------------------------------------------------------------------
+Objective:
+Create a fully functional, responsive Delivery Management module integrated with Inventory, Invoicing, Contacts, and Tasks — similar to Zoho Inventory’s Delivery Note system — with mobile-first features (digital signature, GPS, photo proof, QR tracking, push notifications).
+
+--------------------------------------------------------------------------------
+1️⃣ CORE MODULES & WORKFLOWS
+--------------------------------------------------------------------------------
+
+📦 DELIVERY NOTES (/delivery)
+- Auto-generate from sales order or invoice
+- Assign driver/delivery rep
+- Delivery status tracking: Draft → Dispatched → Out for Delivery → Delivered / Returned
+- Print or share digital delivery note (with QR code + signature)
+- Record delivery proofs (photo, signature, GPS)
+- Allow multiple packages under one delivery note
+- Allow batch delivery for multiple invoices/orders
+
+🗺️ DELIVERY TRACKING (/delivery/tracking)
+- View delivery status timeline
+- Map route tracking (warehouse → customer)
+- GPS coordinate logs per delivery event
+- Customer view (public URL via QR code): shows delivery progress and proof (if enabled)
+
+📝 PROOF OF DELIVERY (/delivery/proofs)
+- Capture customer signature (digital pad on mobile)
+- Capture delivery photo proof (camera + gallery)
+- Capture GPS location (auto)
+- QR confirmation scan (optional receiver confirmation)
+- Offline support for mobile captures (sync when online)
+
+📍 ROUTE PLANNING (/delivery/routes)
+- Assign optimized route for multiple deliveries (optional)
+- Integration with Google Maps Directions API
+- Store ETA and distance
+- Driver can navigate from app
+
+🔔 NOTIFICATIONS (/notifications)
+- Push notifications to driver: assigned, dispatched, delivered, failed
+- Email/SMS/WhatsApp to customer (optional integrations)
+- Event-based triggers (new delivery, delayed delivery, failed attempt)
+
+📊 DELIVERY DASHBOARD (/delivery/dashboard)
+- KPIs: Deliveries Pending, Delivered Today, Delayed Deliveries, Delivery Success Rate
+- Map with delivery pinpoints
+- Recent Proof Uploads, Latest Events
+- Sync status indicator (offline/online updates)
+
+⚙️ DELIVERY SETTINGS (/settings/delivery)
+- Configure QR code prefix and expiry
+- Enable/disable proof capture types (photo, signature, GPS)
+- Choose map provider (Google Maps / Mapbox)
+- Webhook setup for external systems (ERP, courier)
+
+--------------------------------------------------------------------------------
+2️⃣ DATABASE STRUCTURE (PostgreSQL + Prisma)
+--------------------------------------------------------------------------------
+Tables to add:
+
+delivery_notes:
+  - id (uuid, pk)
+  - delivery_no (unique string)
+  - sales_order_id (fk)
+  - invoice_id (fk)
+  - customer_id (fk)
+  - warehouse_id (fk)
+  - assigned_to (fk users)
+  - status (enum: DRAFT, DISPATCHED, OUT_FOR_DELIVERY, DELIVERED, RETURNED)
+  - delivery_date (datetime)
+  - notes (text)
+  - total_items (int)
+  - created_at, updated_at
+
+delivery_proofs:
+  - id (uuid)
+  - delivery_note_id (fk)
+  - type (PHOTO, SIGNATURE, GPS, QR_CONFIRMATION)
+  - url (string)
+  - lat (float)
+  - lng (float)
+  - meta (jsonb)
+  - created_by, created_at
+
+delivery_events:
+  - id (uuid)
+  - delivery_note_id (fk)
+  - event_type (ASSIGNED, DISPATCHED, ATTEMPTED, DELIVERED, FAILED)
+  - timestamp
+  - lat, lng
+  - remarks (text)
+  - created_by
+
+delivery_qr_codes:
+  - id (uuid)
+  - delivery_note_id (fk)
+  - qr_data (string)
+  - qr_image_url (string)
+  - expires_at (datetime)
+
+routes:
+  - id (uuid)
+  - driver_id (fk)
+  - route_date (datetime)
+  - delivery_ids (array of delivery_note_ids)
+  - total_distance, total_eta
+
+--------------------------------------------------------------------------------
+3️⃣ API ENDPOINTS
+--------------------------------------------------------------------------------
+/api/delivery
+  GET   /           → List delivery notes (filter by status, driver, date)
+  GET   /:id        → View details (proofs, events, map)
+  POST  /           → Create delivery note (from order/invoice)
+  PUT   /:id        → Update note info/status
+  DELETE /:id       → Archive/delete
+
+/api/delivery/:id/proof
+  POST → Upload proofs (photo/signature/location)
+  GET  → Retrieve all proofs
+
+/api/delivery/:id/event
+  POST → Record delivery event (type, lat, lng, notes)
+  GET  → View delivery history timeline
+
+/api/delivery/:id/qr
+  POST → Generate QR (with secure token)
+  GET  → Fetch QR image/data
+
+/api/delivery/:id/mark-delivered
+  POST → Update status to delivered + record signature proof
+
+/api/routes
+  GET → Fetch routes by driver/date
+  POST → Create or optimize route (Google Directions API integration)
+
+/api/notifications
+  POST → Send push/email notification
+  GET  → Notification logs
+
+--------------------------------------------------------------------------------
+4️⃣ MOBILE (React Native - Expo)
+--------------------------------------------------------------------------------
+Screens:
+- Delivery List (filters by status/date)
+- Delivery Detail (items, customer, map, proofs)
+- Capture Proof Screen:
+  - Camera photo proof (expo-camera)
+  - Signature pad (react-native-signature-canvas)
+  - GPS auto capture (expo-location)
+  - QR code scan (expo-barcode-scanner)
+  - Notes field
+- Map View (react-native-maps / Mapbox)
+- Offline queue (expo-sqlite + background sync)
+- Notifications (expo-notifications)
+- Proof Gallery (view uploaded photos & signatures)
+
+Offline behavior:
+- Store all pending proofs in SQLite
+- Retry sync on reconnect
+- Background queue with retry logic
+
+--------------------------------------------------------------------------------
+5️⃣ WEB ADMIN (React)
+--------------------------------------------------------------------------------
+Pages:
+- Delivery List (status, assigned, customer)
+- Delivery Detail (map, proofs, signature, events)
+- Delivery Dashboard (stats, charts)
+- Delivery Settings (QR, maps, notifications)
+- Reports: Delivery Performance, Delayed Deliveries, Delivery Cost Analysis
+
+Features:
+- Map view of all deliveries
+- Print delivery note (PDF with QR + signature)
+- Export CSV / PDF
+- Route summary view
+
+--------------------------------------------------------------------------------
+6️⃣ INTEGRATIONS
+--------------------------------------------------------------------------------
+🔹 Inventory & Sales
+- Auto-generate delivery note from Sales Order or Invoice.
+- Sync delivery status back to order/invoice record.
+
+🔹 Maps & Location
+- Google Maps / Mapbox API for route and location tracking.
+- Reverse geocoding for delivery addresses.
+
+🔹 Notifications
+- Push notifications via Expo / FCM / APNs
+- Optional WhatsApp, SMS, or Email (Twilio, Mailgun, Brevo integrations)
+
+🔹 Cloud Storage
+- File uploads (photo/signature) to AWS S3 / Firebase Storage / Cloudinary
+
+🔹 QR Generator
+- qrcode library (server-side)
+- Secure QR token with short expiry
+
+🔹 Analytics
+- Delivery time tracking
+- Success rate
+- Average delivery time per route/driver
+
+🔹 Webhooks
+- POST delivery events to external ERP or courier APIs
+  (configurable via /settings/delivery/webhooks)
+
+--------------------------------------------------------------------------------
+7️⃣ WORKFLOW AUTOMATIONS
+--------------------------------------------------------------------------------
+1. Order Confirmed → Auto-create Delivery Note → Notify driver
+2. Driver marks “Dispatched” → Notify customer with tracking link
+3. Delivery reached → Capture photo, signature, GPS → Sync to server
+4. Proof uploaded → Update delivery note → Mark Delivered
+5. Delivery complete → Update invoice → Trigger analytics report
+6. Failed attempt → Create Task automatically for reattempt
+7. QR scan by receiver → Auto-confirm delivery
+
+--------------------------------------------------------------------------------
+8️⃣ PUSH & REALTIME UPDATES
+--------------------------------------------------------------------------------
+- Socket.io or Pusher for realtime delivery status updates.
+- Expo Push Notifications to mobile devices.
+- Web notifications via Service Worker (optional).
+
+--------------------------------------------------------------------------------
+9️⃣ ANALYTICS & REPORTS
+--------------------------------------------------------------------------------
+- Deliveries per Driver / Warehouse / Date Range
+- Average Delivery Time
+- Delayed Deliveries Report
+- GPS Heatmap of Deliveries
+- Customer Delivery History
+- Proof of Delivery Summary (signatures/photos)
+- Failed Attempts by Reason
+
+--------------------------------------------------------------------------------
+🔟 TESTING & DEPLOYMENT
+--------------------------------------------------------------------------------
+Tests:
+- Backend unit tests for all API endpoints
+- Integration tests for delivery workflows
+- Mobile smoke tests for photo/signature capture
+- Map + QR scan + sync tests
+
+Deployment readiness check:
+- Validate all routes, buttons, pages, links, and API integrations
+- Test offline → online transitions on mobile
+- Ensure QR code URLs resolve correctly
+- Verify notifications, GPS permissions, and file uploads
+- Ensure consistent data sync with Inventory and Invoices
+
+Deliverables:
+- Updated database migrations
+- Full API implementation
+- Web & Mobile screens
+- Docs: API spec + Setup + Permissions + Notifications + QR configuration
+- Test report summary
+- Ready-to-deploy build for web and mobile (Android & iOS)
+
+--------------------------------------------------------------------------------
+Final Task:
+Ensure every component, link, and button in the Delivery module functions without errors or crashes. 
+Return a checklist of verified features, logs for failed tests, and a “Ready for Deployment” report.
