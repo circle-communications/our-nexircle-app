@@ -5,6 +5,7 @@ import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstima
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { paginationQuerySchema } from "./services/pagination";
+import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -178,6 +179,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Export items endpoint
+  app.get("/api/items/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      if (!hasModuleAccess(userContext.userRole, "items")) {
+        return res.status(403).json({ error: "Access denied to items module" });
+      }
+      
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        page: 1,
+        perPage: 10000,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getItemsPaginated(query);
+      
+      const columns: ExportColumn[] = [
+        { id: 'name', title: 'Item Name' },
+        { id: 'sku', title: 'SKU' },
+        { id: 'category', title: 'Category' },
+        { id: 'unitCost', title: 'Unit Price', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'taxRate', title: 'Tax Rate', format: (v) => `${v}%` },
+        { id: 'description', title: 'Description' },
+      ];
+      
+      const options = {
+        filename: `items_${new Date().toISOString().split('T')[0]}`,
+        columns,
+        data: result.data,
+        title: 'Items Export'
+      };
+      
+      if (format === 'csv') {
+        await exportToCSV(options, res);
+      } else if (format === 'excel' || format === 'xlsx') {
+        exportToExcel(options, res);
+      } else if (format === 'pdf') {
+        exportToPDF(options, res);
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf' });
+      }
+    } catch (error) {
+      console.error('Export error:', error);
+      res.status(500).json({ error: "Failed to export items" });
+    }
+  });
+
   app.get("/api/items/:id", async (req, res) => {
     try {
       const item = await storage.getItem(req.params.id);
@@ -263,6 +315,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
       }
       res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  // Export invoices endpoint
+  app.get("/api/invoices/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      if (!hasModuleAccess(userContext.userRole, "invoices")) {
+        return res.status(403).json({ error: "Access denied to invoices module" });
+      }
+      
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        page: 1,
+        perPage: 10000, // Export all data
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getInvoicesPaginated(query);
+      
+      const columns: ExportColumn[] = [
+        { id: 'invoiceNumber', title: 'Invoice #' },
+        { id: 'clientName', title: 'Client' },
+        { id: 'invoiceDate', title: 'Invoice Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'dueDate', title: 'Due Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'total', title: 'Total', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'status', title: 'Status' },
+      ];
+      
+      const options = {
+        filename: `invoices_${new Date().toISOString().split('T')[0]}`,
+        columns,
+        data: result.data,
+        title: 'Invoices Export'
+      };
+      
+      if (format === 'csv') {
+        await exportToCSV(options, res);
+      } else if (format === 'excel' || format === 'xlsx') {
+        exportToExcel(options, res);
+      } else if (format === 'pdf') {
+        exportToPDF(options, res);
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf' });
+      }
+    } catch (error) {
+      console.error('Export error:', error);
+      res.status(500).json({ error: "Failed to export invoices" });
     }
   });
 
@@ -419,6 +522,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
       }
       res.status(500).json({ error: "Failed to fetch estimates" });
+    }
+  });
+
+  // Export estimates endpoint
+  app.get("/api/estimates/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      if (!hasModuleAccess(userContext.userRole, "estimates")) {
+        return res.status(403).json({ error: "Access denied to estimates module" });
+      }
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const result = await storage.getEstimatesPaginated(query);
+      const columns: ExportColumn[] = [
+        { id: 'estimateNumber', title: 'Estimate #' },
+        { id: 'clientName', title: 'Client' },
+        { id: 'estimateDate', title: 'Estimate Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'validUntil', title: 'Valid Until', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'total', title: 'Total', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'status', title: 'Status' },
+      ];
+      const options = { filename: `estimates_${new Date().toISOString().split('T')[0]}`, columns, data: result.data, title: 'Estimates Export' };
+      if (format === 'csv') await exportToCSV(options, res);
+      else if (format === 'excel' || format === 'xlsx') exportToExcel(options, res);
+      else if (format === 'pdf') exportToPDF(options, res);
+      else res.status(400).json({ error: 'Invalid format' });
+    } catch (error) {
+      console.error('Export error:', error);
+      res.status(500).json({ error: "Failed to export estimates" });
     }
   });
 
@@ -588,6 +720,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Export payments endpoint
+  app.get("/api/payments/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      if (!hasModuleAccess(userContext.userRole, "payments")) return res.status(403).json({ error: "Access denied" });
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const result = await storage.getPaymentsPaginated(query);
+      const columns: ExportColumn[] = [
+        { id: 'invoiceNumber', title: 'Invoice #' },
+        { id: 'clientName', title: 'Client' },
+        { id: 'paymentDate', title: 'Payment Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'amount', title: 'Amount', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'paymentMethod', title: 'Method' },
+        { id: 'reference', title: 'Reference' },
+      ];
+      const options = { filename: `payments_${new Date().toISOString().split('T')[0]}`, columns, data: result.data, title: 'Payments Export' };
+      if (format === 'csv') await exportToCSV(options, res);
+      else if (format === 'excel' || format === 'xlsx') exportToExcel(options, res);
+      else if (format === 'pdf') exportToPDF(options, res);
+      else res.status(400).json({ error: 'Invalid format' });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to export payments" });
+    }
+  });
+
   app.get("/api/invoices/:id/payments", async (req, res) => {
     try {
       const payments = await storage.getPaymentsByInvoice(req.params.id);
@@ -654,6 +812,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
       }
       res.status(500).json({ error: "Failed to fetch expenses" });
+    }
+  });
+
+  // Export expenses endpoint
+  app.get("/api/expenses/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      if (!hasModuleAccess(userContext.userRole, "expenses")) return res.status(403).json({ error: "Access denied" });
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const result = await storage.getExpensesPaginated(query);
+      const columns: ExportColumn[] = [
+        { id: 'category', title: 'Category' },
+        { id: 'vendor', title: 'Vendor' },
+        { id: 'expenseDate', title: 'Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'amount', title: 'Amount', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'description', title: 'Description' },
+      ];
+      const options = { filename: `expenses_${new Date().toISOString().split('T')[0]}`, columns, data: result.data, title: 'Expenses Export' };
+      if (format === 'csv') await exportToCSV(options, res);
+      else if (format === 'excel' || format === 'xlsx') exportToExcel(options, res);
+      else if (format === 'pdf') exportToPDF(options, res);
+      else res.status(400).json({ error: 'Invalid format' });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to export expenses" });
     }
   });
 
@@ -797,6 +980,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Export recurring invoices endpoint
+  app.get("/api/recurring-invoices/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      if (!hasModuleAccess(userContext.userRole, "recurring-invoices")) return res.status(403).json({ error: "Access denied" });
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const result = await storage.getRecurringInvoicesPaginated(query);
+      const columns: ExportColumn[] = [
+        { id: 'clientName', title: 'Client' },
+        { id: 'frequency', title: 'Frequency' },
+        { id: 'startDate', title: 'Start Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'nextInvoiceDate', title: 'Next Invoice', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'isActive', title: 'Status', format: (v) => v ? 'Active' : 'Paused' },
+      ];
+      const options = { filename: `recurring_invoices_${new Date().toISOString().split('T')[0]}`, columns, data: result.data, title: 'Recurring Invoices Export' };
+      if (format === 'csv') await exportToCSV(options, res);
+      else if (format === 'excel' || format === 'xlsx') exportToExcel(options, res);
+      else if (format === 'pdf') exportToPDF(options, res);
+      else res.status(400).json({ error: 'Invalid format' });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to export recurring invoices" });
+    }
+  });
+
   app.get("/api/recurring-invoices/:id", async (req, res) => {
     try {
       const recurringInvoice = await storage.getRecurringInvoice(req.params.id);
@@ -841,6 +1049,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
       }
       res.status(500).json({ error: "Failed to fetch delivery notes" });
+    }
+  });
+
+  // Export delivery notes endpoint
+  app.get("/api/delivery-notes/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      if (!hasModuleAccess(userContext.userRole, "delivery-notes")) return res.status(403).json({ error: "Access denied" });
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const result = await storage.getDeliveryNotesPaginated(query);
+      const columns: ExportColumn[] = [
+        { id: 'deliveryNoteNumber', title: 'Delivery #' },
+        { id: 'clientName', title: 'Client' },
+        { id: 'deliveryDate', title: 'Delivery Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'trackingNumber', title: 'Tracking #' },
+        { id: 'contactPerson', title: 'Contact' },
+        { id: 'status', title: 'Status' },
+      ];
+      const options = { filename: `delivery_notes_${new Date().toISOString().split('T')[0]}`, columns, data: result.data, title: 'Delivery Notes Export' };
+      if (format === 'csv') await exportToCSV(options, res);
+      else if (format === 'excel' || format === 'xlsx') exportToExcel(options, res);
+      else if (format === 'pdf') exportToPDF(options, res);
+      else res.status(400).json({ error: 'Invalid format' });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to export delivery notes" });
     }
   });
 
