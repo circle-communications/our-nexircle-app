@@ -284,9 +284,14 @@ export const integrationProviderEnum = pgEnum("integration_provider", [
   "razorpay",
   "gmail",
   "outlook",
+  "sendgrid",
+  "resend",
   "whatsapp",
   "google_drive",
-  "dropbox"
+  "dropbox",
+  "accounting_sync",
+  "inventory_sync",
+  "crm_sync"
 ]);
 
 export const integrationStatusEnum = pgEnum("integration_status", [
