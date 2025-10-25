@@ -16,14 +16,19 @@ import ItemForm from "@/pages/ItemForm";
 import Invoices from "@/pages/Invoices";
 import InvoicesTable from "@/pages/InvoicesTable";
 import InvoiceForm from "@/pages/InvoiceForm";
+import InvoiceDetail from "@/pages/InvoiceDetail";
 import Estimates from "@/pages/Estimates";
 import EstimateForm from "@/pages/EstimateForm";
+import EstimateDetail from "@/pages/EstimateDetail";
 import Payments from "@/pages/Payments";
 import PaymentForm from "@/pages/PaymentForm";
+import PaymentDetail from "@/pages/PaymentDetail";
 import Expenses from "@/pages/Expenses";
 import ExpenseForm from "@/pages/ExpenseForm";
+import ExpenseDetail from "@/pages/ExpenseDetail";
 import RecurringInvoices from "@/pages/RecurringInvoices";
 import RecurringInvoiceForm from "@/pages/RecurringInvoiceForm";
+import RecurringInvoiceDetail from "@/pages/RecurringInvoiceDetail";
 import DeliveryNotes from "@/pages/DeliveryNotes";
 import DeliveryNoteForm from "@/pages/DeliveryNoteForm";
 import DeliveryNoteDetail from "@/pages/DeliveryNoteDetail";
@@ -146,9 +151,15 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
-      <Route path="/invoices/:id">
+      <Route path="/invoices/:id/edit">
         <AuthenticatedLayout>
           <InvoiceForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/invoices/:id">
+        <AuthenticatedLayout>
+          <InvoiceDetail />
         </AuthenticatedLayout>
       </Route>
       
@@ -164,9 +175,15 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
-      <Route path="/estimates/:id">
+      <Route path="/estimates/:id/edit">
         <AuthenticatedLayout>
           <EstimateForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/estimates/:id">
+        <AuthenticatedLayout>
+          <EstimateDetail />
         </AuthenticatedLayout>
       </Route>
       
@@ -182,6 +199,18 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
+      <Route path="/payments/:id/edit">
+        <AuthenticatedLayout>
+          <PaymentForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/payments/:id">
+        <AuthenticatedLayout>
+          <PaymentDetail />
+        </AuthenticatedLayout>
+      </Route>
+      
       <Route path="/expenses">
         <AuthenticatedLayout>
           <Expenses />
@@ -191,6 +220,18 @@ function Router() {
       <Route path="/expenses/new">
         <AuthenticatedLayout>
           <ExpenseForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/expenses/:id/edit">
+        <AuthenticatedLayout>
+          <ExpenseForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/expenses/:id">
+        <AuthenticatedLayout>
+          <ExpenseDetail />
         </AuthenticatedLayout>
       </Route>
       
@@ -206,9 +247,15 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
-      <Route path="/recurring-invoices/:id">
+      <Route path="/recurring-invoices/:id/edit">
         <AuthenticatedLayout>
           <RecurringInvoiceForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/recurring-invoices/:id">
+        <AuthenticatedLayout>
+          <RecurringInvoiceDetail />
         </AuthenticatedLayout>
       </Route>
       

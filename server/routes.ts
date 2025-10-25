@@ -390,6 +390,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Download individual invoice as PDF
+  app.get("/api/invoices/:id/pdf", async (req, res) => {
+    try {
+      const invoiceWithItems = await storage.getInvoiceWithItems(req.params.id);
+      if (!invoiceWithItems) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const { invoice, items, client } = invoiceWithItems;
+      
+      const columns: ExportColumn[] = [
+        { id: 'itemName', title: 'Item' },
+        { id: 'quantity', title: 'Qty' },
+        { id: 'rate', title: 'Rate', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'amount', title: 'Amount', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+      ];
+
+      const options = {
+        filename: `invoice-${invoice.invoiceNumber}`,
+        columns,
+        data: items,
+        title: `Invoice ${invoice.invoiceNumber}`,
+        metadata: {
+          'Client': client?.name || 'N/A',
+          'Date': new Date(invoice.invoiceDate).toLocaleDateString(),
+          'Due Date': new Date(invoice.dueDate).toLocaleDateString(),
+          'Status': invoice.status,
+          'Total': `$${parseFloat(invoice.total).toFixed(2)}`,
+        },
+      };
+
+      exportToPDF(options, res);
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
   app.post("/api/invoices", async (req, res) => {
     try {
       const { items, ...invoiceData } = req.body;
@@ -563,6 +601,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(estimateWithItems);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch estimate" });
+    }
+  });
+
+  // Download individual estimate as PDF
+  app.get("/api/estimates/:id/pdf", async (req, res) => {
+    try {
+      const estimateWithItems = await storage.getEstimateWithItems(req.params.id);
+      if (!estimateWithItems) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+
+      const { estimate, items, client } = estimateWithItems;
+      
+      const columns: ExportColumn[] = [
+        { id: 'itemName', title: 'Item' },
+        { id: 'quantity', title: 'Qty' },
+        { id: 'rate', title: 'Rate', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'amount', title: 'Amount', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+      ];
+
+      const options = {
+        filename: `estimate-${estimate.estimateNumber}`,
+        columns,
+        data: items,
+        title: `Estimate ${estimate.estimateNumber}`,
+        metadata: {
+          'Client': client?.name || 'N/A',
+          'Date': new Date(estimate.estimateDate).toLocaleDateString(),
+          'Valid Until': new Date(estimate.expiryDate).toLocaleDateString(),
+          'Status': estimate.status,
+          'Total': `$${parseFloat(estimate.total).toFixed(2)}`,
+        },
+      };
+
+      exportToPDF(options, res);
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      res.status(500).json({ error: "Failed to generate PDF" });
     }
   });
 
@@ -768,6 +844,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get individual payment
+  app.get("/api/payments/:id", async (req, res) => {
+    try {
+      const payment = await storage.getPayment(req.params.id);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
+      // Fetch related client and invoice
+      let client = null;
+      let invoice = null;
+
+      if (payment.clientId) {
+        client = await storage.getClient(payment.clientId);
+      }
+
+      if (payment.invoiceId) {
+        invoice = await storage.getInvoice(payment.invoiceId);
+      }
+
+      res.json({ payment, client, invoice });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payment" });
+    }
+  });
+
+  // Download individual payment as PDF
+  app.get("/api/payments/:id/pdf", async (req, res) => {
+    try {
+      const payment = await storage.getPayment(req.params.id);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
+      const client = payment.clientId ? await storage.getClient(payment.clientId) : null;
+      const invoice = payment.invoiceId ? await storage.getInvoice(payment.invoiceId) : null;
+
+      const columns: ExportColumn[] = [
+        { id: 'label', title: 'Description' },
+        { id: 'value', title: 'Details' },
+      ];
+
+      const data = [
+        { label: 'Payment Date', value: new Date(payment.paymentDate).toLocaleDateString() },
+        { label: 'Amount', value: `$${parseFloat(payment.amount).toFixed(2)}` },
+        { label: 'Payment Method', value: payment.paymentMethod },
+        { label: 'Reference', value: payment.reference || 'N/A' },
+      ];
+
+      const options = {
+        filename: `payment-${payment.id}`,
+        columns,
+        data,
+        title: 'Payment Receipt',
+        metadata: {
+          'Client': client?.name || 'N/A',
+          'Invoice': invoice?.invoiceNumber || 'N/A',
+          'Amount': `$${parseFloat(payment.amount).toFixed(2)}`,
+        },
+      };
+
+      exportToPDF(options, res);
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
   app.delete("/api/payments/:id", async (req, res) => {
     try {
       const success = await storage.deletePayment(req.params.id);
@@ -858,6 +1002,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(expense);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch expense" });
+    }
+  });
+
+  // Download individual expense as PDF
+  app.get("/api/expenses/:id/pdf", async (req, res) => {
+    try {
+      const expense = await storage.getExpense(req.params.id);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+
+      const columns: ExportColumn[] = [
+        { id: 'label', title: 'Field' },
+        { id: 'value', title: 'Value' },
+      ];
+
+      const data = [
+        { label: 'Date', value: new Date(expense.expenseDate).toLocaleDateString() },
+        { label: 'Category', value: expense.category },
+        { label: 'Vendor', value: expense.vendor },
+        { label: 'Amount', value: `$${parseFloat(expense.amount).toFixed(2)}` },
+        { label: 'Tax Amount', value: `$${parseFloat(expense.taxAmount).toFixed(2)}` },
+        { label: 'Total', value: `$${parseFloat(expense.total).toFixed(2)}` },
+        { label: 'Payment Method', value: expense.paymentMethod },
+        { label: 'Reference', value: expense.reference || 'N/A' },
+        { label: 'Description', value: expense.description || 'N/A' },
+      ];
+
+      const options = {
+        filename: `expense-${expense.id}`,
+        columns,
+        data,
+        title: 'Expense Details',
+        metadata: {
+          'Category': expense.category,
+          'Vendor': expense.vendor,
+          'Total': `$${parseFloat(expense.total).toFixed(2)}`,
+        },
+      };
+
+      exportToPDF(options, res);
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      res.status(500).json({ error: "Failed to generate PDF" });
     }
   });
 
@@ -1011,9 +1199,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!recurringInvoice) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
-      res.json(recurringInvoice);
+
+      // Fetch related client
+      let client = null;
+      if (recurringInvoice.clientId) {
+        client = await storage.getClient(recurringInvoice.clientId);
+      }
+
+      res.json({ recurringInvoice, client });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch recurring invoice" });
+    }
+  });
+
+  // Download individual recurring invoice as PDF
+  app.get("/api/recurring-invoices/:id/pdf", async (req, res) => {
+    try {
+      const recurringInvoice = await storage.getRecurringInvoice(req.params.id);
+      if (!recurringInvoice) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+
+      const client = recurringInvoice.clientId ? await storage.getClient(recurringInvoice.clientId) : null;
+
+      const columns: ExportColumn[] = [
+        { id: 'label', title: 'Field' },
+        { id: 'value', title: 'Value' },
+      ];
+
+      const data = [
+        { label: 'Invoice Number', value: recurringInvoice.invoiceNumber },
+        { label: 'Client', value: client?.name || 'N/A' },
+        { label: 'Frequency', value: recurringInvoice.frequency },
+        { label: 'Start Date', value: new Date(recurringInvoice.startDate).toLocaleDateString() },
+        { label: 'Next Invoice Date', value: new Date(recurringInvoice.nextInvoiceDate).toLocaleDateString() },
+        { label: 'Amount', value: `$${parseFloat(recurringInvoice.amount).toFixed(2)}` },
+        { label: 'Status', value: recurringInvoice.status },
+      ];
+
+      if (recurringInvoice.endDate) {
+        data.push({ label: 'End Date', value: new Date(recurringInvoice.endDate).toLocaleDateString() });
+      }
+
+      const options = {
+        filename: `recurring-invoice-${recurringInvoice.invoiceNumber}`,
+        columns,
+        data,
+        title: `Recurring Invoice ${recurringInvoice.invoiceNumber}`,
+        metadata: {
+          'Client': client?.name || 'N/A',
+          'Frequency': recurringInvoice.frequency,
+          'Amount': `$${parseFloat(recurringInvoice.amount).toFixed(2)}`,
+        },
+      };
+
+      exportToPDF(options, res);
+    } catch (error) {
+      console.error('PDF generation error:', error);
+      res.status(500).json({ error: "Failed to generate PDF" });
     }
   });
 
