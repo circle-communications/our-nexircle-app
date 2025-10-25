@@ -1,52 +1,119 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Search, CreditCard, CheckCircle, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { Payment, Invoice, Client } from "@shared/schema";
-import EmptyState from "@/components/EmptyState";
 import ModuleHeader from "@/components/ModuleHeader";
+import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+
+interface PaymentRow {
+  id: string;
+  invoiceId: string;
+  invoiceNumber: string | null;
+  clientName: string | null;
+  paymentDate: string;
+  amount: string;
+  paymentMethod: string;
+  reference: string | null;
+}
 
 export default function Payments() {
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<string>("paymentDate");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
-  const { data: payments = [], isLoading: loadingPayments } = useQuery<Payment[]>({
-    queryKey: ["/api/payments"],
+  const buildQueryParams = () => {
+    const params = new URLSearchParams();
+    params.set("page", page.toString());
+    params.set("perPage", perPage.toString());
+    
+    if (searchQuery) {
+      params.set("search", searchQuery);
+    }
+    
+    if (sortBy) {
+      params.set("sortBy", sortBy);
+      params.set("sortOrder", sortOrder);
+    }
+    
+    return params.toString();
+  };
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["/api/payments/paginated", page, perPage, searchQuery, sortBy, sortOrder],
+    queryFn: async () => {
+      const response = await fetch(`/api/payments/paginated?${buildQueryParams()}`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch payments");
+      return response.json();
+    },
   });
 
-  const { data: invoices = [], isLoading: loadingInvoices } = useQuery<Invoice[]>({
-    queryKey: ["/api/invoices"],
-  });
+  const columns: ColumnDef<PaymentRow>[] = [
+    {
+      key: "invoiceNumber",
+      label: "Invoice",
+      sortable: true,
+      render: (value) => value || "—",
+    },
+    {
+      key: "clientName",
+      label: "Client",
+      sortable: true,
+      render: (value) => value || "—",
+    },
+    {
+      key: "paymentDate",
+      label: "Payment Date",
+      sortable: true,
+      render: (value) => new Date(value).toLocaleDateString(),
+    },
+    {
+      key: "amount",
+      label: "Amount",
+      sortable: true,
+      render: (value) => `$${parseFloat(value).toLocaleString()}`,
+    },
+    {
+      key: "paymentMethod",
+      label: "Method",
+      sortable: true,
+      render: (value) => value.replace("_", " ").toUpperCase(),
+    },
+    {
+      key: "reference",
+      label: "Reference",
+      sortable: false,
+      render: (value) => value || "—",
+    },
+  ];
 
-  const { data: clients = [], isLoading: loadingClients } = useQuery<Client[]>({
-    queryKey: ["/api/clients"],
-  });
+  const handleSort = (key: string, order: "asc" | "desc") => {
+    setSortBy(key);
+    setSortOrder(order);
+    setPage(1);
+  };
 
-  const isLoading = loadingPayments || loadingInvoices || loadingClients;
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    setPage(1);
+  };
 
-  const enrichedPayments = payments.map(payment => {
-    const invoice = invoices.find(inv => inv.id === payment.invoiceId);
-    const client = invoice ? clients.find(c => c.id === invoice.clientId) : null;
-    return {
-      ...payment,
-      invoiceNumber: invoice?.invoiceNumber || "N/A",
-      clientName: client?.name || "Unknown Client",
-    };
-  });
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
 
-  const filteredPayments = enrichedPayments.filter((payment) =>
-    payment.reference?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    payment.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    payment.clientName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handlePerPageChange = (newPerPage: number) => {
+    setPerPage(newPerPage);
+    setPage(1);
+  };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-[500px]">
-        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const pagination = {
+    page: data?.pagination?.page || 1,
+    perPage: data?.pagination?.perPage || perPage,
+    total: data?.pagination?.total || 0,
+    totalPages: data?.pagination?.totalPages || 1,
+  };
 
   return (
     <div className="space-y-6">
@@ -58,67 +125,23 @@ export default function Payments() {
         showAnalytics={true}
       />
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <Input
-            placeholder="Search payments..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-            data-testid="input-search-payments"
-          />
-        </div>
-      </div>
-
-      {filteredPayments.length === 0 ? (
-        <EmptyState
-          icon={CreditCard}
-          title="No payments recorded"
-          description="Record payments received from your clients to track invoice status."
-          actionLabel="Record Payment"
-          onAction={() => window.location.href = "/payments/new"}
-        />
-      ) : (
-        <div className="space-y-3">
-          {filteredPayments.map((payment) => (
-            <Card key={payment.id} className="hover-elevate active-elevate-2" data-testid={`card-payment-${payment.id}`}>
-              <CardContent className="p-6">
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-status-online/10 text-status-online">
-                      <CheckCircle className="w-6 h-6" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-1 flex-wrap">
-                        <h3 className="font-semibold" data-testid={`text-invoice-number-${payment.invoiceNumber}`}>{payment.invoiceNumber}</h3>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-2" data-testid={`text-client-name-${payment.invoiceNumber}`}>{payment.clientName}</p>
-                      <div className="flex items-center gap-4 flex-wrap">
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(payment.paymentDate).toLocaleDateString()}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {payment.paymentMethod}
-                        </span>
-                        {payment.reference && (
-                          <span className="text-xs text-muted-foreground">
-                            Ref: {payment.reference}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-muted-foreground mb-1">Amount</p>
-                    <p className="text-2xl font-bold" data-testid={`text-amount-${payment.invoiceNumber}`}>${parseFloat(payment.amount).toLocaleString()}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+      <AdvancedDataTable
+        columns={columns}
+        data={data?.data || []}
+        pagination={pagination}
+        isLoading={isLoading}
+        searchQuery={searchQuery}
+        sortBy={sortBy}
+        sortOrder={sortOrder}
+        onPageChange={handlePageChange}
+        onPerPageChange={handlePerPageChange}
+        onSearch={handleSearch}
+        onSort={handleSort}
+        emptyMessage="No payments recorded. Record payments received from your clients to track invoice status."
+        showPagination={true}
+        showSearch={true}
+        showFilters={false}
+      />
     </div>
   );
 }

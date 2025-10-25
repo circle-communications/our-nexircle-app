@@ -11,7 +11,7 @@ interface EstimateRow {
   clientId: string;
   clientName: string | null;
   estimateDate: string;
-  expiryDate: string | null;
+  validUntil: string;
   total: string;
   status: string;
 }
@@ -74,10 +74,10 @@ export default function Estimates() {
       render: (value) => new Date(value).toLocaleDateString(),
     },
     {
-      key: "expiryDate",
-      label: "Expiry Date",
+      key: "validUntil",
+      label: "Valid Until",
       sortable: true,
-      render: (value) => value ? new Date(value).toLocaleDateString() : "—",
+      render: (value) => new Date(value).toLocaleDateString(),
     },
     {
       key: "total",
