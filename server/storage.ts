@@ -70,6 +70,7 @@ export interface IStorage {
   convertEstimateToInvoice(estimateId: string, invoiceData: InsertInvoice, invoiceItems: InsertInvoiceItem[]): Promise<Invoice>;
 
   getAllPayments(): Promise<Payment[]>;
+  getPayment(id: string): Promise<Payment | undefined>;
   getPaymentsByInvoice(invoiceId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   deletePayment(id: string): Promise<boolean>;
@@ -397,6 +398,15 @@ export class DatabaseStorage implements IStorage {
 
   async getAllPayments(): Promise<Payment[]> {
     return await db.select().from(schema.payments).orderBy(desc(schema.payments.paymentDate));
+  }
+
+  async getPayment(id: string): Promise<Payment | undefined> {
+    const results = await db
+      .select()
+      .from(schema.payments)
+      .where(eq(schema.payments.id, id))
+      .limit(1);
+    return results[0];
   }
 
   async getPaymentsByInvoice(invoiceId: string): Promise<Payment[]> {

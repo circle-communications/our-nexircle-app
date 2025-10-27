@@ -398,7 +398,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Invoice not found" });
       }
 
-      const { invoice, items, client } = invoiceWithItems;
+      const { invoice, items } = invoiceWithItems;
+      const client = invoice.clientId ? await storage.getClient(invoice.clientId) : null;
       
       const columns: ExportColumn[] = [
         { id: 'itemName', title: 'Item' },
@@ -612,7 +613,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Estimate not found" });
       }
 
-      const { estimate, items, client } = estimateWithItems;
+      const { estimate, items } = estimateWithItems;
+      const client = estimate.clientId ? await storage.getClient(estimate.clientId) : null;
       
       const columns: ExportColumn[] = [
         { id: 'itemName', title: 'Item' },
@@ -629,7 +631,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: {
           'Client': client?.name || 'N/A',
           'Date': new Date(estimate.estimateDate).toLocaleDateString(),
-          'Valid Until': new Date(estimate.expiryDate).toLocaleDateString(),
+          'Valid Until': new Date(estimate.validUntil).toLocaleDateString(),
           'Status': estimate.status,
           'Total': `$${parseFloat(estimate.total).toFixed(2)}`,
         },
@@ -852,16 +854,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Payment not found" });
       }
 
-      // Fetch related client and invoice
-      let client = null;
+      // Fetch related invoice and client
       let invoice = null;
-
-      if (payment.clientId) {
-        client = await storage.getClient(payment.clientId);
-      }
+      let client = null;
 
       if (payment.invoiceId) {
         invoice = await storage.getInvoice(payment.invoiceId);
+        if (invoice && invoice.clientId) {
+          client = await storage.getClient(invoice.clientId);
+        }
       }
 
       res.json({ payment, client, invoice });
@@ -878,8 +879,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Payment not found" });
       }
 
-      const client = payment.clientId ? await storage.getClient(payment.clientId) : null;
-      const invoice = payment.invoiceId ? await storage.getInvoice(payment.invoiceId) : null;
+      // Get invoice and client through invoice
+      let invoice = null;
+      let client = null;
+      
+      if (payment.invoiceId) {
+        invoice = await storage.getInvoice(payment.invoiceId);
+        if (invoice && invoice.clientId) {
+          client = await storage.getClient(invoice.clientId);
+        }
+      }
 
       const columns: ExportColumn[] = [
         { id: 'label', title: 'Description' },
@@ -892,6 +901,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { label: 'Payment Method', value: payment.paymentMethod },
         { label: 'Reference', value: payment.reference || 'N/A' },
       ];
+
+      if (invoice) {
+        data.push({ label: 'Invoice Number', value: invoice.invoiceNumber });
+      }
+
+      if (client) {
+        data.push({ label: 'Client', value: client.name });
+      }
 
       const options = {
         filename: `payment-${payment.id}`,
@@ -1023,10 +1040,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { label: 'Category', value: expense.category },
         { label: 'Vendor', value: expense.vendor },
         { label: 'Amount', value: `$${parseFloat(expense.amount).toFixed(2)}` },
-        { label: 'Tax Amount', value: `$${parseFloat(expense.taxAmount).toFixed(2)}` },
-        { label: 'Total', value: `$${parseFloat(expense.total).toFixed(2)}` },
-        { label: 'Payment Method', value: expense.paymentMethod },
-        { label: 'Reference', value: expense.reference || 'N/A' },
+        { label: 'Bill Number', value: expense.billNumber || 'N/A' },
         { label: 'Description', value: expense.description || 'N/A' },
       ];
 
@@ -1038,7 +1052,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: {
           'Category': expense.category,
           'Vendor': expense.vendor,
-          'Total': `$${parseFloat(expense.total).toFixed(2)}`,
+          'Amount': `$${parseFloat(expense.amount).toFixed(2)}`,
         },
       };
 
@@ -1228,13 +1242,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ];
 
       const data = [
-        { label: 'Invoice Number', value: recurringInvoice.invoiceNumber },
         { label: 'Client', value: client?.name || 'N/A' },
         { label: 'Frequency', value: recurringInvoice.frequency },
         { label: 'Start Date', value: new Date(recurringInvoice.startDate).toLocaleDateString() },
         { label: 'Next Invoice Date', value: new Date(recurringInvoice.nextInvoiceDate).toLocaleDateString() },
-        { label: 'Amount', value: `$${parseFloat(recurringInvoice.amount).toFixed(2)}` },
-        { label: 'Status', value: recurringInvoice.status },
+        { label: 'Active', value: recurringInvoice.isActive ? 'Yes' : 'No' },
       ];
 
       if (recurringInvoice.endDate) {
@@ -1242,14 +1254,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const options = {
-        filename: `recurring-invoice-${recurringInvoice.invoiceNumber}`,
+        filename: `recurring-invoice-${recurringInvoice.id}`,
         columns,
         data,
-        title: `Recurring Invoice ${recurringInvoice.invoiceNumber}`,
+        title: `Recurring Invoice Details`,
         metadata: {
           'Client': client?.name || 'N/A',
           'Frequency': recurringInvoice.frequency,
-          'Amount': `$${parseFloat(recurringInvoice.amount).toFixed(2)}`,
+          'Active': recurringInvoice.isActive ? 'Yes' : 'No',
         },
       };
 
