@@ -47,7 +47,7 @@ export interface IStorage {
 
   getAllInvoices(): Promise<Invoice[]>;
   getInvoice(id: string): Promise<Invoice | undefined>;
-  getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[] } | undefined>;
+  getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[]; client: Client | null } | undefined>;
   createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice>;
   updateInvoice(id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined>;
   updateInvoiceStatus(id: string, status: string, amountPaid: string, amountDue: string): Promise<void>;
@@ -243,7 +243,7 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[] } | undefined> {
+  async getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[]; client: Client | null } | undefined> {
     const invoice = await this.getInvoice(id);
     if (!invoice) return undefined;
 
@@ -252,7 +252,10 @@ export class DatabaseStorage implements IStorage {
       .from(schema.invoiceItems)
       .where(eq(schema.invoiceItems.invoiceId, id));
 
-    return { invoice, items };
+    // Fetch client information
+    const client = invoice.clientId ? await this.getClient(invoice.clientId) : null;
+
+    return { invoice, items, client: client || null };
   }
 
   async createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice> {
