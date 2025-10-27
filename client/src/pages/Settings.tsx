@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Building2, CreditCard, Bell, Users } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationSettings } from "@/components/NotificationSettings";
@@ -48,6 +49,10 @@ export default function Settings() {
           <TabsTrigger value="integrations" data-testid="tab-integrations">
             <CreditCard className="w-4 h-4 mr-2" />
             Integrations
+          </TabsTrigger>
+          <TabsTrigger value="pdf-documents" data-testid="tab-pdf-documents">
+            <FileText className="w-4 h-4 mr-2" />
+            PDF Documents
           </TabsTrigger>
           <TabsTrigger value="notifications" data-testid="tab-notifications">
             <Bell className="w-4 h-4 mr-2" />
@@ -234,6 +239,148 @@ export default function Settings() {
                 <Button variant="outline" data-testid="button-configure-email">
                   Configure
                 </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="pdf-documents" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>PDF Generation</CardTitle>
+              <CardDescription>
+                Generate professional PDF documents for your business transactions
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <h3 className="font-semibold">Available PDF Documents</h3>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between p-3 border rounded-lg hover-elevate">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-green-600" />
+                      <div>
+                        <p className="font-medium">Invoice PDFs</p>
+                        <p className="text-sm text-muted-foreground">
+                          Professional invoice documents with branding and line items
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 border rounded-lg hover-elevate">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-green-600" />
+                      <div>
+                        <p className="font-medium">Estimate PDFs</p>
+                        <p className="text-sm text-muted-foreground">
+                          Quote documents with pricing breakdown and terms
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 border rounded-lg hover-elevate">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-green-600" />
+                      <div>
+                        <p className="font-medium">Payment Receipt PDFs</p>
+                        <p className="text-sm text-muted-foreground">
+                          Payment confirmation receipts for customer records
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 border rounded-lg opacity-60">
+                    <div className="flex items-center gap-3">
+                      <XCircle className="w-5 h-5 text-muted-foreground" />
+                      <div>
+                        <p className="font-medium">Recurring Invoice Templates</p>
+                        <p className="text-sm text-muted-foreground">
+                          PDF generation for recurring invoice templates
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline">Coming Soon</Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 border rounded-lg opacity-60">
+                    <div className="flex items-center gap-3">
+                      <XCircle className="w-5 h-5 text-muted-foreground" />
+                      <div>
+                        <p className="font-medium">Expense Reports</p>
+                        <p className="text-sm text-muted-foreground">
+                          Expense documentation and reporting
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline">Coming Soon</Badge>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t">
+                <h3 className="font-semibold mb-3">How to Use</h3>
+                <ol className="space-y-2 text-sm text-muted-foreground">
+                  <li>1. Navigate to any Invoice, Estimate, or Payment detail page</li>
+                  <li>2. Click the "Download PDF" button in the header</li>
+                  <li>3. The PDF will be generated and downloaded automatically</li>
+                  <li>4. PDFs include professional formatting, company branding, and QR codes</li>
+                </ol>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming Features</CardTitle>
+              <CardDescription>Future enhancements to the PDF system</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <FileText className="w-5 h-5 text-primary mt-0.5" />
+                  <div>
+                    <p className="font-medium">Email Delivery</p>
+                    <p className="text-sm text-muted-foreground">
+                      Send PDFs directly to clients via email with customizable templates
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <FileText className="w-5 h-5 text-primary mt-0.5" />
+                  <div>
+                    <p className="font-medium">WhatsApp Integration</p>
+                    <p className="text-sm text-muted-foreground">
+                      Share documents with clients via WhatsApp Business API
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <FileText className="w-5 h-5 text-primary mt-0.5" />
+                  <div>
+                    <p className="font-medium">Document Manager</p>
+                    <p className="text-sm text-muted-foreground">
+                      Centralized view to manage, search, and download all generated PDFs
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <FileText className="w-5 h-5 text-primary mt-0.5" />
+                  <div>
+                    <p className="font-medium">Cloud Storage</p>
+                    <p className="text-sm text-muted-foreground">
+                      Automatic upload to Google Cloud Storage or S3 for backup
+                    </p>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
