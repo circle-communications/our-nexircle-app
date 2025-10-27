@@ -142,8 +142,18 @@ export default function EstimateDetail() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      
+      toast({
+        title: "Success",
+        description: "Estimate PDF downloaded successfully",
+      });
     } catch (error) {
       console.error('Failed to download PDF:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 

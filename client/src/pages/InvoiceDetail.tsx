@@ -5,6 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { ArrowLeft, FileText, Edit, Download, DollarSign } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 import RecordPayment from "@/components/RecordPayment";
@@ -53,6 +54,7 @@ interface InvoiceWithItems {
 
 export default function InvoiceDetail() {
   const params = useParams();
+  const { toast } = useToast();
 
   const { data, isLoading } = useQuery<InvoiceWithItems>({
     queryKey: ["/api/invoices", params.id],
@@ -80,8 +82,18 @@ export default function InvoiceDetail() {
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      
+      toast({
+        title: "Success",
+        description: "Invoice PDF downloaded successfully",
+      });
     } catch (error) {
       console.error('Failed to download PDF:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
