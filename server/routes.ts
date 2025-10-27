@@ -2165,13 +2165,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         vendor: expense.vendor,
         category: expense.category,
         amount: expense.amount,
-        taxAmount: expense.taxAmount,
-        total: expense.total,
-        paymentMethod: expense.paymentMethod,
-        currency: expense.currency || "USD",
-        reference: expense.reference || undefined,
+        taxAmount: "0",
+        total: expense.amount,
+        paymentMethod: "N/A",
+        currency: "USD",
+        reference: expense.billNumber || undefined,
         description: expense.description || undefined,
-        notes: expense.notes || undefined,
+        notes: undefined,
       };
 
       const pdfBuffer = await pdfGenerator.generateExpensePdf(expenseData);
@@ -2203,7 +2203,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const deliveryData: pdfGeneratorModule.DeliveryNoteData = {
-        deliveryNoteNumber: deliveryNote.deliveryNumber,
+        deliveryNoteNumber: deliveryNote.deliveryNoteNumber,
         deliveryDate: new Date(deliveryNote.deliveryDate),
         client: {
           name: client.name,
@@ -2214,7 +2214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         items: items.map(item => ({
           itemName: item.itemName,
           description: item.description || undefined,
-          quantity: item.quantity.toString(),
+          quantity: item.quantityOrdered || item.quantityDelivered,
         })),
         status: deliveryNote.status,
         driverName: deliveryNote.driverName || undefined,
@@ -2226,7 +2226,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pdfBuffer = await pdfGenerator.generateDeliveryNotePdf(deliveryData);
 
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="delivery-${deliveryNote.deliveryNumber}.pdf"`);
+      res.setHeader('Content-Disposition', `attachment; filename="delivery-${deliveryNote.deliveryNoteNumber}.pdf"`);
       res.setHeader('Content-Length', pdfBuffer.length);
       
       res.send(pdfBuffer);

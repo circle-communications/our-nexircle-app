@@ -5,6 +5,8 @@ import { ArrowLeft, FileText, Edit, Download, Receipt } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 
 interface Expense {
   id: string;
@@ -22,10 +24,48 @@ interface Expense {
 
 export default function ExpenseDetail() {
   const params = useParams();
+  const { toast } = useToast();
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const { data: expense, isLoading } = useQuery<Expense>({
     queryKey: ["/api/expenses", params.id],
   });
+
+  const handleDownloadPDF = async () => {
+    try {
+      setIsDownloadingPDF(true);
+      const response = await fetch(`/api/expenses/${params.id}/generate-pdf`, {
+        method: 'POST',
+        credentials: "include",
+      });
+      
+      if (!response.ok) throw new Error("Failed to generate PDF");
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `expense-${params.id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "PDF Downloaded",
+        description: "Expense report has been downloaded successfully.",
+      });
+    } catch (error) {
+      console.error('Failed to download PDF:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloadingPDF(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -65,6 +105,14 @@ export default function ExpenseDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
+            {isDownloadingPDF ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
+            Download PDF
+          </Button>
           <Link href={`/expenses/${params.id}/edit`}>
             <Button data-testid="button-edit">
               <Edit className="mr-2 h-4 w-4" />
