@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { paginationQuerySchema } from "./services/pagination";
@@ -1256,7 +1256,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Recurring invoice must have at least one item" });
       }
 
-      const recurringInvoice = await storage.createRecurringInvoice(validatedRecurringInvoice, items);
+      // Validate each line item (omit recurringInvoiceId as it's assigned later)
+      const requestItemSchema = insertRecurringInvoiceItemSchema.omit({ recurringInvoiceId: true });
+      const validatedItems = z.array(requestItemSchema).min(1).parse(items);
+
+      const recurringInvoice = await storage.createRecurringInvoice(validatedRecurringInvoice, validatedItems);
       res.json(recurringInvoice);
     } catch (error) {
       if (error instanceof z.ZodError) {

@@ -1,19 +1,23 @@
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
-import { Calendar } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
 
 interface RecurringInvoiceRow {
   id: string;
+  recurringNumber: string;
   clientId: string;
   clientName: string | null;
   frequency: string;
   startDate: string;
   nextInvoiceDate: string;
+  total: string;
+  subtotal: string;
   isActive: boolean;
 }
 
@@ -23,6 +27,7 @@ export default function RecurringInvoices() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("nextInvoiceDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const buildQueryParams = () => {
@@ -39,6 +44,10 @@ export default function RecurringInvoices() {
       params.set("sortDirection", sortOrder);
     }
     
+    if (statusFilter && statusFilter !== "all") {
+      params.set("isActive", statusFilter === "active" ? "true" : "false");
+    }
+    
     if (dateRange?.from) {
       params.set("dateFrom", dateRange.from.toISOString());
     }
@@ -50,7 +59,7 @@ export default function RecurringInvoices() {
   };
 
   const { data, isLoading } = useQuery({
-    queryKey: ["/api/recurring-invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, dateRange],
+    queryKey: ["/api/recurring-invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/recurring-invoices/paginated?${buildQueryParams()}`, {
         credentials: "include",
@@ -62,22 +71,32 @@ export default function RecurringInvoices() {
 
   const columns: ColumnDef<RecurringInvoiceRow>[] = [
     {
+      key: "recurringNumber",
+      label: "Recurring #",
+      sortable: true,
+      render: (value, row) => (
+        <Link href={`/recurring-invoices/${row.id}`}>
+          <span className="font-medium hover:text-primary cursor-pointer" data-testid={`link-recurring-${value}`}>
+            {value}
+          </span>
+        </Link>
+      ),
+    },
+    {
       key: "clientName",
       label: "Client",
-      sortable: true,
-      render: (value) => value || "—",
+      sortable: false,
+      render: (value) => (
+        <span className="text-muted-foreground">{value || "—"}</span>
+      ),
     },
     {
       key: "frequency",
       label: "Frequency",
       sortable: true,
-      render: (value) => value.charAt(0).toUpperCase() + value.slice(1),
-    },
-    {
-      key: "startDate",
-      label: "Start Date",
-      sortable: true,
-      render: (value) => new Date(value).toLocaleDateString(),
+      render: (value) => (
+        <span className="capitalize text-sm">{value}</span>
+      ),
     },
     {
       key: "nextInvoiceDate",
@@ -86,11 +105,33 @@ export default function RecurringInvoices() {
       render: (value) => new Date(value).toLocaleDateString(),
     },
     {
+      key: "total",
+      label: "Template Total",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="font-semibold">
+          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: "subtotal",
+      label: "Subtotal",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="text-muted-foreground">
+          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
       key: "isActive",
       label: "Status",
       sortable: true,
       render: (value) => (
-        <Badge variant={value ? "default" : "secondary"}>
+        <Badge variant={value ? "default" : "secondary"} data-testid={`badge-status-${value ? "active" : "paused"}`}>
           {value ? "Active" : "Paused"}
         </Badge>
       ),
@@ -135,7 +176,17 @@ export default function RecurringInvoices() {
         exportEndpoint="/api/recurring-invoices/export"
       />
 
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between gap-4">
+        <Tabs value={statusFilter} onValueChange={(value) => {
+          setStatusFilter(value);
+          setPage(1);
+        }} className="flex-1">
+          <TabsList>
+            <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+            <TabsTrigger value="active" data-testid="tab-active">Active</TabsTrigger>
+            <TabsTrigger value="paused" data-testid="tab-paused">Paused</TabsTrigger>
+          </TabsList>
+        </Tabs>
         <DateRangePicker
           dateRange={dateRange}
           onDateRangeChange={(range) => {
@@ -157,7 +208,7 @@ export default function RecurringInvoices() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
-        emptyMessage="No recurring invoices yet. Set up recurring invoices to automatically generate invoices at regular intervals."
+        emptyMessage="No recurring invoices found. Create your first recurring invoice to automate billing."
         showPagination={true}
         showSearch={true}
         showFilters={true}

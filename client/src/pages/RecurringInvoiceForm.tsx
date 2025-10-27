@@ -137,6 +137,7 @@ export default function RecurringInvoiceForm() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
       toast({
         title: "Recurring invoice created",
         description: `Recurring invoice ${data.recurringNumber} has been created successfully.`,

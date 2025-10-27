@@ -87,7 +87,7 @@ export interface IStorage {
   getAllRecurringInvoices(): Promise<RecurringInvoice[]>;
   getRecurringInvoice(id: string): Promise<RecurringInvoice | undefined>;
   getRecurringInvoiceWithItems(id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined>;
-  createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: InsertRecurringInvoiceItem[]): Promise<RecurringInvoice>;
+  createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice>;
   updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
   deleteRecurringInvoice(id: string): Promise<boolean>;
 
@@ -655,24 +655,27 @@ export class DatabaseStorage implements IStorage {
     return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
   }
 
-  async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: InsertRecurringInvoiceItem[]): Promise<RecurringInvoice> {
+  async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice> {
     // Auto-generate recurring invoice number if not provided
     const recurringNumber = recurringInvoice.recurringNumber || await this.generateRecurringInvoiceNumber();
     
-    const result = await db.insert(schema.recurringInvoices).values({
-      ...recurringInvoice,
-      recurringNumber,
-    }).returning();
-    const createdRecurringInvoice = result[0];
+    // Use transaction to ensure atomic creation
+    return await db.transaction(async (tx) => {
+      const result = await tx.insert(schema.recurringInvoices).values({
+        ...recurringInvoice,
+        recurringNumber,
+      }).returning();
+      const createdRecurringInvoice = result[0];
 
-    const itemsWithRecurringInvoiceId = items.map(item => ({
-      ...item,
-      recurringInvoiceId: createdRecurringInvoice.id
-    }));
+      const itemsWithRecurringInvoiceId = items.map(item => ({
+        ...item,
+        recurringInvoiceId: createdRecurringInvoice.id
+      }));
 
-    await db.insert(schema.recurringInvoiceItems).values(itemsWithRecurringInvoiceId);
+      await tx.insert(schema.recurringInvoiceItems).values(itemsWithRecurringInvoiceId);
 
-    return createdRecurringInvoice;
+      return createdRecurringInvoice;
+    });
   }
 
   async updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined> {
