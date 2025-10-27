@@ -103,7 +103,7 @@ Core entities include:
 - **Clients**: Customer information with billing/shipping addresses, GST/VAT details
 - **Items**: Product/service catalog with SKU, pricing, tax rates
 - **Invoices**: Invoice headers with line items (separate table), status tracking, payment tracking
-- **Estimates**: Quote management with conversion to invoice capability
+- **Estimates**: Quote management with one-click conversion to invoice capability, including "converted" status tracking and convertedToInvoiceId reference
 - **Payments**: Payment records linked to invoices with multiple payment methods
 - **Expenses**: Business expense tracking with categories and attachments
 - **Recurring Invoices**: Automated billing schedules with complete invoice template data including line items (separate table), amounts, tax, terms, and notes
@@ -113,7 +113,7 @@ Core entities include:
 **Schema Patterns**
 - UUID primary keys using `gen_random_uuid()`
 - Timestamps (createdAt, updatedAt) on all major entities
-- Enum types for statuses (invoice: draft/sent/paid/overdue; estimate: draft/sent/accepted/rejected)
+- Enum types for statuses (invoice: draft/sent/paid/overdue; estimate: draft/sent/accepted/rejected/converted)
 - Decimal fields for monetary amounts to avoid floating-point errors
 - Foreign key relationships with cascading constraints
 
@@ -149,6 +149,29 @@ Core entities include:
   - Cache invalidation for both `/api/recurring-invoices` and `/api/recurring-invoices/paginated`
 - **List Page** (`RecurringInvoices.tsx`): Table mirrors invoice page layout with columns for Recurring #, Client, Frequency, Next Invoice, Template Total, Subtotal, and Status
 - Payment features intentionally excluded (N/A for templates; active for generated invoices only)
+
+**Estimate to Invoice Conversion**
+- **One-Click Conversion**: Estimates can be converted to invoices with a single button click
+- **API Endpoint** (`POST /api/estimates/:id/convert`):
+  - Accepts `invoiceData` and `invoiceItems` in request body
+  - Creates new invoice with auto-generated invoice number
+  - Copies all financial data: subtotal, discount, taxAmount, shippingCost, adjustment, total
+  - Updates estimate status to "converted" and sets `convertedToInvoiceId` reference
+  - Returns newly created invoice with all items
+- **Frontend Implementation** (`EstimateDetail.tsx`):
+  - "Convert to Invoice" button with FileCheck icon (only shown when status is not "converted")
+  - Confirmation dialog prevents accidental conversions
+  - Auto-populates invoice data: clientId, subtotal, discount, tax, shipping, adjustment, total, terms, notes
+  - Maps estimate items to invoice items preserving all line item details
+  - Sets invoice date to current date, due date to 30 days from now
+  - Loading state during conversion with disabled button
+  - Redirects to newly created invoice detail page upon success
+  - Invalidates both estimate and invoice caches for real-time UI updates
+- **Status Badge Support**: 
+  - StatusBadge component supports "converted" status for estimates
+  - Uses same green color scheme as "accepted" status
+  - Displayed on both estimate list page and detail page
+- **UI Consistency**: All estimate pages (list and detail) display "converted" status badge when conversion is complete
 
 ### Authentication & Authorization
 
