@@ -1302,18 +1302,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/recurring-invoices/:id", async (req, res) => {
     try {
-      const recurringInvoice = await storage.getRecurringInvoice(req.params.id);
-      if (!recurringInvoice) {
+      const result = await storage.getRecurringInvoiceWithItems(req.params.id);
+      if (!result) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
 
       // Fetch related client
       let client = null;
-      if (recurringInvoice.clientId) {
-        client = await storage.getClient(recurringInvoice.clientId);
+      if (result.recurringInvoice.clientId) {
+        client = await storage.getClient(result.recurringInvoice.clientId);
       }
 
-      res.json({ recurringInvoice, client });
+      res.json({ recurringInvoice: result.recurringInvoice, items: result.items, client });
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch recurring invoice" });
     }
