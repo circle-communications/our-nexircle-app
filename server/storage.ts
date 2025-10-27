@@ -1,4 +1,4 @@
-import { eq, desc, asc, and, gte, lte, sql } from "drizzle-orm";
+import { eq, desc, asc, and, gte, lte, sql, inArray } from "drizzle-orm";
 import { db } from "./db";
 import * as schema from "@shared/schema";
 import type {
@@ -158,6 +158,14 @@ export interface IStorage {
   // Audit Log
   logAudit(log: InsertAuditLog): Promise<AuditLog>;
   getAuditLogs(userId?: string, module?: string, limit?: number): Promise<AuditLog[]>;
+  
+  // Bulk Operations
+  bulkDeleteInvoices(ids: string[]): Promise<number>;
+  bulkDeleteEstimates(ids: string[]): Promise<number>;
+  bulkDeletePayments(ids: string[]): Promise<number>;
+  bulkDeleteRecurringInvoices(ids: string[]): Promise<number>;
+  bulkDeleteDeliveryNotes(ids: string[]): Promise<number>;
+  bulkDeleteExpenses(ids: string[]): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1622,6 +1630,43 @@ export class DatabaseStorage implements IStorage {
       ...log,
       details: log.details ? JSON.parse(log.details) : null
     }));
+  }
+
+  // Bulk Operations
+  async bulkDeleteInvoices(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(schema.invoices).where(inArray(schema.invoices.id, ids)).returning();
+    return result.length;
+  }
+
+  async bulkDeleteEstimates(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(schema.estimates).where(inArray(schema.estimates.id, ids)).returning();
+    return result.length;
+  }
+
+  async bulkDeletePayments(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(schema.payments).where(inArray(schema.payments.id, ids)).returning();
+    return result.length;
+  }
+
+  async bulkDeleteRecurringInvoices(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(schema.recurringInvoices).where(inArray(schema.recurringInvoices.id, ids)).returning();
+    return result.length;
+  }
+
+  async bulkDeleteDeliveryNotes(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(schema.deliveryNotes).where(inArray(schema.deliveryNotes.id, ids)).returning();
+    return result.length;
+  }
+
+  async bulkDeleteExpenses(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const result = await db.delete(schema.expenses).where(inArray(schema.expenses.id, ids)).returning();
+    return result.length;
   }
 }
 

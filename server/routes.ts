@@ -1148,6 +1148,85 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk Delete Endpoints
+  app.post("/api/invoices/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+      const deletedCount = await storage.bulkDeleteInvoices(ids);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete invoices" });
+    }
+  });
+
+  app.post("/api/estimates/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+      const deletedCount = await storage.bulkDeleteEstimates(ids);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete estimates" });
+    }
+  });
+
+  app.post("/api/payments/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+      const deletedCount = await storage.bulkDeletePayments(ids);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete payments" });
+    }
+  });
+
+  app.post("/api/recurring-invoices/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+      const deletedCount = await storage.bulkDeleteRecurringInvoices(ids);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete recurring invoices" });
+    }
+  });
+
+  app.post("/api/delivery-notes/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+      const deletedCount = await storage.bulkDeleteDeliveryNotes(ids);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete delivery notes" });
+    }
+  });
+
+  app.post("/api/expenses/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+      const deletedCount = await storage.bulkDeleteExpenses(ids);
+      res.json({ deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete expenses" });
+    }
+  });
+
   app.get("/api/dashboard/stats", async (req, res) => {
     try {
       const [invoiceStats, expenseStats] = await Promise.all([
