@@ -12,6 +12,7 @@ import type {
   Payment, InsertPayment,
   Expense, InsertExpense,
   RecurringInvoice, InsertRecurringInvoice,
+  RecurringInvoiceItem, InsertRecurringInvoiceItem,
   Integration, InsertIntegration,
   IntegrationEvent, InsertIntegrationEvent,
   DeliveryNote, InsertDeliveryNote,
@@ -85,7 +86,8 @@ export interface IStorage {
 
   getAllRecurringInvoices(): Promise<RecurringInvoice[]>;
   getRecurringInvoice(id: string): Promise<RecurringInvoice | undefined>;
-  createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice>;
+  getRecurringInvoiceWithItems(id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined>;
+  createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: InsertRecurringInvoiceItem[]): Promise<RecurringInvoice>;
   updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
   deleteRecurringInvoice(id: string): Promise<boolean>;
 
@@ -613,6 +615,18 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  async getRecurringInvoiceWithItems(id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined> {
+    const recurringInvoice = await this.getRecurringInvoice(id);
+    if (!recurringInvoice) return undefined;
+
+    const items = await db
+      .select()
+      .from(schema.recurringInvoiceItems)
+      .where(eq(schema.recurringInvoiceItems.recurringInvoiceId, id));
+
+    return { recurringInvoice, items };
+  }
+
   private async generateRecurringInvoiceNumber(): Promise<string> {
     const today = new Date();
     const year = today.getFullYear();
@@ -641,7 +655,7 @@ export class DatabaseStorage implements IStorage {
     return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
   }
 
-  async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice> {
+  async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: InsertRecurringInvoiceItem[]): Promise<RecurringInvoice> {
     // Auto-generate recurring invoice number if not provided
     const recurringNumber = recurringInvoice.recurringNumber || await this.generateRecurringInvoiceNumber();
     
@@ -649,7 +663,16 @@ export class DatabaseStorage implements IStorage {
       ...recurringInvoice,
       recurringNumber,
     }).returning();
-    return result[0];
+    const createdRecurringInvoice = result[0];
+
+    const itemsWithRecurringInvoiceId = items.map(item => ({
+      ...item,
+      recurringInvoiceId: createdRecurringInvoice.id
+    }));
+
+    await db.insert(schema.recurringInvoiceItems).values(itemsWithRecurringInvoiceId);
+
+    return createdRecurringInvoice;
   }
 
   async updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined> {
@@ -1315,12 +1338,20 @@ export class DatabaseStorage implements IStorage {
         id: schema.recurringInvoices.id,
         clientId: schema.recurringInvoices.clientId,
         clientName: schema.clients.name,
+        recurringNumber: schema.recurringInvoices.recurringNumber,
         frequency: schema.recurringInvoices.frequency,
         startDate: schema.recurringInvoices.startDate,
         endDate: schema.recurringInvoices.endDate,
         nextInvoiceDate: schema.recurringInvoices.nextInvoiceDate,
         isActive: schema.recurringInvoices.isActive,
-        templateData: schema.recurringInvoices.templateData,
+        subtotal: schema.recurringInvoices.subtotal,
+        discount: schema.recurringInvoices.discount,
+        taxAmount: schema.recurringInvoices.taxAmount,
+        shippingCost: schema.recurringInvoices.shippingCost,
+        adjustment: schema.recurringInvoices.adjustment,
+        total: schema.recurringInvoices.total,
+        currency: schema.recurringInvoices.currency,
+        notes: schema.recurringInvoices.notes,
         createdAt: schema.recurringInvoices.createdAt,
         updatedAt: schema.recurringInvoices.updatedAt,
       })

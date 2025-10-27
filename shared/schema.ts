@@ -265,20 +265,55 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   endDate: timestamp("end_date"),
   nextInvoiceDate: timestamp("next_invoice_date").notNull(),
   isActive: boolean("is_active").default(true).notNull(),
-  templateData: text("template_data").notNull(),
+  // Invoice template fields
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
+  taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default("0"),
+  shippingCost: decimal("shipping_cost", { precision: 10, scale: 2 }).default("0"),
+  adjustment: decimal("adjustment", { precision: 10, scale: 2 }).default("0"),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("USD").notNull(),
+  reference: text("reference"),
+  terms: text("terms"),
+  notes: text("notes"),
+  attachments: text("attachments").array(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 export const insertRecurringInvoiceSchema = createInsertSchema(recurringInvoices).omit({
   id: true,
-  recurringNumber: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  recurringNumber: z.string().optional(),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date().optional(),
+  nextInvoiceDate: z.coerce.date(),
 });
 
 export type InsertRecurringInvoice = z.infer<typeof insertRecurringInvoiceSchema>;
 export type RecurringInvoice = typeof recurringInvoices.$inferSelect;
+
+export const recurringInvoiceItems = pgTable("recurring_invoice_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  recurringInvoiceId: varchar("recurring_invoice_id").references(() => recurringInvoices.id, { onDelete: "cascade" }).notNull(),
+  itemId: varchar("item_id").references(() => items.id),
+  itemName: text("item_name").notNull(),
+  description: text("description"),
+  quantity: decimal("quantity", { precision: 10, scale: 2 }).notNull(),
+  rate: decimal("rate", { precision: 10, scale: 2 }).notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
+  taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("0"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+});
+
+export const insertRecurringInvoiceItemSchema = createInsertSchema(recurringInvoiceItems).omit({
+  id: true,
+});
+
+export type InsertRecurringInvoiceItem = z.infer<typeof insertRecurringInvoiceItemSchema>;
+export type RecurringInvoiceItem = typeof recurringInvoiceItems.$inferSelect;
 
 export const integrationProviderEnum = pgEnum("integration_provider", [
   "stripe",

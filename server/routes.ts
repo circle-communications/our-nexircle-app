@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { paginationQuerySchema } from "./services/pagination";
@@ -1243,6 +1243,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
       else res.status(400).json({ error: 'Invalid format' });
     } catch (error) {
       res.status(500).json({ error: "Failed to export recurring invoices" });
+    }
+  });
+
+  // Create recurring invoice with items
+  app.post("/api/recurring-invoices", async (req, res) => {
+    try {
+      const { items, ...recurringInvoiceData } = req.body;
+      const validatedRecurringInvoice = insertRecurringInvoiceSchema.parse(recurringInvoiceData);
+      
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Recurring invoice must have at least one item" });
+      }
+
+      const recurringInvoice = await storage.createRecurringInvoice(validatedRecurringInvoice, items);
+      res.json(recurringInvoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create recurring invoice" });
+    }
+  });
+
+  // Update recurring invoice
+  app.put("/api/recurring-invoices/:id", async (req, res) => {
+    try {
+      const validated = insertRecurringInvoiceSchema.partial().parse(req.body);
+      const recurringInvoice = await storage.updateRecurringInvoice(req.params.id, validated);
+      if (!recurringInvoice) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      res.json(recurringInvoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update recurring invoice" });
+    }
+  });
+
+  // Delete recurring invoice
+  app.delete("/api/recurring-invoices/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteRecurringInvoice(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete recurring invoice" });
     }
   });
 
