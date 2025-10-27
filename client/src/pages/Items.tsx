@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { itemStatsMapper } from "@/lib/statsMappers";
 
 interface ItemRow {
   id: string;
@@ -128,6 +129,8 @@ export default function Items() {
         createButtonText="Add Item"
         createButtonLink="/items/new"
         showAnalytics={true}
+        analyticsEndpoint="/api/items/stats"
+        analyticsMapper={itemStatsMapper}
         exportEndpoint="/api/items/export"
       />
 

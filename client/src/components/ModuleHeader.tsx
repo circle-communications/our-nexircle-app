@@ -1,7 +1,8 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { BarChart3, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import ExportButton from "./ExportButton";
+import AnalyticsDialog from "./AnalyticsDialog";
 
 interface ModuleHeaderProps {
   title: string;
@@ -10,6 +11,8 @@ interface ModuleHeaderProps {
   createButtonLink?: string;
   onCreateClick?: () => void;
   showAnalytics?: boolean;
+  analyticsEndpoint?: string;
+  analyticsMapper?: (data: any) => any[];
   exportEndpoint?: string;
   exportFilters?: string;
 }
@@ -20,7 +23,9 @@ export default function ModuleHeader({
   createButtonText,
   createButtonLink,
   onCreateClick,
-  showAnalytics = true,
+  showAnalytics = false,
+  analyticsEndpoint,
+  analyticsMapper,
   exportEndpoint,
   exportFilters,
 }: ModuleHeaderProps) {
@@ -46,13 +51,14 @@ export default function ModuleHeader({
           />
         )}
 
-        {showAnalytics && (
-          <Link href="/" data-testid="link-analytics">
-            <Button variant="outline" size="default">
-              <BarChart3 className="h-4 w-4" />
-              <span className="hidden sm:inline">Analytics</span>
-            </Button>
-          </Link>
+        {showAnalytics && analyticsEndpoint && analyticsMapper && (
+          <AnalyticsDialog
+            moduleName={title}
+            apiEndpoint={analyticsEndpoint}
+            statsMapper={analyticsMapper}
+            buttonVariant="outline"
+            buttonSize="default"
+          />
         )}
 
         {createButtonText && (createButtonLink || onCreateClick) && (

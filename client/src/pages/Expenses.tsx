@@ -9,6 +9,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { expenseStatsMapper } from "@/lib/statsMappers";
 
 interface ExpenseRow {
   id: string;
@@ -191,6 +192,8 @@ export default function Expenses() {
         createButtonText="Record Expense"
         createButtonLink="/expenses/new"
         showAnalytics={true}
+        analyticsEndpoint="/api/expenses/stats"
+        analyticsMapper={expenseStatsMapper}
         exportEndpoint="/api/expenses/export"
       />
 

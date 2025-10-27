@@ -11,6 +11,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { deliveryNoteStatsMapper } from "@/lib/statsMappers";
 
 interface DeliveryNoteRow {
   id: string;
@@ -243,6 +244,8 @@ export default function DeliveryNotes() {
         createButtonText="Create Delivery Note"
         createButtonLink="/delivery-notes/new"
         showAnalytics={true}
+        analyticsEndpoint="/api/delivery-notes/stats"
+        analyticsMapper={deliveryNoteStatsMapper}
         exportEndpoint="/api/delivery-notes/export"
       />
 

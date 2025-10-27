@@ -10,6 +10,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { estimateStatsMapper } from "@/lib/statsMappers";
 
 interface EstimateRow {
   id: string;
@@ -271,6 +272,8 @@ export default function Estimates() {
         createButtonText="Create Estimate"
         createButtonLink="/estimates/new"
         showAnalytics={true}
+        analyticsEndpoint="/api/estimates/stats"
+        analyticsMapper={estimateStatsMapper}
         exportEndpoint="/api/estimates/export"
       />
 

@@ -10,6 +10,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { recurringInvoiceStatsMapper } from "@/lib/statsMappers";
 
 interface RecurringInvoiceRow {
   id: string;
@@ -278,6 +279,8 @@ export default function RecurringInvoices() {
         createButtonText="Create Recurring Invoice"
         createButtonLink="/recurring-invoices/new"
         showAnalytics={true}
+        analyticsEndpoint="/api/recurring-invoices/stats"
+        analyticsMapper={recurringInvoiceStatsMapper}
         exportEndpoint="/api/recurring-invoices/export"
       />
 

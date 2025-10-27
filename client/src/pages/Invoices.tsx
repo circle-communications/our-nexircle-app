@@ -10,6 +10,7 @@ import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { invoiceStatsMapper } from "@/lib/statsMappers";
 
 interface InvoiceRow {
   id: string;
@@ -255,6 +256,8 @@ export default function Invoices() {
         createButtonText="Create Invoice"
         createButtonLink="/invoices/new"
         showAnalytics={true}
+        analyticsEndpoint="/api/invoices/stats"
+        analyticsMapper={invoiceStatsMapper}
         exportEndpoint="/api/invoices/export"
       />
 
