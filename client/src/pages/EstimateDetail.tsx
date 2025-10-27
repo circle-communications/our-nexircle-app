@@ -126,7 +126,8 @@ export default function EstimateDetail() {
 
   const handleDownloadPDF = async () => {
     try {
-      const response = await fetch(`/api/estimates/${params.id}/pdf`, {
+      const response = await fetch(`/api/estimates/${params.id}/generate-pdf`, {
+        method: "POST",
         credentials: "include",
       });
       

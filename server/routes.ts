@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { paginationQuerySchema } from "./services/pagination";
 import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
+import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData } from "./services/pdfGenerator";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -1965,6 +1966,188 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(events);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch integration events" });
+    }
+  });
+
+  // ===== PDF Generation Endpoints =====
+  const pdfGeneratorModule = await import("./services/pdfGenerator");
+  const pdfGenerator = pdfGeneratorModule.pdfGenerator;
+
+  // Generate Invoice PDF
+  app.post("/api/invoices/:id/generate-pdf", async (req, res) => {
+    try {
+      const invoice = await storage.getInvoice(req.params.id);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const result = await storage.getInvoiceWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ error: "Invoice details not found" });
+      }
+
+      const { invoice: invoiceWithDetails, items, client } = result;
+      
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const invoiceData: pdfGeneratorModule.InvoiceData = {
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceDate: invoice.invoiceDate,
+        dueDate: invoice.dueDate,
+        client: {
+          name: client.name,
+          email: client.email || undefined,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          billingAddress: client.billingAddress || undefined,
+          gstNumber: client.gstNumber || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount || "0",
+          taxRate: item.taxRate || "0",
+          amount: item.amount,
+        })),
+        subtotal: invoice.subtotal,
+        discount: invoice.discount || "0",
+        taxAmount: invoice.taxAmount || "0",
+        shippingCost: invoice.shippingCost || "0",
+        adjustment: invoice.adjustment || "0",
+        total: invoice.total,
+        amountPaid: invoice.amountPaid || "0",
+        amountDue: invoice.amountDue,
+        currency: invoice.currency,
+        reference: invoice.reference || undefined,
+        terms: invoice.terms || undefined,
+        notes: invoice.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData);
+
+      // Set response headers for PDF
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="invoice-${invoice.invoiceNumber}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating invoice PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  // Generate Estimate PDF
+  app.post("/api/estimates/:id/generate-pdf", async (req, res) => {
+    try {
+      const estimate = await storage.getEstimate(req.params.id);
+      if (!estimate) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+
+      const result = await storage.getEstimateWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ error: "Estimate details not found" });
+      }
+
+      const { estimate: estimateWithDetails, items, client } = result;
+      
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const estimateData: pdfGeneratorModule.EstimateData = {
+        estimateNumber: estimateWithDetails.estimateNumber,
+        estimateDate: estimateWithDetails.estimateDate,
+        expiryDate: estimateWithDetails.validUntil,
+        client: {
+          name: client.name,
+          email: client.email || undefined,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          billingAddress: client.billingAddress || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount || "0",
+          taxRate: item.taxRate || "0",
+          amount: item.amount,
+        })),
+        subtotal: estimateWithDetails.subtotal,
+        discount: estimateWithDetails.discount || "0",
+        taxAmount: estimateWithDetails.taxAmount || "0",
+        shippingCost: "0",
+        adjustment: "0",
+        total: estimateWithDetails.total,
+        currency: estimateWithDetails.currency,
+        reference: undefined,
+        terms: estimateWithDetails.terms || undefined,
+        notes: estimateWithDetails.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="estimate-${estimateWithDetails.estimateNumber}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating estimate PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  // Generate Payment Receipt PDF
+  app.post("/api/payments/:id/generate-receipt-pdf", async (req, res) => {
+    try {
+      const payment = await storage.getPayment(req.params.id);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
+      const invoice = await storage.getInvoice(payment.invoiceId);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const client = await storage.getClient(invoice.clientId);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const receiptData: pdfGeneratorModule.PaymentReceiptData = {
+        receiptNumber: `RCT-${payment.id.slice(0, 8).toUpperCase()}`,
+        paymentDate: payment.paymentDate,
+        invoiceNumber: invoice.invoiceNumber,
+        client: {
+          name: client.name,
+          email: client.email || undefined,
+          company: client.company || undefined,
+        },
+        paymentAmount: payment.amount,
+        paymentMethod: payment.paymentMethod,
+        currency: invoice.currency,
+        notes: payment.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generatePaymentReceiptPdf(receiptData);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="receipt-${payment.id.slice(0, 8)}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating payment receipt PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
     }
   });
 

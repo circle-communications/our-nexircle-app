@@ -64,7 +64,8 @@ export default function InvoiceDetail() {
 
   const handleDownloadPDF = async () => {
     try {
-      const response = await fetch(`/api/invoices/${params.id}/pdf`, {
+      const response = await fetch(`/api/invoices/${params.id}/generate-pdf`, {
+        method: "POST",
         credentials: "include",
       });
       
