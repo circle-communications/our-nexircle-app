@@ -418,7 +418,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           'Date': new Date(invoice.invoiceDate).toLocaleDateString(),
           'Due Date': new Date(invoice.dueDate).toLocaleDateString(),
           'Status': invoice.status,
+          'Subtotal': `$${parseFloat(invoice.subtotal || '0').toFixed(2)}`,
+          'Discount': `$${parseFloat(invoice.discount || '0').toFixed(2)}`,
+          'Tax': `$${parseFloat(invoice.taxAmount || '0').toFixed(2)}`,
+          'Shipping': `$${parseFloat(invoice.shippingCost || '0').toFixed(2)}`,
           'Total': `$${parseFloat(invoice.total).toFixed(2)}`,
+          'Amount Paid': `$${parseFloat(invoice.amountPaid || '0').toFixed(2)}`,
+          'Amount Due': `$${parseFloat(invoice.amountDue || '0').toFixed(2)}`,
+          'Reference': invoice.reference || 'N/A',
+          'Terms': invoice.terms || 'N/A',
+          'Notes': invoice.notes || 'N/A',
         },
       };
 
@@ -633,7 +642,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           'Date': new Date(estimate.estimateDate).toLocaleDateString(),
           'Valid Until': new Date(estimate.validUntil).toLocaleDateString(),
           'Status': estimate.status,
+          'Subtotal': `$${parseFloat(estimate.subtotal || '0').toFixed(2)}`,
+          'Discount': `$${parseFloat(estimate.discount || '0').toFixed(2)}`,
+          'Tax': `$${parseFloat(estimate.taxAmount || '0').toFixed(2)}`,
           'Total': `$${parseFloat(estimate.total).toFixed(2)}`,
+          'Terms': estimate.terms || 'N/A',
+          'Notes': estimate.notes || 'N/A',
         },
       };
 
@@ -900,6 +914,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { label: 'Amount', value: `$${parseFloat(payment.amount).toFixed(2)}` },
         { label: 'Payment Method', value: payment.paymentMethod },
         { label: 'Reference', value: payment.reference || 'N/A' },
+        { label: 'Notes', value: payment.notes || 'N/A' },
       ];
 
       if (invoice) {
