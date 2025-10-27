@@ -15,13 +15,11 @@ interface EstimateWithItems {
     estimateNumber: string;
     clientId: string;
     estimateDate: string;
-    expiryDate: string;
+    validUntil: string;
     status: string;
     subtotal: string;
     discount: string;
     taxAmount: string;
-    shippingCost: string;
-    adjustment: string;
     total: string;
     currency: string;
     reference: string | null;
@@ -70,8 +68,8 @@ export default function EstimateDetail() {
         subtotal: estimate.subtotal,
         discount: estimate.discount,
         taxAmount: estimate.taxAmount,
-        shippingCost: estimate.shippingCost || "0",
-        adjustment: estimate.adjustment || "0",
+        shippingCost: "0",
+        adjustment: "0",
         total: estimate.total,
         amountPaid: "0",
         amountDue: estimate.total,
@@ -235,8 +233,8 @@ export default function EstimateDetail() {
                 <p className="font-medium">{new Date(estimate.estimateDate).toLocaleDateString()}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Expiry Date</p>
-                <p className="font-medium">{new Date(estimate.expiryDate).toLocaleDateString()}</p>
+                <p className="text-sm text-muted-foreground">Valid Until</p>
+                <p className="font-medium">{new Date(estimate.validUntil).toLocaleDateString()}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Reference</p>
@@ -342,18 +340,6 @@ export default function EstimateDetail() {
                 <span className="text-muted-foreground">Tax:</span>
                 <span className="font-medium">${parseFloat(estimate.taxAmount).toLocaleString()}</span>
               </div>
-              {parseFloat(estimate.shippingCost) > 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Shipping:</span>
-                  <span className="font-medium">${parseFloat(estimate.shippingCost).toLocaleString()}</span>
-                </div>
-              )}
-              {parseFloat(estimate.adjustment) !== 0 && (
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Adjustment:</span>
-                  <span className="font-medium">${parseFloat(estimate.adjustment).toLocaleString()}</span>
-                </div>
-              )}
               <Separator />
               <div className="flex justify-between text-lg font-bold">
                 <span>Total:</span>
