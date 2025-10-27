@@ -16,6 +16,8 @@ interface InvoiceRow {
   invoiceDate: string;
   dueDate: string;
   total: string;
+  amountPaid: string;
+  amountDue: string;
   status: string;
 }
 
@@ -104,12 +106,34 @@ export default function Invoices() {
     },
     {
       key: "total",
-      label: "Amount",
+      label: "Total",
       sortable: true,
       align: "right",
       render: (value) => (
         <span className="font-semibold">
           ${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: "amountPaid",
+      label: "Paid",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="text-muted-foreground">
+          ${parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: "amountDue",
+      label: "Due",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className={parseFloat(value || '0') > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>
+          ${parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },
