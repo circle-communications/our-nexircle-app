@@ -74,8 +74,8 @@ export default function RecurringInvoiceForm() {
       setFormData({
         clientId: existingRecurringInvoice.clientId,
         frequency: existingRecurringInvoice.frequency,
-        startDate: new Date(existingRecurringInvoice.startDate).toISOString().split("T")[0],
-        nextInvoiceDate: new Date(existingRecurringInvoice.nextInvoiceDate).toISOString().split("T")[0],
+        startDate: existingRecurringInvoice.startDate ? new Date(existingRecurringInvoice.startDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+        nextInvoiceDate: existingRecurringInvoice.nextInvoiceDate ? new Date(existingRecurringInvoice.nextInvoiceDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
         endDate: existingRecurringInvoice.endDate ? new Date(existingRecurringInvoice.endDate).toISOString().split("T")[0] : "",
         isActive: existingRecurringInvoice.isActive,
         discount: parseFloat(existingRecurringInvoice.discount || "0"),

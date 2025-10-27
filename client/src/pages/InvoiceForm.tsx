@@ -69,8 +69,8 @@ export default function InvoiceForm() {
     if (existingInvoice && isEditMode) {
       setFormData({
         clientId: existingInvoice.clientId,
-        invoiceDate: new Date(existingInvoice.invoiceDate).toISOString().split("T")[0],
-        dueDate: new Date(existingInvoice.dueDate).toISOString().split("T")[0],
+        invoiceDate: existingInvoice.invoiceDate ? new Date(existingInvoice.invoiceDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+        dueDate: existingInvoice.dueDate ? new Date(existingInvoice.dueDate).toISOString().split("T")[0] : "",
         discount: parseFloat(existingInvoice.discount || "0"),
         shippingCost: parseFloat(existingInvoice.shippingCost || "0"),
         adjustment: parseFloat(existingInvoice.adjustment || "0"),

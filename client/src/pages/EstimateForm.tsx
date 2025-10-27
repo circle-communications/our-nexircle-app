@@ -67,8 +67,8 @@ export default function EstimateForm() {
     if (existingEstimate && isEditMode) {
       setFormData({
         clientId: existingEstimate.clientId,
-        estimateDate: new Date(existingEstimate.estimateDate).toISOString().split("T")[0],
-        validUntil: new Date(existingEstimate.validUntil).toISOString().split("T")[0],
+        estimateDate: existingEstimate.estimateDate ? new Date(existingEstimate.estimateDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+        validUntil: existingEstimate.validUntil ? new Date(existingEstimate.validUntil).toISOString().split("T")[0] : "",
         discount: parseFloat(existingEstimate.discount || "0"),
         notes: existingEstimate.notes || "",
         terms: existingEstimate.terms || "",
