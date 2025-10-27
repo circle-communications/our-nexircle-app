@@ -677,6 +677,76 @@ export const insertAuditLogSchema = createInsertSchema(auditLog).omit({
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type AuditLog = typeof auditLog.$inferSelect;
 
+// PDF Document Types
+export const documentTypeEnum = pgEnum("document_type", [
+  "invoice",
+  "estimate",
+  "expense",
+  "payment_receipt",
+  "delivery_note"
+]);
+
+export const pdfDocuments = pgTable("pdf_documents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: documentTypeEnum("type").notNull(),
+  referenceId: varchar("reference_id").notNull(), // ID of invoice, estimate, etc.
+  referenceNumber: text("reference_number"), // Invoice number, estimate number, etc.
+  fileName: text("file_name").notNull(),
+  fileUrl: text("file_url"), // Object storage path or external URL
+  fileSize: integer("file_size"), // Size in bytes
+  mimeType: text("mime_type").default("application/pdf"),
+  generatedBy: varchar("generated_by").references(() => users.id),
+  metadata: text("metadata"), // JSON string with additional data
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPdfDocumentSchema = createInsertSchema(pdfDocuments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPdfDocument = z.infer<typeof insertPdfDocumentSchema>;
+export type PdfDocument = typeof pdfDocuments.$inferSelect;
+
+// Document Send Logs (email/WhatsApp tracking)
+export const sendMethodEnum = pgEnum("send_method", [
+  "email",
+  "whatsapp",
+  "sms"
+]);
+
+export const sendStatusEnum = pgEnum("send_status", [
+  "pending",
+  "sent",
+  "delivered",
+  "failed",
+  "bounced"
+]);
+
+export const documentSendLogs = pgTable("document_send_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  documentId: varchar("document_id").references(() => pdfDocuments.id, { onDelete: "cascade" }).notNull(),
+  method: sendMethodEnum("method").notNull(),
+  recipient: text("recipient").notNull(), // Email address or phone number
+  status: sendStatusEnum("status").default("pending").notNull(),
+  sentBy: varchar("sent_by").references(() => users.id),
+  sentAt: timestamp("sent_at"),
+  deliveredAt: timestamp("delivered_at"),
+  errorMessage: text("error_message"),
+  metadata: text("metadata"), // JSON with provider response, message ID, etc.
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDocumentSendLogSchema = createInsertSchema(documentSendLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDocumentSendLog = z.infer<typeof insertDocumentSendLogSchema>;
+export type DocumentSendLog = typeof documentSendLogs.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;
