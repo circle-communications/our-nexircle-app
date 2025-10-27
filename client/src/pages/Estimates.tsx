@@ -1,12 +1,15 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface EstimateRow {
   id: string;
@@ -22,6 +25,8 @@ interface EstimateRow {
 }
 
 export default function Estimates() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
@@ -29,6 +34,7 @@ export default function Estimates() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -68,6 +74,50 @@ export default function Estimates() {
         throw new Error("Failed to fetch estimates");
       }
       return response.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/estimates/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      toast({
+        title: "Success",
+        description: "Estimate deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete estimate",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/estimates/bulk-delete", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: `${data.deletedCount} estimate(s) deleted successfully`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete estimates",
+        variant: "destructive",
+      });
     },
   });
 
@@ -142,6 +192,26 @@ export default function Estimates() {
       label: "Status",
       sortable: true,
       render: (value) => <StatusBadge status={value} type="estimate" />,
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/estimates/${row.id}/edit`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "estimate"),
+            ...(row.status === "draft" ? [
+              createStatusChangeAction("Mark as Sent", () => {
+                // TODO: Implement status change
+              }),
+            ] : []),
+          ]}
+          rowId={row.id}
+        />
+      ),
     },
   ];
 
@@ -222,6 +292,11 @@ export default function Estimates() {
         showPagination={true}
         showSearch={true}
         showFilters={true}
+        enableBulkSelect={true}
+        selectedRows={selectedRows}
+        onSelectionChange={setSelectedRows}
+        getRowId={(row) => row.id}
+        onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
       />
     </div>
   );
