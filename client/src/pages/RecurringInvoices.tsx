@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
-import { Badge } from "@/components/ui/badge";
+import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
@@ -16,8 +16,9 @@ interface RecurringInvoiceRow {
   frequency: string;
   startDate: string;
   nextInvoiceDate: string;
-  total: string;
   subtotal: string;
+  taxAmount: string;
+  total: string;
   isActive: boolean;
 }
 
@@ -64,7 +65,9 @@ export default function RecurringInvoices() {
       const response = await fetch(`/api/recurring-invoices/paginated?${buildQueryParams()}`, {
         credentials: "include",
       });
-      if (!response.ok) throw new Error("Failed to fetch recurring invoices");
+      if (!response.ok) {
+        throw new Error("Failed to fetch recurring invoices");
+      }
       return response.json();
     },
   });
@@ -95,7 +98,7 @@ export default function RecurringInvoices() {
       label: "Frequency",
       sortable: true,
       render: (value) => (
-        <span className="capitalize text-sm">{value}</span>
+        <span className="capitalize">{value}</span>
       ),
     },
     {
@@ -103,17 +106,6 @@ export default function RecurringInvoices() {
       label: "Next Invoice",
       sortable: true,
       render: (value) => new Date(value).toLocaleDateString(),
-    },
-    {
-      key: "total",
-      label: "Template Total",
-      sortable: true,
-      align: "right",
-      render: (value) => (
-        <span className="font-semibold">
-          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-        </span>
-      ),
     },
     {
       key: "subtotal",
@@ -127,14 +119,32 @@ export default function RecurringInvoices() {
       ),
     },
     {
+      key: "taxAmount",
+      label: "Tax",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="text-muted-foreground">
+          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: "total",
+      label: "Total",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="font-semibold">
+          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
       key: "isActive",
       label: "Status",
       sortable: true,
-      render: (value) => (
-        <Badge variant={value ? "default" : "secondary"} data-testid={`badge-status-${value ? "active" : "paused"}`}>
-          {value ? "Active" : "Paused"}
-        </Badge>
-      ),
+      render: (value) => <StatusBadge status={value ? "active" : "paused"} type="recurring" />,
     },
   ];
 
@@ -169,8 +179,8 @@ export default function RecurringInvoices() {
     <div className="space-y-6">
       <ModuleHeader
         title="Recurring Invoices"
-        description="Automate your regular invoicing with scheduled invoices"
-        createButtonText="New Recurring Invoice"
+        description="Create and manage your recurring invoices"
+        createButtonText="Create Recurring Invoice"
         createButtonLink="/recurring-invoices/new"
         showAnalytics={true}
         exportEndpoint="/api/recurring-invoices/export"
@@ -208,7 +218,7 @@ export default function RecurringInvoices() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
-        emptyMessage="No recurring invoices found. Create your first recurring invoice to automate billing."
+        emptyMessage="No recurring invoices found. Create your first recurring invoice to get started."
         showPagination={true}
         showSearch={true}
         showFilters={true}

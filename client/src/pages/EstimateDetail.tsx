@@ -137,7 +137,7 @@ export default function EstimateDetail() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">Status</p>
-                <StatusBadge status={estimate.status as any} module="estimate" />
+                <StatusBadge status={estimate.status as any} type="estimate" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Estimate Date</p>

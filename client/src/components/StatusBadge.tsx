@@ -3,10 +3,11 @@ import { Badge } from "@/components/ui/badge";
 type InvoiceStatus = "draft" | "sent" | "viewed" | "partially_paid" | "paid" | "overdue" | "cancelled";
 type EstimateStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired" | "converted";
 type DeliveryStatus = "draft" | "dispatched" | "out_for_delivery" | "delivered" | "returned" | "cancelled";
+type RecurringStatus = "active" | "paused";
 
 interface StatusBadgeProps {
-  status: InvoiceStatus | EstimateStatus | DeliveryStatus;
-  type: "invoice" | "estimate" | "delivery";
+  status: InvoiceStatus | EstimateStatus | DeliveryStatus | RecurringStatus;
+  type: "invoice" | "estimate" | "delivery" | "recurring";
 }
 
 export default function StatusBadge({ status, type }: StatusBadgeProps) {
@@ -44,6 +45,13 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
           return "bg-estimate-accepted/10 text-estimate-accepted border-estimate-accepted/20";
         case "draft":
           return "bg-estimate-draft/10 text-estimate-draft border-estimate-draft/20";
+      }
+    } else if (type === "recurring") {
+      switch (status as RecurringStatus) {
+        case "active":
+          return "bg-invoice-paid/10 text-invoice-paid border-invoice-paid/20";
+        case "paused":
+          return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
       }
     } else {
       switch (status as DeliveryStatus) {

@@ -1,11 +1,11 @@
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
 import { DateRange } from "react-day-picker";
 import StatusBadge from "@/components/StatusBadge";
-import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
 
 interface EstimateRow {
@@ -15,6 +15,8 @@ interface EstimateRow {
   clientName: string | null;
   estimateDate: string;
   validUntil: string;
+  subtotal: string;
+  taxAmount: string;
   total: string;
   status: string;
 }
@@ -32,11 +34,16 @@ export default function Estimates() {
     const params = new URLSearchParams();
     params.set("page", page.toString());
     params.set("perPage", perPage.toString());
-    if (searchQuery) params.set("search", searchQuery);
+    
+    if (searchQuery) {
+      params.set("search", searchQuery);
+    }
+    
     if (sortBy) {
       params.set("sortBy", sortBy);
       params.set("sortDirection", sortOrder);
     }
+    
     if (statusFilter && statusFilter !== "all") {
       params.set("status", statusFilter);
     }
@@ -57,7 +64,9 @@ export default function Estimates() {
       const response = await fetch(`/api/estimates/paginated?${buildQueryParams()}`, {
         credentials: "include",
       });
-      if (!response.ok) throw new Error("Failed to fetch estimates");
+      if (!response.ok) {
+        throw new Error("Failed to fetch estimates");
+      }
       return response.json();
     },
   });
@@ -85,7 +94,7 @@ export default function Estimates() {
     },
     {
       key: "estimateDate",
-      label: "Estimate Date",
+      label: "Issue Date",
       sortable: true,
       render: (value) => new Date(value).toLocaleDateString(),
     },
@@ -96,8 +105,30 @@ export default function Estimates() {
       render: (value) => new Date(value).toLocaleDateString(),
     },
     {
+      key: "subtotal",
+      label: "Subtotal",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="text-muted-foreground">
+          ${parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
+      key: "taxAmount",
+      label: "Tax",
+      sortable: true,
+      align: "right",
+      render: (value) => (
+        <span className="text-muted-foreground">
+          ${parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
+    },
+    {
       key: "total",
-      label: "Amount",
+      label: "Total",
       sortable: true,
       align: "right",
       render: (value) => (
@@ -125,7 +156,10 @@ export default function Estimates() {
     setPage(1);
   };
 
-  const handlePageChange = (newPage: number) => setPage(newPage);
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
+
   const handlePerPageChange = (newPerPage: number) => {
     setPerPage(newPerPage);
     setPage(1);
@@ -142,7 +176,7 @@ export default function Estimates() {
     <div className="space-y-6">
       <ModuleHeader
         title="Estimates"
-        description="Create and manage project estimates"
+        description="Create and manage your estimates"
         createButtonText="Create Estimate"
         createButtonLink="/estimates/new"
         showAnalytics={true}
@@ -183,7 +217,7 @@ export default function Estimates() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
-        emptyMessage="No estimates found. Create your first estimate to send quotes to potential clients."
+        emptyMessage="No estimates found. Create your first estimate to get started."
         showPagination={true}
         showSearch={true}
         showFilters={true}
