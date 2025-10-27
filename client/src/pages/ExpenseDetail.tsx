@@ -27,28 +27,6 @@ export default function ExpenseDetail() {
     queryKey: ["/api/expenses", params.id],
   });
 
-  const handleDownloadPDF = async () => {
-    try {
-      const response = await fetch(`/api/expenses/${params.id}/pdf`, {
-        credentials: "include",
-      });
-      
-      if (!response.ok) throw new Error("Failed to generate PDF");
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `expense-${params.id}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
-    } catch (error) {
-      console.error('Failed to download PDF:', error);
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -87,10 +65,6 @@ export default function ExpenseDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={handleDownloadPDF} variant="outline" data-testid="button-download-pdf">
-            <Download className="mr-2 h-4 w-4" />
-            Download PDF
-          </Button>
           <Link href={`/expenses/${params.id}/edit`}>
             <Button data-testid="button-edit">
               <Edit className="mr-2 h-4 w-4" />
