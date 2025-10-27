@@ -106,7 +106,7 @@ Core entities include:
 - **Estimates**: Quote management with conversion to invoice capability
 - **Payments**: Payment records linked to invoices with multiple payment methods
 - **Expenses**: Business expense tracking with categories and attachments
-- **Recurring Invoices**: Automated billing schedules (daily/weekly/monthly/yearly)
+- **Recurring Invoices**: Automated billing schedules with complete invoice template data including line items (separate table), amounts, tax, terms, and notes
 - **Delivery Notes**: Shipment tracking with proof of delivery, GPS, signatures
 - **Integrations**: Third-party service configurations (email providers, payment gateways)
 
@@ -116,6 +116,29 @@ Core entities include:
 - Enum types for statuses (invoice: draft/sent/paid/overdue; estimate: draft/sent/accepted/rejected)
 - Decimal fields for monetary amounts to avoid floating-point errors
 - Foreign key relationships with cascading constraints
+
+**Auto-Generated Numbering System (YYYYMMDD-XXX)**
+- Implemented across invoices, estimates, and recurring invoices
+- Format: `YYYYMMDD-XXX` where XXX is a 3-digit daily serial number (001, 002, etc.)
+- Backend auto-generates on creation using date-based sequential numbering
+- Daily serial counter resets each day starting from 001
+- Frontend displays disabled "Auto-generated (YYYYMMDD-XXX)" field in forms
+- Database enforces uniqueness with NOT NULL and UNIQUE constraints
+- Methods: `generateInvoiceNumber()`, `generateEstimateNumber()`, `generateRecurringInvoiceNumber()`
+
+**Recurring Invoices Architecture**
+- Stores complete invoice template data (not JSON) for automated billing
+- Schema includes all invoice fields: subtotal, discount, taxAmount, shippingCost, adjustment, total, currency, reference, terms, notes, attachments
+- Separate `recurring_invoice_items` table for line items with cascade delete
+- Line items structure matches `invoice_items` exactly: itemId, itemName, description, quantity, rate, discount, taxRate, amount
+- Storage method: `createRecurringInvoice(recurringInvoice, items)` mirrors invoice creation pattern
+- Frontend form (`RecurringInvoiceForm.tsx`) matches `InvoiceForm.tsx` structure:
+  - Add/remove line items with auto-calculation
+  - Item selection from catalog with auto-population
+  - Real-time subtotal, tax, and total calculations
+  - Recurring-specific fields: frequency (daily/weekly/monthly/quarterly/yearly), startDate, endDate, nextInvoiceDate, isActive
+- Auto-generated `recurringNumber` follows YYYYMMDD-XXX format
+- Payment features intentionally excluded (N/A for templates; active for generated invoices only)
 
 ### Authentication & Authorization
 
