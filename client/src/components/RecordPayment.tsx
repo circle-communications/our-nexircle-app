@@ -9,10 +9,14 @@ import { useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { DollarSign } from "lucide-react";
-import type { Invoice } from "@shared/schema";
-
 interface RecordPaymentProps {
-  invoice: Invoice;
+  invoice: {
+    id: string;
+    invoiceNumber: string;
+    total: string;
+    amountDue: string;
+    amountPaid: string;
+  };
 }
 
 export default function RecordPayment({ invoice }: RecordPaymentProps) {

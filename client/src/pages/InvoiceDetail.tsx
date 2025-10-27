@@ -2,11 +2,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, FileText, Edit, Download } from "lucide-react";
+import { ArrowLeft, FileText, Edit, Download, DollarSign } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
+import RecordPayment from "@/components/RecordPayment";
+import type { Payment } from "@shared/schema";
 
 interface InvoiceWithItems {
   invoice: {
@@ -54,6 +56,10 @@ export default function InvoiceDetail() {
 
   const { data, isLoading } = useQuery<InvoiceWithItems>({
     queryKey: ["/api/invoices", params.id],
+  });
+
+  const { data: payments = [] } = useQuery<Payment[]>({
+    queryKey: ["/api/invoices", params.id, "payments"],
   });
 
   const handleDownloadPDF = async () => {
@@ -118,6 +124,9 @@ export default function InvoiceDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {parseFloat(invoice.amountDue) > 0 && (
+            <RecordPayment invoice={invoice} />
+          )}
           <Button onClick={handleDownloadPDF} variant="outline">
             <Download className="mr-2 h-4 w-4" />
             Download PDF
@@ -140,7 +149,7 @@ export default function InvoiceDetail() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">Status</p>
-                <StatusBadge status={invoice.status} module="invoice" />
+                <StatusBadge status={invoice.status as any} type="invoice" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Invoice Date</p>
@@ -287,6 +296,42 @@ export default function InvoiceDetail() {
           </div>
         </CardContent>
       </Card>
+
+      {payments.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Payment History</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {payments.map((payment) => (
+                <div key={payment.id} className="flex items-center justify-between py-3 border-b last:border-0">
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-green-100 text-green-600">
+                      <DollarSign className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="font-medium">${parseFloat(payment.amount).toLocaleString()}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(payment.paymentDate).toLocaleDateString()} 
+                        {payment.paymentMethod && ` • ${payment.paymentMethod.replace('_', ' ')}`}
+                      </p>
+                      {payment.reference && (
+                        <p className="text-xs text-muted-foreground">Ref: {payment.reference}</p>
+                      )}
+                    </div>
+                  </div>
+                  <Link href={`/payments/${payment.id}`}>
+                    <Button variant="ghost" size="sm" data-testid={`link-payment-${payment.id}`}>
+                      View Details
+                    </Button>
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {(invoice.terms || invoice.notes) && (
         <Card>

@@ -91,6 +91,18 @@
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 
+  /* Status Colors for Invoices, Estimates, Deliveries */
+  --invoice-paid: 142 76% 36%;
+  --invoice-sent: 217 91% 45%;
+  --invoice-overdue: 0 84% 42%;
+  --invoice-draft: 222 12% 35%;
+  --invoice-partial: 32 95% 44%;
+
+  --estimate-accepted: 142 76% 36%;
+  --estimate-sent: 217 91% 45%;
+  --estimate-rejected: 0 84% 42%;
+  --estimate-draft: 222 12% 35%;
+
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
 
   /* Fallback for older browsers */
@@ -202,6 +214,18 @@
   --shadow-lg: 0px 10px 20px -4px hsl(0 0% 0% / 0.50), 0px 4px 10px -4px hsl(0 0% 0% / 0.40);
   --shadow-xl: 0px 20px 30px -6px hsl(0 0% 0% / 0.55), 0px 8px 16px -6px hsl(0 0% 0% / 0.40);
   --shadow-2xl: 0px 25px 50px -12px hsl(0 0% 0% / 0.60);
+
+  /* Status Colors for Invoices, Estimates, Deliveries */
+  --invoice-paid: 142 76% 48%;
+  --invoice-sent: 217 91% 55%;
+  --invoice-overdue: 0 84% 50%;
+  --invoice-draft: 0 0% 68%;
+  --invoice-partial: 32 95% 56%;
+
+  --estimate-accepted: 142 76% 48%;
+  --estimate-sent: 217 91% 55%;
+  --estimate-rejected: 0 84% 50%;
+  --estimate-draft: 0 0% 68%;
 
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
   
