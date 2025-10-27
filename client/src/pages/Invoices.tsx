@@ -192,6 +192,7 @@ export default function Invoices() {
             <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
             <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
             <TabsTrigger value="sent" data-testid="tab-sent">Sent</TabsTrigger>
+            <TabsTrigger value="partially_paid" data-testid="tab-partially-paid">Partial</TabsTrigger>
             <TabsTrigger value="paid" data-testid="tab-paid">Paid</TabsTrigger>
             <TabsTrigger value="overdue" data-testid="tab-overdue">Overdue</TabsTrigger>
           </TabsList>
