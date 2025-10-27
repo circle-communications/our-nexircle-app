@@ -1994,8 +1994,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const invoiceData: pdfGeneratorModule.InvoiceData = {
         invoiceNumber: invoice.invoiceNumber,
-        invoiceDate: invoice.invoiceDate,
-        dueDate: invoice.dueDate,
+        invoiceDate: new Date(invoice.invoiceDate),
+        dueDate: new Date(invoice.dueDate),
         client: {
           name: client.name,
           email: client.email || undefined,
@@ -2062,8 +2062,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const estimateData: pdfGeneratorModule.EstimateData = {
         estimateNumber: estimateWithDetails.estimateNumber,
-        estimateDate: estimateWithDetails.estimateDate,
-        expiryDate: estimateWithDetails.validUntil,
+        estimateDate: new Date(estimateWithDetails.estimateDate),
+        expiryDate: new Date(estimateWithDetails.validUntil),
         client: {
           name: client.name,
           email: client.email || undefined,
@@ -2125,7 +2125,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const receiptData: pdfGeneratorModule.PaymentReceiptData = {
         receiptNumber: `RCT-${payment.id.slice(0, 8).toUpperCase()}`,
-        paymentDate: payment.paymentDate,
+        paymentDate: new Date(payment.paymentDate),
         invoiceNumber: invoice.invoiceNumber,
         client: {
           name: client.name,
