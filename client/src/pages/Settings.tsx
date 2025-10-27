@@ -308,17 +308,30 @@ export default function Settings() {
                     <Badge variant="outline">Coming Soon</Badge>
                   </div>
 
-                  <div className="flex items-center justify-between p-3 border rounded-lg opacity-60">
+                  <div className="flex items-center justify-between p-3 border rounded-lg hover-elevate">
                     <div className="flex items-center gap-3">
-                      <XCircle className="w-5 h-5 text-muted-foreground" />
+                      <CheckCircle2 className="w-5 h-5 text-green-600" />
                       <div>
-                        <p className="font-medium">Expense Reports</p>
+                        <p className="font-medium">Expense Report PDFs</p>
                         <p className="text-sm text-muted-foreground">
-                          Expense documentation and reporting
+                          Expense documentation and reporting with detailed breakdowns
                         </p>
                       </div>
                     </div>
-                    <Badge variant="outline">Coming Soon</Badge>
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 border rounded-lg hover-elevate">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-green-600" />
+                      <div>
+                        <p className="font-medium">Delivery Note PDFs</p>
+                        <p className="text-sm text-muted-foreground">
+                          Professional delivery documentation with item details and tracking
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Active</Badge>
                   </div>
                 </div>
               </div>
@@ -326,10 +339,10 @@ export default function Settings() {
               <div className="pt-4 border-t">
                 <h3 className="font-semibold mb-3">How to Use</h3>
                 <ol className="space-y-2 text-sm text-muted-foreground">
-                  <li>1. Navigate to any Invoice, Estimate, or Payment detail page</li>
+                  <li>1. Navigate to any Invoice, Estimate, Payment, Expense, or Delivery Note detail page</li>
                   <li>2. Click the "Download PDF" button in the header</li>
                   <li>3. The PDF will be generated and downloaded automatically</li>
-                  <li>4. PDFs include professional formatting, company branding, and QR codes</li>
+                  <li>4. PDFs include professional formatting, company branding, and QR codes where applicable</li>
                 </ol>
               </div>
             </CardContent>
