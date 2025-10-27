@@ -121,6 +121,27 @@ export default function Estimates() {
     },
   });
 
+  const statusChangeMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      await apiRequest("PATCH", `/api/estimates/${id}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      toast({
+        title: "Success",
+        description: "Estimate status updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update estimate status",
+        variant: "destructive",
+      });
+    },
+  });
+
   const columns: ColumnDef<EstimateRow>[] = [
     {
       key: "estimateNumber",
@@ -204,9 +225,9 @@ export default function Estimates() {
             createEditAction(() => setLocation(`/estimates/${row.id}/edit`)),
             createDeleteAction(() => deleteMutation.mutate(row.id), "estimate"),
             ...(row.status === "draft" ? [
-              createStatusChangeAction("Mark as Sent", () => {
-                // TODO: Implement status change
-              }),
+              createStatusChangeAction("Mark as Sent", () => 
+                statusChangeMutation.mutate({ id: row.id, status: "sent" })
+              ),
             ] : []),
           ]}
           rowId={row.id}

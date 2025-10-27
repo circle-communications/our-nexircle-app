@@ -1,6 +1,6 @@
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import { Package } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
@@ -8,6 +8,9 @@ import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface DeliveryNoteRow {
   id: string;
@@ -21,6 +24,8 @@ interface DeliveryNoteRow {
 }
 
 export default function DeliveryNotes() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
@@ -28,6 +33,7 @@ export default function DeliveryNotes() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -65,6 +71,71 @@ export default function DeliveryNotes() {
       });
       if (!response.ok) throw new Error("Failed to fetch delivery notes");
       return response.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/delivery-notes/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes"] });
+      toast({
+        title: "Success",
+        description: "Delivery note deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete delivery note",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/delivery-notes/bulk-delete", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: `${data.deletedCount} delivery note(s) deleted successfully`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete delivery notes",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const statusChangeMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      await apiRequest("PATCH", `/api/delivery-notes/${id}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes"] });
+      toast({
+        title: "Success",
+        description: "Delivery note status updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update delivery note status",
+        variant: "destructive",
+      });
     },
   });
 
@@ -110,6 +181,30 @@ export default function DeliveryNotes() {
       label: "Status",
       sortable: true,
       render: (value) => <StatusBadge status={value} type="delivery" />,
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/delivery-notes/${row.id}/edit`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "delivery note"),
+            ...(row.status === "pending" ? [
+              createStatusChangeAction("Mark as In Transit", () => 
+                statusChangeMutation.mutate({ id: row.id, status: "in_transit" })
+              ),
+            ] : row.status === "in_transit" ? [
+              createStatusChangeAction("Mark as Delivered", () => 
+                statusChangeMutation.mutate({ id: row.id, status: "delivered" })
+              ),
+            ] : []),
+          ]}
+          rowId={row.id}
+        />
+      ),
     },
   ];
 
@@ -190,6 +285,11 @@ export default function DeliveryNotes() {
         showPagination={true}
         showSearch={true}
         showFilters={true}
+        enableBulkSelect={true}
+        selectedRows={selectedRows}
+        onSelectionChange={setSelectedRows}
+        getRowId={(row) => row.id}
+        onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
       />
     </div>
   );

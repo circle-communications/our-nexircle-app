@@ -1,9 +1,13 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
+import { useLocation } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface PaymentRow {
   id: string;
@@ -17,12 +21,15 @@ interface PaymentRow {
 }
 
 export default function Payments() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("paymentDate");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -56,6 +63,50 @@ export default function Payments() {
       });
       if (!response.ok) throw new Error("Failed to fetch payments");
       return response.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/payments/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      toast({
+        title: "Success",
+        description: "Payment deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete payment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/payments/bulk-delete", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payments/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: `${data.deletedCount} payment(s) deleted successfully`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete payments",
+        variant: "destructive",
+      });
     },
   });
 
@@ -95,6 +146,21 @@ export default function Payments() {
       label: "Reference",
       sortable: false,
       render: (value) => value || "—",
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/payments/${row.id}/edit`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "payment"),
+          ]}
+          rowId={row.id}
+        />
+      ),
     },
   ];
 
@@ -162,6 +228,11 @@ export default function Payments() {
         showPagination={true}
         showSearch={true}
         showFilters={true}
+        enableBulkSelect={true}
+        selectedRows={selectedRows}
+        onSelectionChange={setSelectedRows}
+        getRowId={(row) => row.id}
+        onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
       />
     </div>
   );

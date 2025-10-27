@@ -1,12 +1,15 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface RecurringInvoiceRow {
   id: string;
@@ -23,6 +26,8 @@ interface RecurringInvoiceRow {
 }
 
 export default function RecurringInvoices() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
@@ -30,6 +35,7 @@ export default function RecurringInvoices() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -69,6 +75,71 @@ export default function RecurringInvoices() {
         throw new Error("Failed to fetch recurring invoices");
       }
       return response.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/recurring-invoices/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      toast({
+        title: "Success",
+        description: "Recurring invoice deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete recurring invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/recurring-invoices/bulk-delete", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: `${data.deletedCount} recurring invoice(s) deleted successfully`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete recurring invoices",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const statusChangeMutation = useMutation({
+    mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) => {
+      await apiRequest("PATCH", `/api/recurring-invoices/${id}`, { isActive });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      toast({
+        title: "Success",
+        description: "Recurring invoice status updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update recurring invoice status",
+        variant: "destructive",
+      });
     },
   });
 
@@ -146,6 +217,30 @@ export default function RecurringInvoices() {
       sortable: true,
       render: (value) => <StatusBadge status={value ? "active" : "paused"} type="recurring" />,
     },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/recurring-invoices/${row.id}/edit`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "recurring invoice"),
+            ...(row.isActive ? [
+              createStatusChangeAction("Pause", () => 
+                statusChangeMutation.mutate({ id: row.id, isActive: false })
+              ),
+            ] : [
+              createStatusChangeAction("Activate", () => 
+                statusChangeMutation.mutate({ id: row.id, isActive: true })
+              ),
+            ]),
+          ]}
+          rowId={row.id}
+        />
+      ),
+    },
   ];
 
   const handleSort = (key: string, order: "asc" | "desc") => {
@@ -222,6 +317,11 @@ export default function RecurringInvoices() {
         showPagination={true}
         showSearch={true}
         showFilters={true}
+        enableBulkSelect={true}
+        selectedRows={selectedRows}
+        onSelectionChange={setSelectedRows}
+        getRowId={(row) => row.id}
+        onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
       />
     </div>
   );
