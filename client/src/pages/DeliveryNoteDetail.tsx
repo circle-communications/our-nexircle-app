@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, Package, MapPin, User, Phone, Calendar, Truck, QrCode, Camera, FileText, CheckCircle, Clock } from "lucide-react";
+import { ArrowLeft, Package, MapPin, User, Phone, Calendar, Truck, QrCode, Camera, FileText, CheckCircle, Clock, Download } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -20,6 +20,7 @@ export default function DeliveryNoteDetail() {
   const [qrCode, setQrCode] = useState<DeliveryQrCode | null>(null);
   const [events, setEvents] = useState<DeliveryEvent[]>([]);
   const [showProofCapture, setShowProofCapture] = useState(false);
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const { data, isLoading } = useQuery<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] }>({
     queryKey: ["/api/delivery-notes", params.id],
@@ -123,6 +124,42 @@ export default function DeliveryNoteDetail() {
     },
   });
 
+  const handleDownloadPDF = async () => {
+    try {
+      setIsDownloadingPDF(true);
+      const response = await fetch(`/api/delivery-notes/${params.id}/generate-pdf`, {
+        method: 'POST',
+        credentials: "include",
+      });
+      
+      if (!response.ok) throw new Error("Failed to generate PDF");
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `delivery-note-${data?.deliveryNote.deliveryNoteNumber || params.id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "PDF Downloaded",
+        description: "Delivery note has been downloaded successfully.",
+      });
+    } catch (error) {
+      console.error('Failed to download PDF:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate PDF. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsDownloadingPDF(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-[500px]">
@@ -188,6 +225,14 @@ export default function DeliveryNoteDetail() {
               {action.label}
             </Button>
           ))}
+          <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
+            {isDownloadingPDF ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
+            Download PDF
+          </Button>
           <Link href={`/delivery-notes/${params.id}/edit`}>
             <Button variant="outline" data-testid="button-edit">
               Edit
