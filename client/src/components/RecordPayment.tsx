@@ -46,9 +46,22 @@ export default function RecordPayment({ invoice }: RecordPaymentProps) {
       return await response.json();
     },
     onSuccess: () => {
+      // Invalidate invoice detail query to update amounts and status
       queryClient.invalidateQueries({ queryKey: ["/api/invoices", invoice.id] });
+      // Invalidate payment history query to show new payment immediately
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices", invoice.id, "payments"] });
+      // Invalidate all invoices list queries
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      // Invalidate all paginated invoice queries to update list view
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && key.startsWith('/api/invoices/paginated');
+        }
+      });
+      // Invalidate payments list query
       queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      // Invalidate dashboard stats to update KPIs
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
         title: "Payment Recorded",
