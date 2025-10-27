@@ -1,12 +1,15 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface InvoiceRow {
   id: string;
@@ -22,6 +25,8 @@ interface InvoiceRow {
 }
 
 export default function Invoices() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
@@ -29,6 +34,7 @@ export default function Invoices() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -68,6 +74,50 @@ export default function Invoices() {
         throw new Error("Failed to fetch invoices");
       }
       return response.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/invoices/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({
+        title: "Success",
+        description: "Invoice deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/invoices/bulk-delete", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: `${data.deletedCount} invoice(s) deleted successfully`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete invoices",
+        variant: "destructive",
+      });
     },
   });
 
@@ -142,6 +192,31 @@ export default function Invoices() {
       label: "Status",
       sortable: true,
       render: (value) => <StatusBadge status={value} type="invoice" />,
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/invoices/${row.id}/edit`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "invoice"),
+            ...(row.status === "draft" ? [
+              createStatusChangeAction("Mark as Sent", () => {
+                // TODO: Implement status change
+              }),
+            ] : []),
+            ...(row.status === "sent" ? [
+              createStatusChangeAction("Mark as Paid", () => {
+                // TODO: Implement status change
+              }),
+            ] : []),
+          ]}
+          rowId={row.id}
+        />
+      ),
     },
   ];
 
@@ -222,6 +297,11 @@ export default function Invoices() {
         showPagination={true}
         showSearch={true}
         showFilters={true}
+        enableBulkSelect={true}
+        selectedRows={selectedRows}
+        onSelectionChange={setSelectedRows}
+        getRowId={(row) => row.id}
+        onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
       />
     </div>
   );
