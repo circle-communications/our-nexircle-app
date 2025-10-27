@@ -358,17 +358,20 @@ export class DatabaseStorage implements IStorage {
   }> {
     const allInvoices = await this.getAllInvoices();
     const now = new Date();
+    
+    // Exclude draft invoices from dashboard statistics
+    const activeInvoices = allInvoices.filter(inv => inv.status !== 'draft');
 
     return {
-      total: allInvoices.length,
-      paid: allInvoices.filter(inv => inv.status === 'paid').length,
-      overdue: allInvoices.filter(inv => 
+      total: activeInvoices.length,
+      paid: activeInvoices.filter(inv => inv.status === 'paid').length,
+      overdue: activeInvoices.filter(inv => 
         inv.status !== 'paid' && 
         inv.status !== 'cancelled' && 
         new Date(inv.dueDate) < now
       ).length,
       draft: allInvoices.filter(inv => inv.status === 'draft').length,
-      totalRevenue: allInvoices
+      totalRevenue: activeInvoices
         .filter(inv => inv.status === 'paid')
         .reduce((sum, inv) => sum + parseFloat(inv.total), 0)
         .toFixed(2)
