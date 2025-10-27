@@ -1,0 +1,170 @@
+You are a senior full-stack engineer and QA. Extend the existing CRM/ERP application (keep current stack and architecture) to implement full, production-ready **PDF generation and management** for these document types:
+
+- Invoice
+- Estimate / Quotation
+- Expense Report
+- Payment Receipt
+- Delivery Note
+
+This task includes UI, backend, DB migrations, secure file storage, mobile capture support, integrations, automated tests, and documentation. Deliver complete, tested, and deployable features.
+
+================================================================
+REQUIREMENTS — FIELDS, LAYOUT & BEHAVIOR
+================================================================
+For each document implement the following PDF fields, layout and behaviors. PDF templates must be brandable (logo, color, footer), responsive and printable.
+
+1) INVOICE PDF
+- Header: Company logo, company name, address, contact, GST/VAT/PAN, Invoice Title
+- Meta: Invoice Number, Invoice Date, Due Date, Place of Supply, Currency & Exchange rate
+- Customer: Name, Billing & Shipping address, Contact person, Email, Tax ID (GST/VAT)
+- Line items table: Item name, description, HSN/SAC, quantity, unit, rate, discount (%, flat), tax rate, line total
+- Totals section: Subtotal, line discounts, invoice-level discount, shipping, adjustment, tax breakdown (CGST/SGST/IGST if applicable), round-off, Grand Total, Amount in words, Balance due
+- Footer: Bank details, UPI/QR, terms & conditions, notes, authorized signatory (digital signature), QR linking to online invoice and payment link
+- Actions: PDF download, Print-friendly, Email/WhatsApp share, Attach to client portal
+
+2) ESTIMATE / QUOTATION PDF
+- Header: Company brand, Estimate title, Estimate Number, Date, Valid Until (expiry)
+- Customer: details same as invoice
+- Items table & totals similar to invoice (show tax)
+- Footer: Terms, acceptance buttons (if served as interactive web-view), convert-to-invoice action note
+- Actions: Download, Email, Convert-to-Invoice
+
+3) EXPENSE PDF
+- Header: Company info, Expense Report title, Expense Number, Date
+- Employee/Department, Project (optional), Vendor, Payment Mode
+- Line items: Category, description, date, amount, tax
+- Totals: subtotal, tax total, total amount
+- Attachments: Receipt images (embedded thumbnails or links)
+- Footer: Approval status, approver signature, notes
+
+4) PAYMENT RECEIPT PDF
+- Header: Receipt title, Receipt Number, Date
+- Customer, linked Invoice(s) and Invoice numbers
+- Payment details: Amount received, mode, transaction ID, gateway reference, payment date
+- Summary: Invoice totals, payment applied, outstanding balance
+- Footer: Thank you note, company signatory, QR link to receipt/invoice
+
+5) DELIVERY NOTE PDF
+- Header: Delivery Note title, Delivery Note number, Date, Reference Invoice/Order
+- From (warehouse) and To (customer) addresses
+- Table: Item name, description, batch/serial (if applicable), qty delivered, unit, remarks
+- Logistics: Transporter, Vehicle no., Driver name, Dispatch date/time, Tracking no.
+- Proof: Signature (receiver), photo thumbnails (embed or link), GPS coordinates, QR code linking to delivery record
+- Footer: Terms, timestamp, authorized signatory
+
+================================================================
+DATABASE & BACKEND
+================================================================
+- Add/modify tables (Prisma/Drizzle migrations or existing ORM) to store:
+  - pdf_documents: id, type, ref_id (invoice/estimate/expense/receipt/delivery), url, file_size, mime, created_by, created_at
+  - invoice_pdf_meta / estimate_pdf_meta (if needed) OR generic jsonb metadata column
+  - keep attachments and proofs (delivery photos/signature) in delivery_proofs table
+- Add secure storage support: S3 / GCS / Cloudinary or existing attached_assets folder; return time-limited signed URLs for downloads
+- Ensure calculation logic runs server-side and PDFs are generated from canonical server data
+
+================================================================
+API ENDPOINTS & BEHAVIORS
+================================================================
+Add/extend endpoints (examples):
+- GET  /api/documents/:type/:id/pdf        -> generate on-demand or return stored PDF (prefer cached)
+- POST /api/documents/:type/:id/pdf/generate -> force regenerate PDF (admin)
+- GET  /api/documents/:id/download         -> signed URL / proxy download
+- POST /api/delivery/:id/proof             -> upload photo/signature; attach to delivery and embed into PDF
+- POST /api/invoices/:id/send              -> send invoice via email/WhatsApp with PDF attached and log event
+- GET  /api/documents/:id/logs             -> download/send history
+
+Ensure Authorization: Bearer JWT or session cookie. Respect multi-tenant access controls.
+
+================================================================
+PDF GENERATION DETAILS
+================================================================
+- Use server-side PDF generation (preferred for consistency) — e.g., Puppeteer/Playwright render of HTML template or PDFKit / wkhtmltopdf
+- Templates: HTML + CSS themeable; include placeholders for dynamic fields and signature images
+- Embed QR as image; QR should encode secure short URL to document with token and expiry
+- For mobile capture items (signature/photo/GPS), embed thumbnails in PDF and include metadata table
+- Support PDF/A or high-quality print output if requested
+- Provide both server cached PDF and option to regenerate with fresh data
+
+================================================================
+MOBILE SUPPORT (React Native Expo)
+================================================================
+- On mobile, support:
+  - Capture digital signature (signature pad); send as SVG/PNG to backend and attach to PDF
+  - Capture multiple photos (proof) and attach
+  - GPS capture and reverse geocode optional; include lat/lng in PDF meta
+  - QR generator view with print/share function
+  - Offline creation: store local draft & attachments; sync and trigger PDF generation when online
+- After sync, mobile calls POST /api/documents/:type/:id/pdf/generate to create the canonical document and fetch download link
+
+================================================================
+INTEGRATIONS
+================================================================
+- Email: SMTP / SendGrid / Mailgun — send PDF attachments and log send status
+- WhatsApp: Twilio or WhatsApp Cloud API — send invoice link or attach PDF if provider supports
+- Payment Gateways: embed payment link in PDF (Stripe / Razorpay / PayPal)
+- Cloud Storage: S3/GCS for file persistence with signed URLs
+- E-Signature: Optional integration with DocuSign / Zoho Sign for legally-binding signatures
+- QR Short Link: secure short tokens + public confirm endpoints (for delivery/receipt verification)
+- Webhook Relay: POST events (document.created, document.sent, document.paid) to configured endpoints
+
+================================================================
+VALIDATION & TESTING
+================================================================
+- Implement automated unit tests for:
+  - PDF generation endpoints (validate critical fields appear)
+  - Calculation correctness (tax, discounts, totals)
+  - Attachment embedding (signature, photos)
+  - Security (signed URL expiry, multi-tenant access)
+- Integration tests:
+  - End-to-end: create invoice → attach items → generate PDF → send via email → confirm receipt logged
+  - Delivery flow: mark delivered in mobile with sign/photo/GPS → regenerate delivery PDF includes proofs
+- Manual test checklist delivered in README for QA:
+  - PDF looks identical across browsers/platforms
+  - Print output is properly paginated
+  - Mobile offline → sync → PDF generation flow
+  - QR decoding and secure link access
+- Provide sample test data and curl examples for each API
+
+================================================================
+UI/UX & ADMIN
+================================================================
+- Add Document Manager screen where admins can:
+  - View generated PDFs, preview, download, resend
+  - Regenerate PDF
+  - See send history and status
+- Add per-template admin editor (HTML/CSS) with preview using sample data
+- Add toggle in company settings to force server-side PDF generation or client-side option
+- Implement per-user saved PDF preferences (include/exclude attachments, include signature)
+
+================================================================
+SECURITY & PRIVACY
+================================================================
+- Store API keys and cloud credentials in env vars / secret manager
+- Ensure file URLs are signed and expire
+- Respect access control: only tenant users or shared client links with token may access PDFs
+- Optionally watermark PDFs with recipient email/UID to reduce sharing
+
+================================================================
+DELIVERABLES
+================================================================
+- DB migrations for new tables
+- Backend endpoints and generation logic
+- HTML/CSS PDF templates (Invoice, Estimate, Expense, Receipt, Delivery Note)
+- Mobile capture UIs and sync logic (signature/photo/GPS)
+- Document Manager UI
+- Integrations config & test hooks (email/WhatsApp/payment/storage)
+- Automated tests and manual QA checklist
+- README with environment variables, API examples, and deployment notes
+
+================================================================
+FINAL CHECKLIST (Return this after implementation)
+================================================================
+- [ ] All five PDF types generate correctly and include all fields
+- [ ] PDFs include QR links, signatures, photos, and GPS meta where applicable
+- [ ] Secure storage with signed download links implemented
+- [ ] Email/WhatsApp send flows tested and logged
+- [ ] Mobile signature/photo/GPS capture tested in offline & online flows
+- [ ] Unit & integration tests pass
+- [ ] Documentation and setup steps provided (including keys, quotas)
+
+Implement all of the above in the current project. Do not replace the existing stack or major architectural components; extend using current conventions. Return a progress checklist, list of created files & endpoints, test results, and any follow-up steps or missing credentials required to complete deployments.
