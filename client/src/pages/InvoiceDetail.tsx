@@ -297,12 +297,12 @@ export default function InvoiceDetail() {
         </CardContent>
       </Card>
 
-      {payments.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Payment History</CardTitle>
-          </CardHeader>
-          <CardContent>
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment History</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {payments.length > 0 ? (
             <div className="space-y-3">
               {payments.map((payment) => (
                 <div key={payment.id} className="flex items-center justify-between py-3 border-b last:border-0">
@@ -329,9 +329,11 @@ export default function InvoiceDetail() {
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No payments recorded yet</p>
+          )}
+        </CardContent>
+      </Card>
 
       {(invoice.terms || invoice.notes) && (
         <Card>
