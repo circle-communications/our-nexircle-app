@@ -761,6 +761,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/estimates/:id/convert", async (req, res) => {
     try {
       const { invoiceData, invoiceItems } = req.body;
+      console.log('Convert estimate - invoiceData:', JSON.stringify(invoiceData, null, 2));
+      console.log('Convert estimate - invoiceItems:', JSON.stringify(invoiceItems, null, 2));
+      
       const validatedInvoice = insertInvoiceSchema.parse(invoiceData);
       
       if (!invoiceItems || !Array.isArray(invoiceItems) || invoiceItems.length === 0) {
@@ -771,8 +774,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json(invoice);
     } catch (error) {
       if (error instanceof z.ZodError) {
+        console.error('Validation error:', JSON.stringify(error.errors, null, 2));
         return res.status(400).json({ error: "Validation failed", details: error.errors });
       }
+      console.error('Convert error:', error);
       res.status(500).json({ error: "Failed to convert estimate to invoice" });
     }
   });
