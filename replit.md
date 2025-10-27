@@ -127,17 +127,27 @@ Core entities include:
 - Methods: `generateInvoiceNumber()`, `generateEstimateNumber()`, `generateRecurringInvoiceNumber()`
 
 **Recurring Invoices Architecture**
+- **Production-Ready Implementation** with full validation, transactions, and cache management
 - Stores complete invoice template data (not JSON) for automated billing
 - Schema includes all invoice fields: subtotal, discount, taxAmount, shippingCost, adjustment, total, currency, reference, terms, notes, attachments
 - Separate `recurring_invoice_items` table for line items with cascade delete
 - Line items structure matches `invoice_items` exactly: itemId, itemName, description, quantity, rate, discount, taxRate, amount
-- Storage method: `createRecurringInvoice(recurringInvoice, items)` mirrors invoice creation pattern
-- Frontend form (`RecurringInvoiceForm.tsx`) matches `InvoiceForm.tsx` structure:
+- **Storage Layer** (`createRecurringInvoice(recurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[])`):
+  - Transactional atomic writes using `db.transaction()` for data integrity
+  - Auto-generated `recurringNumber` follows YYYYMMDD-XXX format
+  - Accepts items without recurringInvoiceId (assigned by backend)
+- **API Layer** (`POST /api/recurring-invoices`):
+  - Validates recurring invoice using `insertRecurringInvoiceSchema`
+  - Validates line items using `insertRecurringInvoiceItemSchema.omit({ recurringInvoiceId: true })`
+  - Enforces minimum 1 item requirement
+  - Returns detailed Zod validation errors on malformed requests
+- **Frontend** (`RecurringInvoiceForm.tsx`) matches `InvoiceForm.tsx` structure:
   - Add/remove line items with auto-calculation
   - Item selection from catalog with auto-population
   - Real-time subtotal, tax, and total calculations
   - Recurring-specific fields: frequency (daily/weekly/monthly/quarterly/yearly), startDate, endDate, nextInvoiceDate, isActive
-- Auto-generated `recurringNumber` follows YYYYMMDD-XXX format
+  - Cache invalidation for both `/api/recurring-invoices` and `/api/recurring-invoices/paginated`
+- **List Page** (`RecurringInvoices.tsx`): Table mirrors invoice page layout with columns for Recurring #, Client, Frequency, Next Invoice, Template Total, Subtotal, and Status
 - Payment features intentionally excluded (N/A for templates; active for generated invoices only)
 
 ### Authentication & Authorization
