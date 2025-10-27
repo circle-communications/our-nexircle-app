@@ -194,6 +194,7 @@ export default function Estimates() {
             <TabsTrigger value="sent" data-testid="tab-sent">Sent</TabsTrigger>
             <TabsTrigger value="accepted" data-testid="tab-accepted">Accepted</TabsTrigger>
             <TabsTrigger value="rejected" data-testid="tab-rejected">Rejected</TabsTrigger>
+            <TabsTrigger value="converted" data-testid="tab-converted">Converted</TabsTrigger>
           </TabsList>
         </Tabs>
         <DateRangePicker

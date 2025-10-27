@@ -65,7 +65,7 @@ export interface IStorage {
 
   getAllEstimates(): Promise<Estimate[]>;
   getEstimate(id: string): Promise<Estimate | undefined>;
-  getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[] } | undefined>;
+  getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[]; client: Client | null } | undefined>;
   createEstimate(estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate>;
   updateEstimate(id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined>;
   deleteEstimate(id: string): Promise<boolean>;
@@ -426,7 +426,7 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[] } | undefined> {
+  async getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[]; client: Client | null } | undefined> {
     const estimate = await this.getEstimate(id);
     if (!estimate) return undefined;
 
@@ -435,7 +435,10 @@ export class DatabaseStorage implements IStorage {
       .from(schema.estimateItems)
       .where(eq(schema.estimateItems.estimateId, id));
 
-    return { estimate, items };
+    // Fetch client information
+    const client = estimate.clientId ? await this.getClient(estimate.clientId) : null;
+
+    return { estimate, items, client: client || null };
   }
 
   private async generateEstimateNumber(): Promise<string> {
