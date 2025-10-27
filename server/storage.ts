@@ -289,8 +289,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice> {
-    // Auto-generate invoice number if not provided
-    const invoiceNumber = invoice.invoiceNumber || await this.generateInvoiceNumber();
+    // Auto-generate invoice number
+    const invoiceNumber = await this.generateInvoiceNumber();
     
     const result = await db.insert(schema.invoices).values({
       ...invoice,

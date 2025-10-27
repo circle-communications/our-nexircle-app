@@ -103,6 +103,7 @@ export const invoices = pgTable("invoices", {
 
 export const insertInvoiceSchema = createInsertSchema(invoices).omit({
   id: true,
+  invoiceNumber: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
