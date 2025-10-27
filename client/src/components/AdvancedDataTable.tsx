@@ -27,10 +27,13 @@ import {
   ArrowDown,
   Filter,
   X,
+  Trash2,
+  Download,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
   PopoverContent,
@@ -85,6 +88,14 @@ export interface AdvancedDataTableProps<T = any> {
   showFilters?: boolean;
   rowClassName?: (row: T) => string;
   onRowClick?: (row: T) => void;
+  
+  // Bulk selection props
+  enableBulkSelect?: boolean;
+  selectedRows?: Set<string>;
+  onSelectionChange?: (selectedIds: Set<string>) => void;
+  getRowId?: (row: T) => string;
+  onBulkDelete?: (selectedIds: string[]) => void;
+  onBulkExport?: (selectedIds: string[]) => void;
 }
 
 export function AdvancedDataTable<T = any>({
@@ -109,9 +120,17 @@ export function AdvancedDataTable<T = any>({
   showFilters = false,
   rowClassName,
   onRowClick,
+  
+  enableBulkSelect = false,
+  selectedRows = new Set(),
+  onSelectionChange,
+  getRowId = (row: T) => (row as any).id,
+  onBulkDelete,
+  onBulkExport,
 }: AdvancedDataTableProps<T>) {
   const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery);
   const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [localSelectedRows, setLocalSelectedRows] = useState<Set<string>>(selectedRows);
 
   // Sync local search with parent prop
   useEffect(() => {
@@ -132,6 +151,46 @@ export function AdvancedDataTable<T = any>({
   const handleSearchChange = (value: string) => {
     setLocalSearchQuery(value);
   };
+
+  // Bulk selection handlers
+  const handleSelectAll = (checked: boolean) => {
+    const newSelection = new Set<string>();
+    if (checked) {
+      data.forEach(row => {
+        newSelection.add(getRowId(row));
+      });
+    }
+    setLocalSelectedRows(newSelection);
+    onSelectionChange?.(newSelection);
+  };
+
+  const handleSelectRow = (rowId: string, checked: boolean) => {
+    const newSelection = new Set(localSelectedRows);
+    if (checked) {
+      newSelection.add(rowId);
+    } else {
+      newSelection.delete(rowId);
+    }
+    setLocalSelectedRows(newSelection);
+    onSelectionChange?.(newSelection);
+  };
+
+  const handleBulkDelete = () => {
+    if (localSelectedRows.size === 0) return;
+    if (window.confirm(`Are you sure you want to delete ${localSelectedRows.size} item(s)? This action cannot be undone.`)) {
+      onBulkDelete?.(Array.from(localSelectedRows));
+      setLocalSelectedRows(new Set());
+      onSelectionChange?.(new Set());
+    }
+  };
+
+  const handleBulkExport = () => {
+    if (localSelectedRows.size === 0) return;
+    onBulkExport?.(Array.from(localSelectedRows));
+  };
+
+  const isAllSelected = data.length > 0 && data.every(row => localSelectedRows.has(getRowId(row)));
+  const isSomeSelected = data.some(row => localSelectedRows.has(getRowId(row))) && !isAllSelected;
 
   const handleAddFilter = (filter: FilterConfig) => {
     if (!onFilterChange) return;
@@ -334,11 +393,59 @@ export function AdvancedDataTable<T = any>({
         </div>
       )}
 
+      {/* Bulk Actions Toolbar */}
+      {enableBulkSelect && localSelectedRows.size > 0 && (
+        <Card className="p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">
+                {localSelectedRows.size} item{localSelectedRows.size !== 1 ? 's' : ''} selected
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {onBulkExport && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBulkExport}
+                  data-testid="button-bulk-export"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export Selected
+                </Button>
+              )}
+              {onBulkDelete && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleBulkDelete}
+                  data-testid="button-bulk-delete"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Selected
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Table */}
       <div className="rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
+              {enableBulkSelect && (
+                <TableHead className="w-12">
+                  <Checkbox
+                    checked={isAllSelected}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all"
+                    data-testid="checkbox-select-all"
+                    className={isSomeSelected ? "data-[state=checked]:bg-primary/50" : ""}
+                  />
+                </TableHead>
+              )}
               {columns.map((column) => (
                 <TableHead
                   key={column.key}
@@ -368,6 +475,11 @@ export function AdvancedDataTable<T = any>({
             {isLoading ? (
               Array.from({ length: pagination.perPage }).map((_, index) => (
                 <TableRow key={`skeleton-${index}`}>
+                  {enableBulkSelect && (
+                    <TableCell>
+                      <Skeleton className="h-5 w-5" />
+                    </TableCell>
+                  )}
                   {columns.map((column) => (
                     <TableCell key={column.key}>
                       <Skeleton className="h-5 w-full" />
@@ -378,7 +490,7 @@ export function AdvancedDataTable<T = any>({
             ) : data.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={columns.length}
+                  colSpan={enableBulkSelect ? columns.length + 1 : columns.length}
                   className="h-24 text-center"
                 >
                   <div className="flex flex-col items-center justify-center text-muted-foreground">
@@ -387,26 +499,40 @@ export function AdvancedDataTable<T = any>({
                 </TableCell>
               </TableRow>
             ) : (
-              data.map((row, index) => (
-                <TableRow
-                  key={index}
-                  className={`${rowClassName?.(row) || ""} ${
-                    onRowClick ? "cursor-pointer" : ""
-                  }`}
-                  onClick={() => onRowClick?.(row)}
-                  data-testid={`row-${index}`}
-                >
-                  {columns.map((column) => (
-                    <TableCell
-                      key={column.key}
-                      className={getTextAlign(column.align)}
-                      data-testid={`cell-${column.key}-${index}`}
-                    >
-                      {renderCellValue(column, row)}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              data.map((row, index) => {
+                const rowId = getRowId(row);
+                const isSelected = localSelectedRows.has(rowId);
+                return (
+                  <TableRow
+                    key={index}
+                    className={`${rowClassName?.(row) || ""} ${
+                      onRowClick ? "cursor-pointer" : ""
+                    }`}
+                    data-testid={`row-${index}`}
+                  >
+                    {enableBulkSelect && (
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={(checked) => handleSelectRow(rowId, checked as boolean)}
+                          aria-label={`Select row ${index + 1}`}
+                          data-testid={`checkbox-row-${index}`}
+                        />
+                      </TableCell>
+                    )}
+                    {columns.map((column) => (
+                      <TableCell
+                        key={column.key}
+                        className={getTextAlign(column.align)}
+                        data-testid={`cell-${column.key}-${index}`}
+                        onClick={() => onRowClick?.(row)}
+                      >
+                        {renderCellValue(column, row)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
