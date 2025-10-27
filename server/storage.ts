@@ -39,12 +39,24 @@ export interface IStorage {
   createClient(client: InsertClient): Promise<Client>;
   updateClient(id: string, client: Partial<InsertClient>): Promise<Client | undefined>;
   deleteClient(id: string): Promise<boolean>;
+  getClientStats(): Promise<{
+    total: number;
+    withInvoices: number;
+    totalRevenue: string;
+    averageRevenue: string;
+  }>;
 
   getAllItems(): Promise<Item[]>;
   getItem(id: string): Promise<Item | undefined>;
   createItem(item: InsertItem): Promise<Item>;
   updateItem(id: string, item: Partial<InsertItem>): Promise<Item | undefined>;
   deleteItem(id: string): Promise<boolean>;
+  getItemStats(): Promise<{
+    total: number;
+    totalValue: string;
+    averagePrice: string;
+    mostUsed: Array<{ itemId: string; itemName: string; usageCount: number }>;
+  }>;
 
   getAllInvoices(): Promise<Invoice[]>;
   getInvoice(id: string): Promise<Invoice | undefined>;
@@ -70,12 +82,26 @@ export interface IStorage {
   updateEstimate(id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined>;
   deleteEstimate(id: string): Promise<boolean>;
   convertEstimateToInvoice(estimateId: string, invoiceData: InsertInvoice, invoiceItems: InsertInvoiceItem[]): Promise<Invoice>;
+  getEstimateStats(): Promise<{
+    total: number;
+    draft: number;
+    sent: number;
+    accepted: number;
+    rejected: number;
+    converted: number;
+    totalValue: string;
+  }>;
 
   getAllPayments(): Promise<Payment[]>;
   getPayment(id: string): Promise<Payment | undefined>;
   getPaymentsByInvoice(invoiceId: string): Promise<Payment[]>;
   createPayment(payment: InsertPayment): Promise<Payment>;
   deletePayment(id: string): Promise<boolean>;
+  getPaymentStats(): Promise<{
+    total: number;
+    totalAmount: string;
+    byMethod: Record<string, { count: number; amount: string }>;
+  }>;
 
   getAllExpenses(): Promise<Expense[]>;
   getExpense(id: string): Promise<Expense | undefined>;
@@ -90,6 +116,13 @@ export interface IStorage {
   createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice>;
   updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
   deleteRecurringInvoice(id: string): Promise<boolean>;
+  getRecurringInvoiceStats(): Promise<{
+    total: number;
+    active: number;
+    paused: number;
+    totalValue: string;
+    byFrequency: Record<string, number>;
+  }>;
 
   getAllDeliveryNotes(): Promise<DeliveryNote[]>;
   getDeliveryNote(id: string): Promise<DeliveryNote | undefined>;
@@ -98,6 +131,13 @@ export interface IStorage {
   updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined>;
   deleteDeliveryNote(id: string): Promise<boolean>;
   getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]>;
+  getDeliveryNoteStats(): Promise<{
+    total: number;
+    pending: number;
+    inTransit: number;
+    delivered: number;
+    failed: number;
+  }>;
 
   createDeliveryProof(proof: InsertDeliveryProof): Promise<DeliveryProof>;
   getDeliveryProofs(deliveryNoteId: string): Promise<DeliveryProof[]>;
@@ -614,6 +654,178 @@ export class DatabaseStorage implements IStorage {
       totalAmount: allExpenses
         .reduce((sum, exp) => sum + parseFloat(exp.amount), 0)
         .toFixed(2)
+    };
+  }
+
+  async getEstimateStats(): Promise<{
+    total: number;
+    draft: number;
+    sent: number;
+    accepted: number;
+    rejected: number;
+    converted: number;
+    totalValue: string;
+  }> {
+    const allEstimates = await this.getAllEstimates();
+    return {
+      total: allEstimates.length,
+      draft: allEstimates.filter(e => e.status === 'draft').length,
+      sent: allEstimates.filter(e => e.status === 'sent').length,
+      accepted: allEstimates.filter(e => e.status === 'accepted').length,
+      rejected: allEstimates.filter(e => e.status === 'rejected').length,
+      converted: allEstimates.filter(e => e.status === 'converted').length,
+      totalValue: allEstimates
+        .reduce((sum, est) => sum + parseFloat(est.total || "0"), 0)
+        .toFixed(2)
+    };
+  }
+
+  async getPaymentStats(): Promise<{
+    total: number;
+    totalAmount: string;
+    byMethod: Record<string, { count: number; amount: string }>;
+  }> {
+    const allPayments = await this.getAllPayments();
+    const byMethod: Record<string, { count: number; amount: number }> = {};
+    
+    allPayments.forEach(payment => {
+      const method = payment.paymentMethod;
+      if (!byMethod[method]) {
+        byMethod[method] = { count: 0, amount: 0 };
+      }
+      byMethod[method].count++;
+      byMethod[method].amount += parseFloat(payment.amount);
+    });
+
+    const byMethodFormatted: Record<string, { count: number; amount: string }> = {};
+    Object.entries(byMethod).forEach(([method, stats]) => {
+      byMethodFormatted[method] = {
+        count: stats.count,
+        amount: stats.amount.toFixed(2)
+      };
+    });
+
+    return {
+      total: allPayments.length,
+      totalAmount: allPayments
+        .reduce((sum, p) => sum + parseFloat(p.amount), 0)
+        .toFixed(2),
+      byMethod: byMethodFormatted
+    };
+  }
+
+  async getClientStats(): Promise<{
+    total: number;
+    withInvoices: number;
+    totalRevenue: string;
+    averageRevenue: string;
+  }> {
+    const allClients = await this.getAllClients();
+    const allInvoices = await this.getAllInvoices();
+    
+    const clientsWithInvoices = new Set(
+      allInvoices
+        .filter(inv => inv.status === 'paid')
+        .map(inv => inv.clientId)
+    );
+
+    const totalRevenue = allInvoices
+      .filter(inv => inv.status === 'paid')
+      .reduce((sum, inv) => sum + parseFloat(inv.amountPaid || "0"), 0);
+
+    const averageRevenue = clientsWithInvoices.size > 0
+      ? (totalRevenue / clientsWithInvoices.size)
+      : 0;
+
+    return {
+      total: allClients.length,
+      withInvoices: clientsWithInvoices.size,
+      totalRevenue: totalRevenue.toFixed(2),
+      averageRevenue: averageRevenue.toFixed(2)
+    };
+  }
+
+  async getItemStats(): Promise<{
+    total: number;
+    totalValue: string;
+    averagePrice: string;
+    mostUsed: Array<{ itemId: string; itemName: string; usageCount: number }>;
+  }> {
+    const allItems = await this.getAllItems();
+    
+    // Get usage count from invoice items
+    const invoiceItems = await db.select().from(schema.invoiceItems);
+    const usageMap = new Map<string, number>();
+    
+    invoiceItems.forEach(item => {
+      if (item.itemId) {
+        usageMap.set(item.itemId, (usageMap.get(item.itemId) || 0) + 1);
+      }
+    });
+
+    const mostUsed = allItems
+      .map(item => ({
+        itemId: item.id,
+        itemName: item.name,
+        usageCount: usageMap.get(item.id) || 0
+      }))
+      .sort((a, b) => b.usageCount - a.usageCount)
+      .slice(0, 5);
+
+    const totalValue = allItems
+      .reduce((sum, item) => sum + parseFloat(item.price || "0"), 0);
+
+    const averagePrice = allItems.length > 0
+      ? (totalValue / allItems.length)
+      : 0;
+
+    return {
+      total: allItems.length,
+      totalValue: totalValue.toFixed(2),
+      averagePrice: averagePrice.toFixed(2),
+      mostUsed
+    };
+  }
+
+  async getRecurringInvoiceStats(): Promise<{
+    total: number;
+    active: number;
+    paused: number;
+    totalValue: string;
+    byFrequency: Record<string, number>;
+  }> {
+    const allRecurring = await this.getAllRecurringInvoices();
+    const byFrequency: Record<string, number> = {};
+    
+    allRecurring.forEach(ri => {
+      byFrequency[ri.frequency] = (byFrequency[ri.frequency] || 0) + 1;
+    });
+
+    return {
+      total: allRecurring.length,
+      active: allRecurring.filter(ri => ri.isActive).length,
+      paused: allRecurring.filter(ri => !ri.isActive).length,
+      totalValue: allRecurring
+        .reduce((sum, ri) => sum + parseFloat(ri.total || "0"), 0)
+        .toFixed(2),
+      byFrequency
+    };
+  }
+
+  async getDeliveryNoteStats(): Promise<{
+    total: number;
+    pending: number;
+    inTransit: number;
+    delivered: number;
+    failed: number;
+  }> {
+    const allDeliveries = await this.getAllDeliveryNotes();
+    return {
+      total: allDeliveries.length,
+      pending: allDeliveries.filter(d => d.status === 'pending').length,
+      inTransit: allDeliveries.filter(d => d.status === 'in_transit').length,
+      delivered: allDeliveries.filter(d => d.status === 'delivered').length,
+      failed: allDeliveries.filter(d => d.status === 'failed').length
     };
   }
 
