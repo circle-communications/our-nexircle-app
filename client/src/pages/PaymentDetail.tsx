@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, FileText, Edit, Download, DollarSign } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
 interface Payment {
@@ -34,6 +35,7 @@ interface PaymentWithRelations {
 
 export default function PaymentDetail() {
   const params = useParams();
+  const { toast } = useToast();
 
   const { data, isLoading } = useQuery<PaymentWithRelations>({
     queryKey: ["/api/payments", params.id],
@@ -41,7 +43,8 @@ export default function PaymentDetail() {
 
   const handleDownloadPDF = async () => {
     try {
-      const response = await fetch(`/api/payments/${params.id}/pdf`, {
+      const response = await fetch(`/api/payments/${params.id}/generate-receipt-pdf`, {
+        method: "POST",
         credentials: "include",
       });
       
@@ -51,13 +54,23 @@ export default function PaymentDetail() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `payment-${params.id}.pdf`;
+      a.download = `payment-receipt-${params.id}.pdf`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      
+      toast({
+        title: "Success",
+        description: "Payment receipt PDF downloaded successfully",
+      });
     } catch (error) {
       console.error('Failed to download PDF:', error);
+      toast({
+        title: "Error",
+        description: "Failed to generate payment receipt PDF. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
