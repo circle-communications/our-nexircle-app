@@ -1,9 +1,11 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, FileText, Edit, Download } from "lucide-react";
-import { Link, useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, FileText, Edit, Download, FileCheck } from "lucide-react";
+import { Link, useParams, useLocation } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 
@@ -48,10 +50,78 @@ interface EstimateWithItems {
 
 export default function EstimateDetail() {
   const params = useParams();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
 
   const { data, isLoading } = useQuery<EstimateWithItems>({
     queryKey: ["/api/estimates", params.id],
   });
+
+  const convertMutation = useMutation({
+    mutationFn: async () => {
+      const { estimate, items } = data!;
+      
+      // Prepare invoice data from estimate
+      const invoiceData = {
+        clientId: estimate.clientId,
+        invoiceDate: new Date().toISOString(),
+        dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days from now
+        status: "draft",
+        subtotal: estimate.subtotal,
+        discount: estimate.discount,
+        taxAmount: estimate.taxAmount,
+        shippingCost: "0",
+        adjustment: "0",
+        total: estimate.total,
+        amountPaid: "0",
+        amountDue: estimate.total,
+        currency: estimate.currency,
+        reference: estimate.reference,
+        terms: estimate.terms,
+        notes: estimate.notes,
+      };
+
+      // Prepare invoice items from estimate items
+      const invoiceItems = items.map(item => ({
+        itemId: null,
+        itemName: item.itemName,
+        description: item.description,
+        quantity: item.quantity,
+        rate: item.rate,
+        discount: item.discount,
+        taxRate: item.taxRate,
+        amount: item.amount,
+      }));
+
+      return apiRequest(`/api/estimates/${params.id}/convert`, {
+        method: "POST",
+        body: JSON.stringify({ invoiceData, invoiceItems }),
+      });
+    },
+    onSuccess: (invoice: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates", params.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({
+        title: "Success",
+        description: `Estimate converted to invoice ${invoice.invoiceNumber}`,
+      });
+      setLocation(`/invoices/${invoice.id}`);
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to convert estimate to invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleConvertToInvoice = () => {
+    if (window.confirm("Are you sure you want to convert this estimate to an invoice? This action cannot be undone.")) {
+      convertMutation.mutate();
+    }
+  };
 
   const handleDownloadPDF = async () => {
     try {
@@ -119,6 +189,26 @@ export default function EstimateDetail() {
             <Download className="mr-2 h-4 w-4" />
             Download PDF
           </Button>
+          {estimate.status !== "converted" && (
+            <Button 
+              onClick={handleConvertToInvoice} 
+              variant="default"
+              disabled={convertMutation.isPending}
+              data-testid="button-convert-to-invoice"
+            >
+              {convertMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Converting...
+                </>
+              ) : (
+                <>
+                  <FileCheck className="mr-2 h-4 w-4" />
+                  Convert to Invoice
+                </>
+              )}
+            </Button>
+          )}
           <Link href={`/estimates/${params.id}/edit`}>
             <Button data-testid="button-edit">
               <Edit className="mr-2 h-4 w-4" />
