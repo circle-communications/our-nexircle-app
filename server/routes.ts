@@ -850,7 +850,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/payments", async (req, res) => {
     try {
       const validatedData = insertPaymentSchema.parse(req.body);
+      
+      // Get the invoice to validate payment amount
+      const invoice = await storage.getInvoice(validatedData.invoiceId);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      
+      const paymentAmount = parseFloat(validatedData.amount);
+      const currentAmountDue = parseFloat(invoice.amountDue || "0");
+      
+      // Validate payment amount
+      if (paymentAmount <= 0) {
+        return res.status(400).json({ error: "Payment amount must be greater than 0" });
+      }
+      
+      if (paymentAmount > currentAmountDue) {
+        return res.status(400).json({ error: "Payment amount cannot exceed amount due" });
+      }
+      
+      // Create the payment
       const payment = await storage.createPayment(validatedData);
+      
+      // Update invoice payment status
+      await storage.updateInvoicePaymentStatus(validatedData.invoiceId);
+      
       res.status(201).json(payment);
     } catch (error) {
       if (error instanceof z.ZodError) {

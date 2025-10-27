@@ -51,6 +51,7 @@ export interface IStorage {
   createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice>;
   updateInvoice(id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined>;
   updateInvoiceStatus(id: string, status: string, amountPaid: string, amountDue: string): Promise<void>;
+  updateInvoicePaymentStatus(invoiceId: string): Promise<void>;
   deleteInvoice(id: string): Promise<boolean>;
   getInvoicesByClient(clientId: string): Promise<Invoice[]>;
   getInvoiceStats(): Promise<{
@@ -287,6 +288,52 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date()
       })
       .where(eq(schema.invoices.id, id));
+  }
+
+  async updateInvoicePaymentStatus(invoiceId: string): Promise<void> {
+    // Get the invoice
+    const invoice = await this.getInvoice(invoiceId);
+    if (!invoice) return;
+
+    // Get all payments for this invoice
+    const payments = await this.getPaymentsByInvoice(invoiceId);
+    
+    // Calculate total paid
+    const totalPaid = payments.reduce((sum, payment) => {
+      return sum + parseFloat(payment.amount);
+    }, 0);
+
+    const invoiceTotal = parseFloat(invoice.total);
+    const amountDue = Math.max(0, invoiceTotal - totalPaid);
+
+    // Determine new status
+    let newStatus: string = invoice.status;
+    
+    if (totalPaid >= invoiceTotal) {
+      // Fully paid
+      newStatus = "paid";
+    } else if (totalPaid > 0) {
+      // Partially paid
+      newStatus = "partially_paid";
+    } else if (invoice.status === "partially_paid" || invoice.status === "paid") {
+      // No payments but was previously marked as paid/partially_paid
+      // Check if it's overdue
+      const dueDate = new Date(invoice.dueDate);
+      const now = new Date();
+      if (now > dueDate) {
+        newStatus = "overdue";
+      } else {
+        newStatus = "sent";
+      }
+    }
+
+    // Update invoice
+    await this.updateInvoiceStatus(
+      invoiceId,
+      newStatus,
+      totalPaid.toFixed(2),
+      amountDue.toFixed(2)
+    );
   }
 
   async deleteInvoice(id: string): Promise<boolean> {
