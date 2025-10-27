@@ -85,6 +85,42 @@ export interface PaymentReceiptData {
   notes?: string;
 }
 
+export interface ExpenseData {
+  expenseId: string;
+  expenseDate: Date;
+  vendor: string;
+  category: string;
+  amount: string;
+  taxAmount: string;
+  total: string;
+  paymentMethod: string;
+  currency: string;
+  reference?: string;
+  description?: string;
+  notes?: string;
+}
+
+export interface DeliveryNoteData {
+  deliveryNoteNumber: string;
+  deliveryDate: Date;
+  client: {
+    name: string;
+    phone?: string;
+    company?: string;
+    deliveryAddress?: string;
+  };
+  items: Array<{
+    itemName: string;
+    description?: string;
+    quantity: string;
+  }>;
+  status: string;
+  driverName?: string;
+  vehicleNumber?: string;
+  specialInstructions?: string;
+  notes?: string;
+}
+
 /**
  * PDF Generator Service
  * Generates professional PDF documents from HTML templates using Puppeteer
@@ -1032,6 +1068,497 @@ export class PdfGeneratorService {
     <div class="footer">
       Thank you for your payment!<br>
       This is an official receipt for your records.<br>
+      Generated on ${this.formatDate(new Date())}
+    </div>
+  </div>
+</body>
+</html>
+    `;
+
+    return this.generatePdfFromHtml(html);
+  }
+
+  /**
+   * Generate Expense PDF
+   */
+  async generateExpensePdf(data: ExpenseData): Promise<Buffer> {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Expense Report ${data.expenseId}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 12px;
+      color: #333;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 40px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding-bottom: 20px;
+      border-bottom: 3px solid #f97316;
+    }
+    .company-name {
+      font-size: 28px;
+      font-weight: bold;
+      color: #f97316;
+      margin-bottom: 8px;
+    }
+    .document-type {
+      font-size: 20px;
+      font-weight: bold;
+      color: #f97316;
+      margin-bottom: 4px;
+    }
+    .expense-id {
+      font-size: 14px;
+      color: #666;
+    }
+    .expense-info {
+      background-color: #fff7ed;
+      border: 2px solid #f97316;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 30px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #fed7aa;
+    }
+    .info-row:last-child {
+      border-bottom: none;
+    }
+    .info-label {
+      font-weight: 600;
+      color: #374151;
+    }
+    .info-value {
+      color: #111827;
+    }
+    .amount-section {
+      background-color: #f97316;
+      color: white;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 30px;
+    }
+    .amount-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+    }
+    .amount-label {
+      font-size: 14px;
+    }
+    .amount-value {
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .total-row {
+      border-top: 2px solid rgba(255, 255, 255, 0.3);
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+    .total-label {
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .total-value {
+      font-size: 24px;
+      font-weight: bold;
+    }
+    .notes-section {
+      margin-bottom: 30px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+    .notes-content {
+      font-size: 11px;
+      color: #6b7280;
+      line-height: 1.6;
+    }
+    .footer {
+      text-align: center;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 10px;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="company-name">SmartInvoice</div>
+      <div class="document-type">EXPENSE REPORT</div>
+      <div class="expense-id">${data.expenseId}</div>
+    </div>
+
+    <!-- Expense Info -->
+    <div class="expense-info">
+      <div class="info-row">
+        <span class="info-label">Vendor:</span>
+        <span class="info-value">${data.vendor}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Category:</span>
+        <span class="info-value">${data.category}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Date:</span>
+        <span class="info-value">${this.formatDate(data.expenseDate)}</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Payment Method:</span>
+        <span class="info-value">${data.paymentMethod}</span>
+      </div>
+      ${data.reference ? `
+        <div class="info-row">
+          <span class="info-label">Reference:</span>
+          <span class="info-value">${data.reference}</span>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- Description -->
+    ${data.description ? `
+      <div class="notes-section">
+        <div class="section-title">Description</div>
+        <div class="notes-content">${data.description}</div>
+      </div>
+    ` : ''}
+
+    <!-- Amount Breakdown -->
+    <div class="amount-section">
+      <div class="amount-row">
+        <span class="amount-label">Amount:</span>
+        <span class="amount-value">${this.formatCurrency(data.amount, data.currency)}</span>
+      </div>
+      <div class="amount-row">
+        <span class="amount-label">Tax Amount:</span>
+        <span class="amount-value">${this.formatCurrency(data.taxAmount, data.currency)}</span>
+      </div>
+      <div class="amount-row total-row">
+        <span class="total-label">Total:</span>
+        <span class="total-value">${this.formatCurrency(data.total, data.currency)}</span>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    ${data.notes ? `
+      <div class="notes-section">
+        <div class="section-title">Additional Notes</div>
+        <div class="notes-content">${data.notes}</div>
+      </div>
+    ` : ''}
+
+    <!-- Footer -->
+    <div class="footer">
+      Official expense record for accounting purposes.<br>
+      Generated on ${this.formatDate(new Date())}
+    </div>
+  </div>
+</body>
+</html>
+    `;
+
+    return this.generatePdfFromHtml(html);
+  }
+
+  /**
+   * Generate Delivery Note PDF
+   */
+  async generateDeliveryNotePdf(data: DeliveryNoteData): Promise<Buffer> {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Delivery Note ${data.deliveryNoteNumber}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 12px;
+      color: #333;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 40px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding-bottom: 20px;
+      border-bottom: 3px solid #8b5cf6;
+    }
+    .company-name {
+      font-size: 28px;
+      font-weight: bold;
+      color: #8b5cf6;
+      margin-bottom: 8px;
+    }
+    .document-type {
+      font-size: 20px;
+      font-weight: bold;
+      color: #8b5cf6;
+      margin-bottom: 4px;
+    }
+    .delivery-number {
+      font-size: 14px;
+      color: #666;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .info-section {
+      background-color: #faf5ff;
+      border: 1px solid #e9d5ff;
+      border-radius: 8px;
+      padding: 15px;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: bold;
+      color: #8b5cf6;
+      margin-bottom: 10px;
+    }
+    .info-row {
+      padding: 4px 0;
+    }
+    .info-label {
+      font-weight: 600;
+      color: #6b7280;
+      font-size: 11px;
+    }
+    .info-value {
+      color: #111827;
+      font-size: 12px;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      background-color: #8b5cf6;
+      color: white;
+    }
+    .items-section {
+      margin-bottom: 30px;
+    }
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    .items-table th {
+      background-color: #8b5cf6;
+      color: white;
+      padding: 12px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .items-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e9d5ff;
+    }
+    .items-table tr:last-child td {
+      border-bottom: none;
+    }
+    .item-name {
+      font-weight: 600;
+      color: #111827;
+    }
+    .item-description {
+      font-size: 10px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .instructions-section {
+      background-color: #fef3c7;
+      border-left: 4px solid #f59e0b;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+    .instructions-title {
+      font-weight: bold;
+      color: #92400e;
+      margin-bottom: 5px;
+    }
+    .instructions-content {
+      color: #78350f;
+      font-size: 11px;
+    }
+    .footer {
+      text-align: center;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 10px;
+      color: #9ca3af;
+    }
+    .signature-section {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px dashed #d1d5db;
+    }
+    .signature-box {
+      display: inline-block;
+      width: 200px;
+      margin-right: 40px;
+    }
+    .signature-line {
+      border-top: 1px solid #000;
+      margin-top: 50px;
+      margin-bottom: 5px;
+    }
+    .signature-label {
+      font-size: 10px;
+      color: #6b7280;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="company-name">SmartInvoice</div>
+      <div class="document-type">DELIVERY NOTE</div>
+      <div class="delivery-number">#${data.deliveryNoteNumber}</div>
+    </div>
+
+    <!-- Info Grid -->
+    <div class="info-grid">
+      <div class="info-section">
+        <div class="section-title">Delivery Information</div>
+        <div class="info-row">
+          <div class="info-label">Date:</div>
+          <div class="info-value">${this.formatDate(data.deliveryDate)}</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Status:</div>
+          <div><span class="status-badge">${data.status}</span></div>
+        </div>
+        ${data.driverName ? `
+          <div class="info-row">
+            <div class="info-label">Driver:</div>
+            <div class="info-value">${data.driverName}</div>
+          </div>
+        ` : ''}
+        ${data.vehicleNumber ? `
+          <div class="info-row">
+            <div class="info-label">Vehicle:</div>
+            <div class="info-value">${data.vehicleNumber}</div>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="info-section">
+        <div class="section-title">Delivery Address</div>
+        <div class="info-row">
+          <div class="info-label">Customer:</div>
+          <div class="info-value">${data.client.name}</div>
+        </div>
+        ${data.client.company ? `
+          <div class="info-row">
+            <div class="info-label">Company:</div>
+            <div class="info-value">${data.client.company}</div>
+          </div>
+        ` : ''}
+        ${data.client.phone ? `
+          <div class="info-row">
+            <div class="info-label">Phone:</div>
+            <div class="info-value">${data.client.phone}</div>
+          </div>
+        ` : ''}
+        ${data.client.deliveryAddress ? `
+          <div class="info-row">
+            <div class="info-label">Address:</div>
+            <div class="info-value">${data.client.deliveryAddress}</div>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+
+    <!-- Special Instructions -->
+    ${data.specialInstructions ? `
+      <div class="instructions-section">
+        <div class="instructions-title">⚠ Special Instructions</div>
+        <div class="instructions-content">${data.specialInstructions}</div>
+      </div>
+    ` : ''}
+
+    <!-- Items Table -->
+    <div class="items-section">
+      <div class="section-title">Items for Delivery</div>
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th style="width: 50%">Item</th>
+            <th style="width: 50%; text-align: center">Quantity</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.items.map(item => `
+            <tr>
+              <td>
+                <div class="item-name">${item.itemName}</div>
+                ${item.description ? `<div class="item-description">${item.description}</div>` : ''}
+              </td>
+              <td style="text-align: center; font-weight: 600">${item.quantity}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Notes -->
+    ${data.notes ? `
+      <div style="margin-bottom: 30px;">
+        <div class="section-title">Additional Notes</div>
+        <div style="font-size: 11px; color: #6b7280; line-height: 1.6;">${data.notes}</div>
+      </div>
+    ` : ''}
+
+    <!-- Signature Section -->
+    <div class="signature-section">
+      <div class="signature-box">
+        <div class="signature-line"></div>
+        <div class="signature-label">Driver Signature</div>
+      </div>
+      <div class="signature-box">
+        <div class="signature-line"></div>
+        <div class="signature-label">Receiver Signature</div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      This delivery note confirms the items listed above.<br>
+      Please sign upon receipt and report any discrepancies immediately.<br>
       Generated on ${this.formatDate(new Date())}
     </div>
   </div>

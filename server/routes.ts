@@ -2151,6 +2151,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate Expense PDF
+  app.post("/api/expenses/:id/generate-pdf", async (req, res) => {
+    try {
+      const expense = await storage.getExpense(req.params.id);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+
+      const expenseData: pdfGeneratorModule.ExpenseData = {
+        expenseId: `EXP-${expense.id.slice(0, 8).toUpperCase()}`,
+        expenseDate: new Date(expense.expenseDate),
+        vendor: expense.vendor,
+        category: expense.category,
+        amount: expense.amount,
+        taxAmount: expense.taxAmount,
+        total: expense.total,
+        paymentMethod: expense.paymentMethod,
+        currency: expense.currency || "USD",
+        reference: expense.reference || undefined,
+        description: expense.description || undefined,
+        notes: expense.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateExpensePdf(expenseData);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="expense-${expense.id.slice(0, 8)}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating expense PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  // Generate Delivery Note PDF
+  app.post("/api/delivery-notes/:id/generate-pdf", async (req, res) => {
+    try {
+      const result = await storage.getDeliveryNoteWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+
+      const { deliveryNote, items } = result;
+
+      const client = await storage.getClient(deliveryNote.clientId);
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const deliveryData: pdfGeneratorModule.DeliveryNoteData = {
+        deliveryNoteNumber: deliveryNote.deliveryNumber,
+        deliveryDate: new Date(deliveryNote.deliveryDate),
+        client: {
+          name: client.name,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          deliveryAddress: deliveryNote.deliveryAddress || client.shippingAddress || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity.toString(),
+        })),
+        status: deliveryNote.status,
+        driverName: deliveryNote.driverName || undefined,
+        vehicleNumber: deliveryNote.vehicleNumber || undefined,
+        specialInstructions: deliveryNote.specialInstructions || undefined,
+        notes: deliveryNote.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateDeliveryNotePdf(deliveryData);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="delivery-${deliveryNote.deliveryNumber}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating delivery note PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
