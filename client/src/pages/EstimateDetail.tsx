@@ -99,8 +99,10 @@ export default function EstimateDetail() {
     },
     onSuccess: (invoice: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
       queryClient.invalidateQueries({ queryKey: ["/api/estimates", params.id] });
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
       toast({
         title: "Success",
         description: `Estimate converted to invoice ${invoice.invoiceNumber}`,
