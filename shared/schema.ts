@@ -259,6 +259,7 @@ export const recurringFrequencyEnum = pgEnum("recurring_frequency", [
 export const recurringInvoices = pgTable("recurring_invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
+  recurringNumber: text("recurring_number").notNull().unique(),
   frequency: recurringFrequencyEnum("frequency").notNull(),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date"),
@@ -271,6 +272,7 @@ export const recurringInvoices = pgTable("recurring_invoices", {
 
 export const insertRecurringInvoiceSchema = createInsertSchema(recurringInvoices).omit({
   id: true,
+  recurringNumber: true,
   createdAt: true,
   updatedAt: true,
 });

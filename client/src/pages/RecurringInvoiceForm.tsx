@@ -122,23 +122,40 @@ export default function RecurringInvoiceForm() {
               <CardTitle>Schedule Settings</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
-              <FormField
-                control={form.control}
-                name="clientId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Client ID *</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder="Enter client ID"
-                        data-testid="input-client-id"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                  control={form.control}
+                  name="clientId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Client ID *</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          placeholder="Enter client ID"
+                          data-testid="input-client-id"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="space-y-2">
+                  <Label htmlFor="recurringNumber">Recurring Invoice Number</Label>
+                  <Input
+                    id="recurringNumber"
+                    value={isEdit && recurringInvoice ? recurringInvoice.recurringNumber : "Auto-generated (YYYYMMDD-XXX)"}
+                    readOnly
+                    disabled
+                    className="bg-muted"
+                    data-testid="input-recurring-number"
+                  />
+                  {!isEdit && (
+                    <p className="text-xs text-muted-foreground">Recurring invoice number will be automatically generated when you save</p>
+                  )}
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <FormField

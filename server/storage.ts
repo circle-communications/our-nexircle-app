@@ -436,8 +436,42 @@ export class DatabaseStorage implements IStorage {
     return { estimate, items };
   }
 
+  private async generateEstimateNumber(): Promise<string> {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const datePrefix = `${year}${month}${day}`;
+    
+    // Find all estimates with today's date prefix
+    const todayEstimates = await db
+      .select({ estimateNumber: schema.estimates.estimateNumber })
+      .from(schema.estimates)
+      .where(sql`${schema.estimates.estimateNumber} LIKE ${`${datePrefix}-%`}`)
+      .orderBy(desc(schema.estimates.estimateNumber));
+    
+    // Extract the highest serial number for today
+    let nextSerial = 1;
+    if (todayEstimates.length > 0) {
+      const lastEstimateNumber = todayEstimates[0].estimateNumber;
+      const serialPart = lastEstimateNumber.split('-')[1];
+      if (serialPart) {
+        nextSerial = parseInt(serialPart, 10) + 1;
+      }
+    }
+    
+    // Format: YYYYMMDD-XXX (e.g., 20251027-001)
+    return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
+  }
+
   async createEstimate(estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate> {
-    const result = await db.insert(schema.estimates).values(estimate).returning();
+    // Auto-generate estimate number if not provided
+    const estimateNumber = estimate.estimateNumber || await this.generateEstimateNumber();
+    
+    const result = await db.insert(schema.estimates).values({
+      ...estimate,
+      estimateNumber,
+    }).returning();
     const createdEstimate = result[0];
 
     const itemsWithEstimateId = items.map(item => ({
@@ -579,8 +613,42 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
+  private async generateRecurringInvoiceNumber(): Promise<string> {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const datePrefix = `${year}${month}${day}`;
+    
+    // Find all recurring invoices with today's date prefix
+    const todayRecurringInvoices = await db
+      .select({ recurringNumber: schema.recurringInvoices.recurringNumber })
+      .from(schema.recurringInvoices)
+      .where(sql`${schema.recurringInvoices.recurringNumber} LIKE ${`${datePrefix}-%`}`)
+      .orderBy(desc(schema.recurringInvoices.recurringNumber));
+    
+    // Extract the highest serial number for today
+    let nextSerial = 1;
+    if (todayRecurringInvoices.length > 0) {
+      const lastRecurringNumber = todayRecurringInvoices[0].recurringNumber;
+      const serialPart = lastRecurringNumber.split('-')[1];
+      if (serialPart) {
+        nextSerial = parseInt(serialPart, 10) + 1;
+      }
+    }
+    
+    // Format: YYYYMMDD-XXX (e.g., 20251027-001)
+    return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
+  }
+
   async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice): Promise<RecurringInvoice> {
-    const result = await db.insert(schema.recurringInvoices).values(recurringInvoice).returning();
+    // Auto-generate recurring invoice number if not provided
+    const recurringNumber = recurringInvoice.recurringNumber || await this.generateRecurringInvoiceNumber();
+    
+    const result = await db.insert(schema.recurringInvoices).values({
+      ...recurringInvoice,
+      recurringNumber,
+    }).returning();
     return result[0];
   }
 
