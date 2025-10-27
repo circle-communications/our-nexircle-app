@@ -93,10 +93,11 @@ export default function EstimateDetail() {
         amount: item.amount,
       }));
 
-      return apiRequest(`/api/estimates/${params.id}/convert`, {
-        method: "POST",
-        body: JSON.stringify({ invoiceData, invoiceItems }),
+      const response = await apiRequest("POST", `/api/estimates/${params.id}/convert`, {
+        invoiceData,
+        invoiceItems,
       });
+      return response.json();
     },
     onSuccess: (invoice: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
