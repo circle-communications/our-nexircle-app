@@ -15,7 +15,7 @@ import { Link, useLocation, useParams } from "wouter";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Client, Item, InsertDeliveryNote, DeliveryNote, DeliveryNoteItem } from "@shared/schema";
 
 interface DeliveryLineItem {
@@ -245,25 +245,27 @@ export default function DeliveryNoteForm() {
     );
   };
 
-  const createDeliveryNoteMutation = useMutation({
+  const saveDeliveryNoteMutation = useMutation({
     mutationFn: async (data: any) => {
-      const url = isEditing ? `/api/delivery-notes/${params.id}` : "/api/delivery-notes";
-      const method = isEditing ? "PUT" : "POST";
-      
-      const response = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to save delivery note");
+      if (isEditing) {
+        const response = await apiRequest("PUT", `/api/delivery-notes/${params.id}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/delivery-notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || "Failed to save delivery note");
+        }
+        return response.json();
       }
-      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes/paginated"] });
       toast({
         title: isEditing ? "Delivery note updated" : "Delivery note created",
         description: `Delivery note ${formData.deliveryNoteNumber} has been ${isEditing ? "updated" : "created"} successfully.`,
@@ -346,9 +348,9 @@ export default function DeliveryNoteForm() {
     }));
 
     if (!isEditing) {
-      createDeliveryNoteMutation.mutate({ ...deliveryNoteData, items: itemsData });
+      saveDeliveryNoteMutation.mutate({ ...deliveryNoteData, items: itemsData });
     } else {
-      createDeliveryNoteMutation.mutate(deliveryNoteData);
+      saveDeliveryNoteMutation.mutate(deliveryNoteData);
     }
   };
 
@@ -364,8 +366,8 @@ export default function DeliveryNoteForm() {
           <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "Create"} Delivery Note</h1>
           <p className="text-muted-foreground">{isEditing ? "Update" : "Create a new"} delivery note for your shipments</p>
         </div>
-        <Button type="submit" disabled={createDeliveryNoteMutation.isPending} data-testid="button-save-delivery-note">
-          {createDeliveryNoteMutation.isPending ? "Saving..." : isEditing ? "Update Delivery Note" : "Create Delivery Note"}
+        <Button type="submit" disabled={saveDeliveryNoteMutation.isPending} data-testid="button-save-delivery-note">
+          {saveDeliveryNoteMutation.isPending ? "Saving..." : isEditing ? "Update Delivery Note" : "Create Delivery Note"}
         </Button>
       </div>
 

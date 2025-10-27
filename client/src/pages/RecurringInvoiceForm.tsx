@@ -11,11 +11,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Client, Item, InsertRecurringInvoice } from "@shared/schema";
 
 interface LineItem {
@@ -33,6 +33,9 @@ interface LineItem {
 export default function RecurringInvoiceForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const recurringInvoiceId = params.id;
+  const isEditMode = !!recurringInvoiceId;
   
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
@@ -40,6 +43,11 @@ export default function RecurringInvoiceForm() {
 
   const { data: items = [] } = useQuery<Item[]>({
     queryKey: ["/api/items"],
+  });
+
+  const { data: existingRecurringInvoice } = useQuery({
+    queryKey: ["/api/recurring-invoices", recurringInvoiceId],
+    enabled: isEditMode,
   });
 
   const [lineItems, setLineItems] = useState<LineItem[]>([
@@ -60,6 +68,39 @@ export default function RecurringInvoiceForm() {
     terms: "",
     reference: "",
   });
+
+  useEffect(() => {
+    if (existingRecurringInvoice && isEditMode) {
+      setFormData({
+        clientId: existingRecurringInvoice.clientId,
+        frequency: existingRecurringInvoice.frequency,
+        startDate: new Date(existingRecurringInvoice.startDate).toISOString().split("T")[0],
+        nextInvoiceDate: new Date(existingRecurringInvoice.nextInvoiceDate).toISOString().split("T")[0],
+        endDate: existingRecurringInvoice.endDate ? new Date(existingRecurringInvoice.endDate).toISOString().split("T")[0] : "",
+        isActive: existingRecurringInvoice.isActive,
+        discount: parseFloat(existingRecurringInvoice.discount || "0"),
+        shippingCost: parseFloat(existingRecurringInvoice.shippingCost || "0"),
+        adjustment: parseFloat(existingRecurringInvoice.adjustment || "0"),
+        notes: existingRecurringInvoice.notes || "",
+        terms: existingRecurringInvoice.terms || "",
+        reference: existingRecurringInvoice.reference || "",
+      });
+      
+      if (existingRecurringInvoice.items && existingRecurringInvoice.items.length > 0) {
+        setLineItems(existingRecurringInvoice.items.map((item: any, index: number) => ({
+          id: item.id || String(index + 1),
+          itemId: item.itemId || "",
+          itemName: item.itemName || "",
+          description: item.description || "",
+          quantity: parseFloat(item.quantity || "1"),
+          rate: parseFloat(item.rate || "0"),
+          discount: parseFloat(item.discount || "0"),
+          taxRate: parseFloat(item.taxRate || "0"),
+          amount: parseFloat(item.amount || "0"),
+        })));
+      }
+    }
+  }, [existingRecurringInvoice, isEditMode]);
 
   const addLineItem = () => {
     setLineItems([
@@ -122,32 +163,37 @@ export default function RecurringInvoiceForm() {
   
   const total = taxableAmount + taxAmount;
 
-  const createRecurringInvoiceMutation = useMutation({
+  const saveRecurringInvoiceMutation = useMutation({
     mutationFn: async (data: any) => {
-      const response = await fetch("/api/recurring-invoices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to create recurring invoice");
+      if (isEditMode) {
+        const response = await apiRequest("PUT", `/api/recurring-invoices/${recurringInvoiceId}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/recurring-invoices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || "Failed to create recurring invoice");
+        }
+        return response.json();
       }
-      return response.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
       queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
       toast({
-        title: "Recurring invoice created",
-        description: `Recurring invoice ${data.recurringNumber} has been created successfully.`,
+        title: isEditMode ? "Recurring invoice updated" : "Recurring invoice created",
+        description: `Recurring invoice ${data.recurringNumber} has been ${isEditMode ? "updated" : "created"} successfully.`,
       });
       setLocation("/recurring-invoices");
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create recurring invoice. Please try again.",
+        description: error.message || `Failed to ${isEditMode ? "update" : "create"} recurring invoice. Please try again.`,
         variant: "destructive",
       });
     },
@@ -208,7 +254,7 @@ export default function RecurringInvoiceForm() {
         amount: item.amount.toFixed(2),
       }));
 
-    createRecurringInvoiceMutation.mutate({
+    saveRecurringInvoiceMutation.mutate({
       ...recurringInvoiceData,
       items: recurringInvoiceItems,
     });
@@ -223,8 +269,8 @@ export default function RecurringInvoiceForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">New Recurring Invoice</h1>
-          <p className="text-muted-foreground">Set up automatic invoice generation at regular intervals</p>
+          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Recurring Invoice" : "New Recurring Invoice"}</h1>
+          <p className="text-muted-foreground">{isEditMode ? "Update recurring invoice template" : "Set up automatic invoice generation at regular intervals"}</p>
         </div>
       </div>
 
@@ -566,10 +612,10 @@ export default function RecurringInvoiceForm() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={createRecurringInvoiceMutation.isPending}
+                disabled={saveRecurringInvoiceMutation.isPending}
                 data-testid="button-save"
               >
-                {createRecurringInvoiceMutation.isPending ? "Creating..." : "Create Recurring Invoice"}
+                {saveRecurringInvoiceMutation.isPending ? (isEditMode ? "Updating..." : "Creating...") : (isEditMode ? "Update Recurring Invoice" : "Create Recurring Invoice")}
               </Button>
               <Button
                 type="button"

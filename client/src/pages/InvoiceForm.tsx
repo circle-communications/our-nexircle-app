@@ -11,11 +11,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Client, Item, InsertInvoice } from "@shared/schema";
 
 interface LineItem {
@@ -33,6 +33,9 @@ interface LineItem {
 export default function InvoiceForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const invoiceId = params.id;
+  const isEditMode = !!invoiceId;
   
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
@@ -40,6 +43,11 @@ export default function InvoiceForm() {
 
   const { data: items = [] } = useQuery<Item[]>({
     queryKey: ["/api/items"],
+  });
+
+  const { data: existingInvoice, isLoading: isLoadingInvoice } = useQuery({
+    queryKey: ["/api/invoices", invoiceId],
+    enabled: isEditMode,
   });
 
   const [lineItems, setLineItems] = useState<LineItem[]>([
@@ -56,6 +64,35 @@ export default function InvoiceForm() {
     notes: "",
     terms: "",
   });
+
+  useEffect(() => {
+    if (existingInvoice && isEditMode) {
+      setFormData({
+        clientId: existingInvoice.clientId,
+        invoiceDate: new Date(existingInvoice.invoiceDate).toISOString().split("T")[0],
+        dueDate: new Date(existingInvoice.dueDate).toISOString().split("T")[0],
+        discount: parseFloat(existingInvoice.discount || "0"),
+        shippingCost: parseFloat(existingInvoice.shippingCost || "0"),
+        adjustment: parseFloat(existingInvoice.adjustment || "0"),
+        notes: existingInvoice.notes || "",
+        terms: existingInvoice.terms || "",
+      });
+      
+      if (existingInvoice.items && existingInvoice.items.length > 0) {
+        setLineItems(existingInvoice.items.map((item: any, index: number) => ({
+          id: item.id || String(index + 1),
+          itemId: item.itemId || "",
+          itemName: item.itemName || "",
+          description: item.description || "",
+          quantity: parseFloat(item.quantity || "1"),
+          rate: parseFloat(item.rate || "0"),
+          discount: parseFloat(item.discount || "0"),
+          taxRate: parseFloat(item.taxRate || "0"),
+          amount: parseFloat(item.amount || "0"),
+        })));
+      }
+    }
+  }, [existingInvoice, isEditMode]);
 
   const addLineItem = () => {
     setLineItems([
@@ -119,32 +156,38 @@ export default function InvoiceForm() {
   const total = taxableAmount + taxAmount;
   const amountDue = total;
 
-  const createInvoiceMutation = useMutation({
+  const saveInvoiceMutation = useMutation({
     mutationFn: async (data: any) => {
-      const response = await fetch("/api/invoices", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to create invoice");
+      if (isEditMode) {
+        const response = await apiRequest("PUT", `/api/invoices/${invoiceId}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/invoices", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || "Failed to create invoice");
+        }
+        return response.json();
       }
-      return response.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
-        title: "Invoice created",
-        description: `Invoice ${data.invoiceNumber} has been created successfully.`,
+        title: isEditMode ? "Invoice updated" : "Invoice created",
+        description: `Invoice ${data.invoiceNumber} has been ${isEditMode ? "updated" : "created"} successfully.`,
       });
       setLocation("/invoices");
     },
     onError: (error: Error) => {
       toast({
         title: "Error",
-        description: error.message || "Failed to create invoice. Please try again.",
+        description: error.message || `Failed to ${isEditMode ? "update" : "create"} invoice. Please try again.`,
         variant: "destructive",
       });
     },
@@ -205,7 +248,7 @@ export default function InvoiceForm() {
         amount: item.amount.toFixed(2),
       }));
 
-    createInvoiceMutation.mutate({
+    saveInvoiceMutation.mutate({
       ...invoiceData,
       items: invoiceItems,
     });
@@ -220,8 +263,8 @@ export default function InvoiceForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">New Invoice</h1>
-          <p className="text-muted-foreground">Create a new invoice for your client</p>
+          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Invoice" : "New Invoice"}</h1>
+          <p className="text-muted-foreground">{isEditMode ? "Update invoice details" : "Create a new invoice for your client"}</p>
         </div>
       </div>
 

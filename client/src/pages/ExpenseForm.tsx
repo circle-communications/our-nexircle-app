@@ -11,16 +11,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { InsertExpense } from "@shared/schema";
 
 export default function ExpenseForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const expenseId = params.id;
+  const isEditMode = !!expenseId;
+
   const [formData, setFormData] = useState<InsertExpense>({
     category: "",
     vendor: "",
@@ -31,29 +35,54 @@ export default function ExpenseForm() {
     attachment: "",
   });
 
-  const createExpenseMutation = useMutation({
-    mutationFn: async (data: InsertExpense) => {
-      const response = await fetch("/api/expenses", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+  const { data: existingExpense } = useQuery({
+    queryKey: ["/api/expenses", expenseId],
+    enabled: isEditMode,
+  });
+
+  useEffect(() => {
+    if (existingExpense && isEditMode) {
+      setFormData({
+        category: existingExpense.category,
+        vendor: existingExpense.vendor,
+        amount: existingExpense.amount,
+        expenseDate: new Date(existingExpense.expenseDate),
+        description: existingExpense.description || "",
+        billNumber: existingExpense.billNumber || "",
+        attachment: existingExpense.attachment || "",
       });
-      if (!response.ok) throw new Error("Failed to create expense");
-      return response.json();
+    }
+  }, [existingExpense, isEditMode]);
+
+  const saveExpenseMutation = useMutation({
+    mutationFn: async (data: InsertExpense) => {
+      if (isEditMode) {
+        const response = await apiRequest("PUT", `/api/expenses/${expenseId}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/expenses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) throw new Error("Failed to create expense");
+        return response.json();
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses/paginated"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
-        title: "Expense recorded",
-        description: "Expense has been successfully added to your records.",
+        title: isEditMode ? "Expense updated" : "Expense recorded",
+        description: isEditMode ? "Expense has been updated successfully." : "Expense has been successfully added to your records.",
       });
       setLocation("/expenses");
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to record expense. Please try again.",
+        description: `Failed to ${isEditMode ? "update" : "record"} expense. Please try again.`,
         variant: "destructive",
       });
     },
@@ -61,7 +90,7 @@ export default function ExpenseForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createExpenseMutation.mutate(formData);
+    saveExpenseMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -78,8 +107,8 @@ export default function ExpenseForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">Record Expense</h1>
-          <p className="text-muted-foreground">Add a new business expense to your records</p>
+          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Expense" : "Record Expense"}</h1>
+          <p className="text-muted-foreground">{isEditMode ? "Update expense details" : "Add a new business expense to your records"}</p>
         </div>
       </div>
 

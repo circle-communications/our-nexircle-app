@@ -11,16 +11,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { InsertPayment, Invoice } from "@shared/schema";
 
 export default function PaymentForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const paymentId = params.id;
+  const isEditMode = !!paymentId;
+
   const [formData, setFormData] = useState<InsertPayment>({
     invoiceId: "",
     amount: "0.00",
@@ -34,34 +38,58 @@ export default function PaymentForm() {
     queryKey: ["/api/invoices"],
   });
 
+  const { data: existingPayment } = useQuery({
+    queryKey: ["/api/payments", paymentId],
+    enabled: isEditMode,
+  });
+
+  useEffect(() => {
+    if (existingPayment && isEditMode) {
+      setFormData({
+        invoiceId: existingPayment.invoiceId,
+        amount: existingPayment.amount,
+        paymentDate: new Date(existingPayment.paymentDate),
+        paymentMethod: existingPayment.paymentMethod,
+        reference: existingPayment.reference || "",
+        notes: existingPayment.notes || "",
+      });
+    }
+  }, [existingPayment, isEditMode]);
+
   const unpaidInvoices = invoices.filter(inv => 
     inv.status !== 'paid' && inv.status !== 'cancelled'
   );
 
-  const createPaymentMutation = useMutation({
+  const savePaymentMutation = useMutation({
     mutationFn: async (data: InsertPayment) => {
-      const response = await fetch("/api/payments", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw new Error("Failed to record payment");
-      return response.json();
+      if (isEditMode) {
+        const response = await apiRequest("PUT", `/api/payments/${paymentId}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/payments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) throw new Error("Failed to record payment");
+        return response.json();
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/payments/paginated"] });
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/stats"] });
       toast({
-        title: "Payment recorded",
-        description: "Payment has been successfully recorded and invoice status updated.",
+        title: isEditMode ? "Payment updated" : "Payment recorded",
+        description: isEditMode ? "Payment has been updated successfully." : "Payment has been successfully recorded and invoice status updated.",
       });
       setLocation("/payments");
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to record payment. Please try again.",
+        description: `Failed to ${isEditMode ? "update" : "record"} payment. Please try again.`,
         variant: "destructive",
       });
     },
@@ -69,7 +97,7 @@ export default function PaymentForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createPaymentMutation.mutate(formData);
+    savePaymentMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -88,8 +116,8 @@ export default function PaymentForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">Record Payment</h1>
-          <p className="text-muted-foreground">Record a payment received from a client</p>
+          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Payment" : "Record Payment"}</h1>
+          <p className="text-muted-foreground">{isEditMode ? "Update payment details" : "Record a payment received from a client"}</p>
         </div>
       </div>
 

@@ -11,11 +11,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Client, Item, InsertEstimate } from "@shared/schema";
 
 interface LineItem {
@@ -33,6 +33,9 @@ interface LineItem {
 export default function EstimateForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const estimateId = params.id;
+  const isEditMode = !!estimateId;
   
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
@@ -40,6 +43,11 @@ export default function EstimateForm() {
 
   const { data: items = [] } = useQuery<Item[]>({
     queryKey: ["/api/items"],
+  });
+
+  const { data: existingEstimate, isLoading: isLoadingEstimate } = useQuery({
+    queryKey: ["/api/estimates", estimateId],
+    enabled: isEditMode,
   });
 
   const [lineItems, setLineItems] = useState<LineItem[]>([
@@ -54,6 +62,33 @@ export default function EstimateForm() {
     notes: "",
     terms: "",
   });
+
+  useEffect(() => {
+    if (existingEstimate && isEditMode) {
+      setFormData({
+        clientId: existingEstimate.clientId,
+        estimateDate: new Date(existingEstimate.estimateDate).toISOString().split("T")[0],
+        validUntil: new Date(existingEstimate.validUntil).toISOString().split("T")[0],
+        discount: parseFloat(existingEstimate.discount || "0"),
+        notes: existingEstimate.notes || "",
+        terms: existingEstimate.terms || "",
+      });
+      
+      if (existingEstimate.items && existingEstimate.items.length > 0) {
+        setLineItems(existingEstimate.items.map((item: any, index: number) => ({
+          id: item.id || String(index + 1),
+          itemId: item.itemId || "",
+          itemName: item.itemName || "",
+          description: item.description || "",
+          quantity: parseFloat(item.quantity || "1"),
+          rate: parseFloat(item.rate || "0"),
+          discount: parseFloat(item.discount || "0"),
+          taxRate: parseFloat(item.taxRate || "0"),
+          amount: parseFloat(item.amount || "0"),
+        })));
+      }
+    }
+  }, [existingEstimate, isEditMode]);
 
   const addLineItem = () => {
     setLineItems([
@@ -116,24 +151,30 @@ export default function EstimateForm() {
   
   const total = taxableAmount + taxAmount;
 
-  const createEstimateMutation = useMutation({
+  const saveEstimateMutation = useMutation({
     mutationFn: async (data: any) => {
-      const response = await fetch("/api/estimates", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Failed to create estimate");
+      if (isEditMode) {
+        const response = await apiRequest("PUT", `/api/estimates/${estimateId}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/estimates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || "Failed to create estimate");
+        }
+        return response.json();
       }
-      return response.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
       toast({
-        title: "Estimate created",
-        description: `Estimate ${data.estimateNumber} has been created successfully.`,
+        title: isEditMode ? "Estimate updated" : "Estimate created",
+        description: `Estimate ${data.estimateNumber} has been ${isEditMode ? "updated" : "created"} successfully.`,
       });
       setLocation("/estimates");
     },
@@ -196,7 +237,7 @@ export default function EstimateForm() {
         amount: item.amount.toFixed(2),
       }));
 
-    createEstimateMutation.mutate({
+    saveEstimateMutation.mutate({
       ...estimateData,
       items: estimateItems,
     });
@@ -211,8 +252,8 @@ export default function EstimateForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">New Estimate</h1>
-          <p className="text-muted-foreground">Create a new estimate for your client</p>
+          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Estimate" : "New Estimate"}</h1>
+          <p className="text-muted-foreground">{isEditMode ? "Update estimate details" : "Create a new estimate for your client"}</p>
         </div>
       </div>
 
@@ -461,8 +502,8 @@ export default function EstimateForm() {
             </Card>
 
             <div className="flex flex-col gap-3">
-              <Button type="submit" className="w-full" disabled={createEstimateMutation.isPending} data-testid="button-save-estimate">
-                {createEstimateMutation.isPending ? "Creating..." : "Save Estimate"}
+              <Button type="submit" className="w-full" disabled={saveEstimateMutation.isPending} data-testid="button-save-estimate">
+                {saveEstimateMutation.isPending ? (isEditMode ? "Updating..." : "Creating...") : (isEditMode ? "Update Estimate" : "Save Estimate")}
               </Button>
               <Link href="/estimates">
                 <Button variant="ghost" className="w-full" type="button" data-testid="button-cancel">
