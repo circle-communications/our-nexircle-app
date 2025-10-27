@@ -554,8 +554,8 @@ export default function InvoiceForm() {
             </Card>
 
             <div className="flex flex-col gap-3">
-              <Button type="submit" className="w-full" disabled={createInvoiceMutation.isPending} data-testid="button-save-invoice">
-                {createInvoiceMutation.isPending ? "Creating..." : "Save Invoice"}
+              <Button type="submit" className="w-full" disabled={saveInvoiceMutation.isPending} data-testid="button-save-invoice">
+                {saveInvoiceMutation.isPending ? (isEditMode ? "Updating..." : "Creating...") : (isEditMode ? "Update Invoice" : "Save Invoice")}
               </Button>
               <Link href="/invoices">
                 <Button variant="ghost" className="w-full" type="button" data-testid="button-cancel">
