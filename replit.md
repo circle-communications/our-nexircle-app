@@ -26,9 +26,10 @@ Preferred communication style: Simple, everyday language.
 - **Recurring Invoices:** Production-ready implementation with full validation, transactional writes, and cache management. Stores complete invoice template data, supports auto-generated recurring numbers, and integrates with the frontend for creation and display.
 - **Estimate to Invoice Conversion:** One-click conversion API endpoint (`/api/estimates/:id/convert`) to create invoices from estimates, updating estimate status and linking to the new invoice. Frontend implementation supports confirmation, data auto-population, and cache invalidation.
 - **PDF Generation & Document Management:**
-    - **Core Service:** Puppeteer for HTML-to-PDF conversion, professional HTML templates with company branding, QR codes, currency/date formatting. Supports Invoice, Estimate, and Payment Receipt types with distinct themes.
-    - **API Endpoints:** `POST /api/invoices/:id/generate-pdf`, `POST /api/estimates/:id/generate-pdf`, `POST /api/payments/:id/generate-receipt-pdf` for generation and download.
-    - **Frontend:** "Download PDF" buttons with loading states and toast notifications.
+    - **Core Service:** Puppeteer for HTML-to-PDF conversion, professional HTML templates with company branding, QR codes, currency/date formatting. Supports Invoice, Estimate, Payment Receipt, Expense Report, and Delivery Note types with distinct themes.
+    - **API Endpoints:** `POST /api/invoices/:id/generate-pdf`, `POST /api/estimates/:id/generate-pdf`, `POST /api/payments/:id/generate-receipt-pdf`, `POST /api/expenses/:id/generate-pdf`, `POST /api/delivery-notes/:id/generate-pdf` for generation and download.
+    - **Frontend:** "Download PDF" buttons with loading states and toast notifications on Invoice, Estimate, Payment, Expense, and Delivery Note detail pages.
+    - **Phase 2 Roadmap:** Email delivery, WhatsApp integration, cloud storage, document manager, and mobile capture capabilities.
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.
