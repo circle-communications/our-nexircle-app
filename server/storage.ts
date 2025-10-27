@@ -258,8 +258,42 @@ export class DatabaseStorage implements IStorage {
     return { invoice, items, client: client || null };
   }
 
+  private async generateInvoiceNumber(): Promise<string> {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const datePrefix = `${year}${month}${day}`;
+    
+    // Find all invoices with today's date prefix
+    const todayInvoices = await db
+      .select({ invoiceNumber: schema.invoices.invoiceNumber })
+      .from(schema.invoices)
+      .where(sql`${schema.invoices.invoiceNumber} LIKE ${`${datePrefix}-%`}`)
+      .orderBy(desc(schema.invoices.invoiceNumber));
+    
+    // Extract the highest serial number for today
+    let nextSerial = 1;
+    if (todayInvoices.length > 0) {
+      const lastInvoiceNumber = todayInvoices[0].invoiceNumber;
+      const serialPart = lastInvoiceNumber.split('-')[1];
+      if (serialPart) {
+        nextSerial = parseInt(serialPart, 10) + 1;
+      }
+    }
+    
+    // Format: YYYYMMDD-XXX (e.g., 20251027-001)
+    return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
+  }
+
   async createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice> {
-    const result = await db.insert(schema.invoices).values(invoice).returning();
+    // Auto-generate invoice number if not provided
+    const invoiceNumber = invoice.invoiceNumber || await this.generateInvoiceNumber();
+    
+    const result = await db.insert(schema.invoices).values({
+      ...invoice,
+      invoiceNumber,
+    }).returning();
     const createdInvoice = result[0];
 
     const itemsWithInvoiceId = items.map(item => ({
