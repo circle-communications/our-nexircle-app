@@ -91,6 +91,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/clients/stats", async (req, res) => {
+    try {
+      const stats = await storage.getClientStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch client stats" });
+    }
+  });
+
   app.get("/api/clients/:id", async (req, res) => {
     try {
       const client = await storage.getClient(req.params.id);
@@ -227,6 +236,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Export error:', error);
       res.status(500).json({ error: "Failed to export items" });
+    }
+  });
+
+  app.get("/api/items/stats", async (req, res) => {
+    try {
+      const stats = await storage.getItemStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch item stats" });
     }
   });
 
@@ -602,6 +620,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/estimates/stats", async (req, res) => {
+    try {
+      const stats = await storage.getEstimateStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch estimate stats" });
+    }
+  });
+
   app.get("/api/estimates/:id", async (req, res) => {
     try {
       const estimateWithItems = await storage.getEstimateWithItems(req.params.id);
@@ -886,6 +913,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Validation failed", details: error.errors });
       }
       res.status(500).json({ error: "Failed to create payment" });
+    }
+  });
+
+  app.get("/api/payments/stats", async (req, res) => {
+    try {
+      const stats = await storage.getPaymentStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payment stats" });
     }
   });
 
@@ -1385,6 +1421,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/recurring-invoices/stats", async (req, res) => {
+    try {
+      const stats = await storage.getRecurringInvoiceStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recurring invoice stats" });
+    }
+  });
+
   app.get("/api/recurring-invoices/:id", async (req, res) => {
     try {
       const result = await storage.getRecurringInvoiceWithItems(req.params.id);
@@ -1508,6 +1553,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       else res.status(400).json({ error: 'Invalid format' });
     } catch (error) {
       res.status(500).json({ error: "Failed to export delivery notes" });
+    }
+  });
+
+  app.get("/api/delivery-notes/stats", async (req, res) => {
+    try {
+      const stats = await storage.getDeliveryNoteStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery note stats" });
     }
   });
 
