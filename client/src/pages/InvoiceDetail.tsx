@@ -10,6 +10,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 import RecordPayment from "@/components/RecordPayment";
 import type { Payment } from "@shared/schema";
+import { useState } from "react";
 
 interface InvoiceWithItems {
   invoice: {
@@ -55,6 +56,7 @@ interface InvoiceWithItems {
 export default function InvoiceDetail() {
   const params = useParams();
   const { toast } = useToast();
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const { data, isLoading } = useQuery<InvoiceWithItems>({
     queryKey: ["/api/invoices", params.id],
@@ -66,6 +68,7 @@ export default function InvoiceDetail() {
 
   const handleDownloadPDF = async () => {
     try {
+      setIsDownloadingPDF(true);
       const response = await fetch(`/api/invoices/${params.id}/generate-pdf`, {
         method: "POST",
         credentials: "include",
@@ -94,6 +97,8 @@ export default function InvoiceDetail() {
         description: "Failed to generate PDF. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setIsDownloadingPDF(false);
     }
   };
 
@@ -140,8 +145,12 @@ export default function InvoiceDetail() {
           {parseFloat(invoice.amountDue) > 0 && (
             <RecordPayment invoice={invoice} />
           )}
-          <Button onClick={handleDownloadPDF} variant="outline">
-            <Download className="mr-2 h-4 w-4" />
+          <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
+            {isDownloadingPDF ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
             Download PDF
           </Button>
           <Link href={`/invoices/${params.id}/edit`}>
