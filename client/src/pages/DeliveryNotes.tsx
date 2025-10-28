@@ -188,24 +188,53 @@ export default function DeliveryNotes() {
       label: "Actions",
       align: "center",
       width: "80px",
-      render: (_, row) => (
-        <RowActionsDropdown
-          actions={[
-            createEditAction(() => setLocation(`/delivery-notes/${row.id}/edit`)),
-            createDeleteAction(() => deleteMutation.mutate(row.id), "delivery note"),
-            ...(row.status === "pending" ? [
-              createStatusChangeAction("Mark as In Transit", () => 
-                statusChangeMutation.mutate({ id: row.id, status: "in_transit" })
-              ),
-            ] : row.status === "in_transit" ? [
-              createStatusChangeAction("Mark as Delivered", () => 
-                statusChangeMutation.mutate({ id: row.id, status: "delivered" })
-              ),
-            ] : []),
-          ]}
-          rowId={row.id}
-        />
-      ),
+      render: (_, row) => {
+        const statusActions = [];
+        
+        // Add status change options based on current status
+        if (row.status === "draft") {
+          statusActions.push(
+            createStatusChangeAction("Mark as Dispatched", () => 
+              statusChangeMutation.mutate({ id: row.id, status: "dispatched" })
+            )
+          );
+        } else if (row.status === "dispatched") {
+          statusActions.push(
+            createStatusChangeAction("Mark as Out for Delivery", () => 
+              statusChangeMutation.mutate({ id: row.id, status: "out_for_delivery" })
+            )
+          );
+        } else if (row.status === "out_for_delivery") {
+          statusActions.push(
+            createStatusChangeAction("Mark as Delivered", () => 
+              statusChangeMutation.mutate({ id: row.id, status: "delivered" })
+            ),
+            createStatusChangeAction("Mark as Returned", () => 
+              statusChangeMutation.mutate({ id: row.id, status: "returned" })
+            )
+          );
+        }
+        
+        // Add cancel option for non-final statuses
+        if (!["delivered", "returned", "cancelled"].includes(row.status)) {
+          statusActions.push(
+            createStatusChangeAction("Cancel Delivery", () => 
+              statusChangeMutation.mutate({ id: row.id, status: "cancelled" })
+            )
+          );
+        }
+        
+        return (
+          <RowActionsDropdown
+            actions={[
+              createEditAction(() => setLocation(`/delivery-notes/${row.id}/edit`)),
+              ...statusActions,
+              createDeleteAction(() => deleteMutation.mutate(row.id), "delivery note"),
+            ]}
+            rowId={row.id}
+          />
+        );
+      },
     },
   ];
 
