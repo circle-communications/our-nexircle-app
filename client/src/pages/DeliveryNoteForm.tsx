@@ -452,18 +452,13 @@ export default function DeliveryNoteForm() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="assignedTo">Assign Driver/Delivery Rep</Label>
-                  <Select value={formData.assignedTo} onValueChange={(value) => setFormData({ ...formData, assignedTo: value })}>
-                    <SelectTrigger id="assignedTo" data-testid="select-driver">
-                      <SelectValue placeholder="Select driver" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {users.map((user: any) => (
-                        <SelectItem key={user.id} value={user.id}>
-                          {user.username}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Input
+                    id="assignedTo"
+                    value={formData.assignedTo}
+                    onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
+                    placeholder="Enter driver name"
+                    data-testid="input-driver"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="warehouseId">Warehouse</Label>
