@@ -27,6 +27,8 @@ export default function Settings() {
     zipCode: "",
     country: "USA",
     taxId: "",
+    logo: "",
+    colors: "",
   });
 
   // Fetch company settings
@@ -48,6 +50,8 @@ export default function Settings() {
         zipCode: settings.zipCode || "",
         country: settings.country || "USA",
         taxId: settings.taxId || "",
+        logo: settings.logo || "",
+        colors: settings.colors || "",
       });
     }
   }, [settings]);
@@ -125,10 +129,39 @@ export default function Settings() {
                     <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-primary/10 text-primary border-2 border-dashed">
                       <Building2 className="w-12 h-12" />
                     </div>
-                    <Button type="button" variant="outline" data-testid="button-upload-logo">
-                      Upload Logo
-                    </Button>
+                    <div className="flex-1 space-y-2">
+                      <Button type="button" variant="outline" data-testid="button-upload-logo" disabled>
+                        Upload Logo (Coming Soon)
+                      </Button>
+                      <Input
+                        id="logo"
+                        placeholder="Logo URL (optional)"
+                        value={companyData.logo}
+                        onChange={(e) => setCompanyData({ ...companyData, logo: e.target.value })}
+                        data-testid="input-company-logo"
+                        disabled={isLoading}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        For now, enter a logo URL. File upload coming in Phase 2.
+                      </p>
+                    </div>
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="colors">Brand Colors (JSON)</Label>
+                  <Textarea
+                    id="colors"
+                    placeholder='{"primary": "#3b82f6", "secondary": "#8b5cf6"}'
+                    value={companyData.colors}
+                    onChange={(e) => setCompanyData({ ...companyData, colors: e.target.value })}
+                    rows={2}
+                    data-testid="input-company-colors"
+                    disabled={isLoading}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Enter brand colors in JSON format. Color picker UI coming in Phase 2.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
