@@ -122,6 +122,27 @@ export default function Invoices() {
     },
   });
 
+  const statusChangeMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      await apiRequest("PATCH", `/api/invoices/${id}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({
+        title: "Success",
+        description: "Invoice status updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update invoice status",
+        variant: "destructive",
+      });
+    },
+  });
+
   const columns: ColumnDef<InvoiceRow>[] = [
     {
       key: "invoiceNumber",
@@ -205,14 +226,14 @@ export default function Invoices() {
             createEditAction(() => setLocation(`/invoices/${row.id}/edit`)),
             createDeleteAction(() => deleteMutation.mutate(row.id), "invoice"),
             ...(row.status === "draft" ? [
-              createStatusChangeAction("Mark as Sent", () => {
-                // TODO: Implement status change
-              }),
+              createStatusChangeAction("Mark as Sent", () => 
+                statusChangeMutation.mutate({ id: row.id, status: "sent" })
+              ),
             ] : []),
             ...(row.status === "sent" ? [
-              createStatusChangeAction("Mark as Paid", () => {
-                // TODO: Implement status change
-              }),
+              createStatusChangeAction("Mark as Paid", () => 
+                statusChangeMutation.mutate({ id: row.id, status: "paid" })
+              ),
             ] : []),
           ]}
           rowId={row.id}
