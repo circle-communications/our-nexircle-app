@@ -8,6 +8,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
 interface EstimateWithItems {
   estimate: {
@@ -50,6 +51,7 @@ export default function EstimateDetail() {
   const params = useParams();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const { data, isLoading } = useQuery<EstimateWithItems>({
     queryKey: ["/api/estimates", params.id],
@@ -126,6 +128,7 @@ export default function EstimateDetail() {
 
   const handleDownloadPDF = async () => {
     try {
+      setIsDownloadingPDF(true);
       const response = await fetch(`/api/estimates/${params.id}/generate-pdf`, {
         method: "POST",
         credentials: "include",
@@ -154,6 +157,8 @@ export default function EstimateDetail() {
         description: "Failed to generate PDF. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setIsDownloadingPDF(false);
     }
   };
 
@@ -197,8 +202,12 @@ export default function EstimateDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={handleDownloadPDF} variant="outline" data-testid="button-download-pdf">
-            <Download className="mr-2 h-4 w-4" />
+          <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
+            {isDownloadingPDF ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
             Download PDF
           </Button>
           {estimate.status !== "converted" && (
