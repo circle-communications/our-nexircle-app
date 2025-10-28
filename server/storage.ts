@@ -25,7 +25,8 @@ import type {
   SavedView, InsertSavedView,
   SmartFilter, InsertSmartFilter,
   RoleAssignment, InsertRoleAssignment,
-  AuditLog, InsertAuditLog
+  AuditLog, InsertAuditLog,
+  CompanySettings, UpdateCompanySettings
 } from "@shared/schema";
 import type { PaginationQuery } from "./services/pagination";
 
@@ -199,6 +200,10 @@ export interface IStorage {
   logAudit(log: InsertAuditLog): Promise<AuditLog>;
   getAuditLogs(userId?: string, module?: string, limit?: number): Promise<AuditLog[]>;
   
+  // Company Settings
+  getCompanySettings(): Promise<CompanySettings | undefined>;
+  updateCompanySettings(settings: UpdateCompanySettings): Promise<CompanySettings>;
+
   // Bulk Operations
   bulkDeleteInvoices(ids: string[]): Promise<number>;
   bulkDeleteEstimates(ids: string[]): Promise<number>;
@@ -1879,6 +1884,46 @@ export class DatabaseStorage implements IStorage {
     if (ids.length === 0) return 0;
     const result = await db.delete(schema.expenses).where(inArray(schema.expenses.id, ids)).returning();
     return result.length;
+  }
+
+  // Company Settings Methods
+  async getCompanySettings(): Promise<CompanySettings | undefined> {
+    const result = await db.select().from(schema.companySettings).limit(1);
+    return result[0];
+  }
+
+  async updateCompanySettings(settings: UpdateCompanySettings): Promise<CompanySettings> {
+    // Check if settings already exist
+    const existing = await this.getCompanySettings();
+    
+    if (existing) {
+      // Update existing settings
+      const result = await db.update(schema.companySettings)
+        .set({ ...settings, updatedAt: new Date() })
+        .where(eq(schema.companySettings.id, existing.id))
+        .returning();
+      return result[0];
+    } else {
+      // Create new settings with defaults
+      const result = await db.insert(schema.companySettings)
+        .values({
+          name: settings.name || "My Company",
+          email: settings.email,
+          phone: settings.phone,
+          website: settings.website,
+          address: settings.address,
+          city: settings.city,
+          state: settings.state,
+          zipCode: settings.zipCode,
+          country: settings.country || "USA",
+          taxId: settings.taxId,
+          logoUrl: settings.logoUrl,
+          primaryColor: settings.primaryColor || "#3b82f6",
+          accentColor: settings.accentColor || "#10b981",
+        })
+        .returning();
+      return result[0];
+    }
   }
 }
 
