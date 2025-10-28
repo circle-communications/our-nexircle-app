@@ -1,6 +1,8 @@
 import puppeteer, { type Browser } from "puppeteer";
 import { format } from "date-fns";
 import qrcode from "qrcode";
+import { storage } from "../storage";
+import type { CompanySettings } from "@shared/schema";
 
 // Types for document data
 export interface InvoiceData {
@@ -228,11 +230,54 @@ export class PdfGeneratorService {
   }
 
   /**
+   * Get company settings for PDF branding
+   * Returns default values if no settings exist
+   */
+  private async getCompanySettings(): Promise<CompanySettings> {
+    const settings = await storage.getCompanySettings();
+    if (settings) {
+      return settings;
+    }
+    
+    // Return default values if no settings exist
+    return {
+      id: '',
+      name: 'My Company',
+      email: '[email protected]',
+      phone: '+1 (555) 123-4567',
+      website: null,
+      address: '',
+      city: '',
+      state: '',
+      zipCode: '',
+      country: 'USA',
+      taxId: '',
+      logoUrl: null,
+      primaryColor: '#3b82f6',
+      accentColor: '#10b981',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  }
+
+  /**
    * Generate Invoice PDF
    */
   async generateInvoicePdf(data: InvoiceData, verificationUrl?: string): Promise<Buffer> {
+    // Fetch company settings for branding
+    const company = await this.getCompanySettings();
+    
     // Generate QR code if verification URL provided
     const qrCode = verificationUrl ? await this.generateQrCode(verificationUrl) : '';
+
+    // Build company address line
+    const companyAddressLines = [];
+    if (company.address) companyAddressLines.push(company.address);
+    const cityStateLine = [company.city, company.state].filter(Boolean).join(', ');
+    if (cityStateLine) companyAddressLines.push(cityStateLine);
+    if (company.zipCode) companyAddressLines.push(company.zipCode);
+    if (company.country) companyAddressLines.push(company.country);
+    const companyAddress = companyAddressLines.join('<br>');
 
     const html = `
 <!DOCTYPE html>
@@ -434,11 +479,13 @@ export class PdfGeneratorService {
     <!-- Header -->
     <div class="header">
       <div class="company-info">
-        <div class="company-name">SmartInvoice</div>
+        <div class="company-name">${company.name}</div>
         <div class="party-details">
-          Professional Invoicing System<br>
-          Email: [email protected]<br>
-          Phone: +1 (555) 123-4567
+          ${companyAddress ? `${companyAddress}<br>` : ''}
+          ${company.email ? `Email: ${company.email}<br>` : ''}
+          ${company.phone ? `Phone: ${company.phone}<br>` : ''}
+          ${company.website ? `Web: ${company.website}<br>` : ''}
+          ${company.taxId ? `Tax ID: ${company.taxId}` : ''}
         </div>
       </div>
       <div>
@@ -588,7 +635,19 @@ export class PdfGeneratorService {
    * Generate Estimate PDF
    */
   async generateEstimatePdf(data: EstimateData, verificationUrl?: string): Promise<Buffer> {
+    // Fetch company settings for branding
+    const company = await this.getCompanySettings();
+    
     const qrCode = verificationUrl ? await this.generateQrCode(verificationUrl) : '';
+
+    // Build company address line
+    const companyAddressLines = [];
+    if (company.address) companyAddressLines.push(company.address);
+    const cityStateLine = [company.city, company.state].filter(Boolean).join(', ');
+    if (cityStateLine) companyAddressLines.push(cityStateLine);
+    if (company.zipCode) companyAddressLines.push(company.zipCode);
+    if (company.country) companyAddressLines.push(company.country);
+    const companyAddress = companyAddressLines.join('<br>');
 
     const html = `
 <!DOCTYPE html>
@@ -765,11 +824,13 @@ export class PdfGeneratorService {
     <!-- Header -->
     <div class="header">
       <div class="company-info">
-        <div class="company-name">SmartInvoice</div>
+        <div class="company-name">${company.name}</div>
         <div class="party-details">
-          Professional Invoicing System<br>
-          Email: [email protected]<br>
-          Phone: +1 (555) 123-4567
+          ${companyAddress ? `${companyAddress}<br>` : ''}
+          ${company.email ? `Email: ${company.email}<br>` : ''}
+          ${company.phone ? `Phone: ${company.phone}<br>` : ''}
+          ${company.website ? `Web: ${company.website}<br>` : ''}
+          ${company.taxId ? `Tax ID: ${company.taxId}` : ''}
         </div>
       </div>
       <div>
@@ -906,6 +967,9 @@ export class PdfGeneratorService {
    * Generate Payment Receipt PDF
    */
   async generatePaymentReceiptPdf(data: PaymentReceiptData): Promise<Buffer> {
+    // Fetch company settings for branding
+    const company = await this.getCompanySettings();
+    
     const html = `
 <!DOCTYPE html>
 <html>
@@ -1013,7 +1077,7 @@ export class PdfGeneratorService {
   <div class="container">
     <!-- Header -->
     <div class="header">
-      <div class="company-name">SmartInvoice</div>
+      <div class="company-name">${company.name}</div>
       <div class="document-type">PAYMENT RECEIPT</div>
       <div class="receipt-number">#${data.receiptNumber}</div>
     </div>
@@ -1082,6 +1146,9 @@ export class PdfGeneratorService {
    * Generate Expense PDF
    */
   async generateExpensePdf(data: ExpenseData): Promise<Buffer> {
+    // Fetch company settings for branding
+    const company = await this.getCompanySettings();
+    
     const html = `
 <!DOCTYPE html>
 <html>
@@ -1205,7 +1272,7 @@ export class PdfGeneratorService {
   <div class="container">
     <!-- Header -->
     <div class="header">
-      <div class="company-name">SmartInvoice</div>
+      <div class="company-name">${company.name}</div>
       <div class="document-type">EXPENSE REPORT</div>
       <div class="expense-id">${data.expenseId}</div>
     </div>
@@ -1285,6 +1352,9 @@ export class PdfGeneratorService {
    * Generate Delivery Note PDF
    */
   async generateDeliveryNotePdf(data: DeliveryNoteData): Promise<Buffer> {
+    // Fetch company settings for branding
+    const company = await this.getCompanySettings();
+    
     const html = `
 <!DOCTYPE html>
 <html>
@@ -1445,7 +1515,7 @@ export class PdfGeneratorService {
   <div class="container">
     <!-- Header -->
     <div class="header">
-      <div class="company-name">SmartInvoice</div>
+      <div class="company-name">${company.name}</div>
       <div class="document-type">DELIVERY NOTE</div>
       <div class="delivery-number">#${data.deliveryNoteNumber}</div>
     </div>

@@ -26,15 +26,16 @@ Preferred communication style: Simple, everyday language.
 - **Recurring Invoices:** Production-ready implementation with full validation, transactional writes, and cache management. Stores complete invoice template data, supports auto-generated recurring numbers, and integrates with the frontend for creation and display.
 - **Estimate to Invoice Conversion:** One-click conversion API endpoint (`/api/estimates/:id/convert`) to create invoices from estimates, updating estimate status and linking to the new invoice. Frontend implementation supports confirmation, data auto-population, and cache invalidation.
 - **PDF Generation & Document Management:**
-    - **Core Service:** Puppeteer for HTML-to-PDF conversion, professional HTML templates with company branding, QR codes, currency/date formatting. Supports Invoice, Estimate, Payment Receipt, Expense Report, and Delivery Note types with distinct themes.
+    - **Core Service:** Puppeteer for HTML-to-PDF conversion, professional HTML templates with **dynamic company branding** from database settings, QR codes, currency/date formatting. Supports Invoice, Estimate, Payment Receipt, Expense Report, and Delivery Note types with distinct themes.
+    - **Company Branding:** PDFs automatically use company information (name, address, email, phone, website, tax ID) from `company_settings` table. Settings managed via Settings → Company tab. Falls back to default values if not configured.
     - **API Endpoints:** `POST /api/invoices/:id/generate-pdf`, `POST /api/estimates/:id/generate-pdf`, `POST /api/payments/:id/generate-receipt-pdf`, `POST /api/expenses/:id/generate-pdf`, `POST /api/delivery-notes/:id/generate-pdf` for generation and download.
     - **Frontend:** "Download PDF" buttons with loading states and toast notifications on Invoice, Estimate, Payment, Expense, and Delivery Note detail pages.
-    - **Phase 2 Roadmap:** Email delivery, WhatsApp integration, cloud storage, document manager, and mobile capture capabilities.
+    - **Phase 2 Roadmap:** Logo upload, custom colors, email delivery, WhatsApp integration, cloud storage, document manager, and mobile capture capabilities.
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.
 - **ORM & Schema:** Drizzle ORM for type-safe queries and schema definitions, Drizzle Kit for migrations. Zod schemas for runtime validation.
-- **Data Models:** Users, Clients, Items, Invoices, Estimates, Payments, Expenses, Recurring Invoices, Delivery Notes, Integrations.
+- **Data Models:** Users, Clients, Items, Invoices, Estimates, Payments, Expenses, Recurring Invoices, Delivery Notes, Integrations, **Company Settings**.
 - **Schema Patterns:** UUID primary keys, timestamps, enum types for statuses, decimal fields for monetary amounts, foreign key relationships.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for invoices, estimates, and recurring invoices, with daily serial counter reset.
 
