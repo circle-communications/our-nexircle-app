@@ -5,13 +5,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CompanySettings } from "@shared/schema";
+import type { CompanySettings, Integration } from "@shared/schema";
 
 export default function Settings() {
   const { toast } = useToast();
@@ -33,9 +34,22 @@ export default function Settings() {
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>("");
 
+  // Integration dialog state
+  const [isIntegrationDialogOpen, setIsIntegrationDialogOpen] = useState(false);
+  const [selectedProvider, setSelectedProvider] = useState<string>("");
+  const [integrationConfig, setIntegrationConfig] = useState({
+    apiKey: "",
+    apiSecret: "",
+  });
+
   // Fetch company settings
   const { data: settings, isLoading } = useQuery<CompanySettings>({
     queryKey: ["/api/company-settings"],
+  });
+
+  // Fetch integrations
+  const { data: integrations = [] } = useQuery<Integration[]>({
+    queryKey: ["/api/integrations"],
   });
 
   // Update local state when data is loaded
@@ -126,6 +140,71 @@ export default function Settings() {
     }
     
     updateSettingsMutation.mutate(updatedData);
+  };
+
+  // Mutation to create/update integrations
+  const saveIntegrationMutation = useMutation({
+    mutationFn: async () => {
+      const existingIntegration = integrations?.find(
+        (int) => int.provider === selectedProvider
+      );
+
+      const integrationData = {
+        provider: selectedProvider,
+        name: selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1),
+        status: "active" as const,
+        isEnabled: true,
+        config: integrationConfig,
+      };
+
+      if (existingIntegration) {
+        return await apiRequest(`/api/integrations/${existingIntegration.id}`, "PUT", integrationData);
+      } else {
+        return await apiRequest("/api/integrations", "POST", integrationData);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/integrations"] });
+      setIsIntegrationDialogOpen(false);
+      setIntegrationConfig({ apiKey: "", apiSecret: "" });
+      toast({
+        title: "Integration connected",
+        description: `${selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)} has been connected successfully.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to save integration settings.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Helper function to get integration status
+  const getIntegrationStatus = (provider: string) => {
+    return integrations?.find((int) => int.provider === provider && int.isEnabled);
+  };
+
+  // Handler to open integration dialog
+  const handleOpenIntegrationDialog = (provider: string) => {
+    setSelectedProvider(provider);
+    const existingIntegration = integrations?.find((int) => int.provider === provider);
+    if (existingIntegration && existingIntegration.config) {
+      setIntegrationConfig({
+        apiKey: existingIntegration.config.apiKey || "",
+        apiSecret: existingIntegration.config.apiSecret || "",
+      });
+    } else {
+      setIntegrationConfig({ apiKey: "", apiSecret: "" });
+    }
+    setIsIntegrationDialogOpen(true);
+  };
+
+  // Handler to save integration
+  const handleSaveIntegration = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveIntegrationMutation.mutate();
   };
 
   return (
@@ -348,9 +427,20 @@ export default function Settings() {
                     <p className="text-sm text-muted-foreground">Accept card payments</p>
                   </div>
                 </div>
-                <Button variant="outline" data-testid="button-connect-stripe">
-                  Connect
-                </Button>
+                <div className="flex items-center gap-2">
+                  {getIntegrationStatus("stripe") && (
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                      Connected
+                    </Badge>
+                  )}
+                  <Button 
+                    variant="outline" 
+                    data-testid="button-connect-stripe"
+                    onClick={() => handleOpenIntegrationDialog("stripe")}
+                  >
+                    {getIntegrationStatus("stripe") ? "Configure" : "Connect"}
+                  </Button>
+                </div>
               </div>
 
               <div className="flex items-center justify-between p-4 border rounded-lg">
@@ -363,9 +453,20 @@ export default function Settings() {
                     <p className="text-sm text-muted-foreground">PayPal payment integration</p>
                   </div>
                 </div>
-                <Button variant="outline" data-testid="button-connect-paypal">
-                  Connect
-                </Button>
+                <div className="flex items-center gap-2">
+                  {getIntegrationStatus("paypal") && (
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                      Connected
+                    </Badge>
+                  )}
+                  <Button 
+                    variant="outline" 
+                    data-testid="button-connect-paypal"
+                    onClick={() => handleOpenIntegrationDialog("paypal")}
+                  >
+                    {getIntegrationStatus("paypal") ? "Configure" : "Connect"}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -386,9 +487,20 @@ export default function Settings() {
                     <p className="text-sm text-muted-foreground">Email delivery service</p>
                   </div>
                 </div>
-                <Button variant="outline" data-testid="button-configure-email">
-                  Configure
-                </Button>
+                <div className="flex items-center gap-2">
+                  {getIntegrationStatus("sendgrid") && (
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                      Connected
+                    </Badge>
+                  )}
+                  <Button 
+                    variant="outline" 
+                    data-testid="button-configure-email"
+                    onClick={() => handleOpenIntegrationDialog("sendgrid")}
+                  >
+                    {getIntegrationStatus("sendgrid") ? "Configure" : "Connect"}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -624,6 +736,75 @@ export default function Settings() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Integration Configuration Dialog */}
+      <Dialog open={isIntegrationDialogOpen} onOpenChange={setIsIntegrationDialogOpen}>
+        <DialogContent data-testid="dialog-integration-config">
+          <DialogHeader>
+            <DialogTitle>
+              Configure {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
+            </DialogTitle>
+            <DialogDescription>
+              Enter your API credentials to connect {selectedProvider}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveIntegration}>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="apiKey">API Key</Label>
+                <Input
+                  id="apiKey"
+                  data-testid="input-api-key"
+                  placeholder="Enter your API key"
+                  value={integrationConfig.apiKey}
+                  onChange={(e) =>
+                    setIntegrationConfig({ ...integrationConfig, apiKey: e.target.value })
+                  }
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="apiSecret">API Secret</Label>
+                <Input
+                  id="apiSecret"
+                  type="password"
+                  data-testid="input-api-secret"
+                  placeholder="Enter your API secret"
+                  value={integrationConfig.apiSecret}
+                  onChange={(e) =>
+                    setIntegrationConfig({ ...integrationConfig, apiSecret: e.target.value })
+                  }
+                  required
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsIntegrationDialogOpen(false)}
+                data-testid="button-cancel-integration"
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={saveIntegrationMutation.isPending}
+                data-testid="button-save-integration"
+              >
+                {saveIntegrationMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
