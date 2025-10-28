@@ -88,7 +88,7 @@ export default function Settings() {
   // Mutation to update company settings
   const updateSettingsMutation = useMutation({
     mutationFn: async (data: typeof companyData) => {
-      return await apiRequest("/api/company-settings", "PUT", data);
+      return await apiRequest("PUT", "/api/company-settings", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
@@ -158,9 +158,9 @@ export default function Settings() {
       };
 
       if (existingIntegration) {
-        return await apiRequest(`/api/integrations/${existingIntegration.id}`, "PUT", integrationData);
+        return await apiRequest("PUT", `/api/integrations/${existingIntegration.id}`, integrationData);
       } else {
-        return await apiRequest("/api/integrations", "POST", integrationData);
+        return await apiRequest("POST", "/api/integrations", integrationData);
       }
     },
     onSuccess: () => {
@@ -191,9 +191,12 @@ export default function Settings() {
     setSelectedProvider(provider);
     const existingIntegration = integrations?.find((int) => int.provider === provider);
     if (existingIntegration && existingIntegration.config) {
+      const config = typeof existingIntegration.config === 'string' 
+        ? JSON.parse(existingIntegration.config) 
+        : existingIntegration.config;
       setIntegrationConfig({
-        apiKey: existingIntegration.config.apiKey || "",
-        apiSecret: existingIntegration.config.apiSecret || "",
+        apiKey: config.apiKey || "",
+        apiSecret: config.apiSecret || "",
       });
     } else {
       setIntegrationConfig({ apiKey: "", apiSecret: "" });
