@@ -2,13 +2,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, FileText, Edit, Download, DollarSign } from "lucide-react";
+import { ArrowLeft, FileText, Edit, Download, DollarSign, Mail } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 import RecordPayment from "@/components/RecordPayment";
+import { SendEmailDialog } from "@/components/SendEmailDialog";
 import type { Payment } from "@shared/schema";
 import { useState } from "react";
 
@@ -57,6 +58,7 @@ export default function InvoiceDetail() {
   const params = useParams();
   const { toast } = useToast();
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
+  const [isSendEmailOpen, setIsSendEmailOpen] = useState(false);
 
   const { data, isLoading } = useQuery<InvoiceWithItems>({
     queryKey: ["/api/invoices", params.id],
@@ -145,6 +147,14 @@ export default function InvoiceDetail() {
           {parseFloat(invoice.amountDue) > 0 && (
             <RecordPayment invoice={invoice} />
           )}
+          <Button 
+            onClick={() => setIsSendEmailOpen(true)} 
+            variant="outline" 
+            data-testid="button-send-email"
+          >
+            <Mail className="mr-2 h-4 w-4" />
+            Send Email
+          </Button>
           <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
             {isDownloadingPDF ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -161,6 +171,17 @@ export default function InvoiceDetail() {
           </Link>
         </div>
       </div>
+
+      {/* Send Email Dialog */}
+      <SendEmailDialog
+        open={isSendEmailOpen}
+        onOpenChange={setIsSendEmailOpen}
+        documentType="invoice"
+        documentId={params.id || ""}
+        documentNumber={invoice.invoiceNumber}
+        defaultEmail={client?.email || ""}
+        defaultSubject={`Invoice ${invoice.invoiceNumber}`}
+      />
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

@@ -2426,6 +2426,214 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Email Sending Endpoints =====
+  
+  // Send Invoice via Email
+  app.post("/api/invoices/:id/send-email", async (req, res) => {
+    try {
+      const { to, subject, message } = req.body;
+      
+      if (!to || !subject) {
+        return res.status(400).json({ error: "Email address and subject are required" });
+      }
+
+      // Get invoice details
+      const result = await storage.getInvoiceWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const { invoice, items, client } = result;
+
+      // Get active email integration
+      const { getActiveEmailIntegration } = await import("./services/emailService");
+      const emailIntegration = await getActiveEmailIntegration(storage);
+      
+      if (!emailIntegration) {
+        return res.status(400).json({ error: "No email service configured. Please configure Resend or SendGrid in Settings." });
+      }
+
+      // Generate PDF
+      const invoiceData: any = {
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceDate: new Date(invoice.invoiceDate),
+        dueDate: new Date(invoice.dueDate),
+        client: {
+          name: client?.name || '',
+          email: client?.email || undefined,
+          phone: client?.phone || undefined,
+          company: client?.company || undefined,
+          billingAddress: client?.billingAddress || undefined,
+          gstNumber: client?.gstNumber || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount || "0",
+          taxRate: item.taxRate || "0",
+          amount: item.amount,
+        })),
+        subtotal: invoice.subtotal,
+        discount: invoice.discount || "0",
+        taxAmount: invoice.taxAmount || "0",
+        shippingCost: invoice.shippingCost || "0",
+        adjustment: invoice.adjustment || "0",
+        total: invoice.total,
+        amountPaid: invoice.amountPaid || "0",
+        amountDue: invoice.amountDue,
+        currency: invoice.currency,
+        reference: invoice.reference || undefined,
+        terms: invoice.terms || undefined,
+        notes: invoice.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData);
+
+      // Send email with PDF attachment
+      const { EmailService } = await import("./services/emailService");
+      const emailService = new EmailService(emailIntegration);
+      
+      const emailHtml = `
+        <h2>Invoice ${invoice.invoiceNumber}</h2>
+        <p>${message || 'Please find attached invoice for your review.'}</p>
+        <p><strong>Invoice Total:</strong> ${invoice.currency} ${invoice.total}</p>
+        <p><strong>Due Date:</strong> ${new Date(invoice.dueDate).toLocaleDateString()}</p>
+        <p>Thank you for your business!</p>
+      `;
+
+      const emailResult = await emailService.send({
+        to,
+        subject,
+        html: emailHtml,
+        attachments: [{
+          filename: `invoice-${invoice.invoiceNumber}.pdf`,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        }],
+      });
+
+      if (!emailResult.success) {
+        return res.status(500).json({ error: emailResult.error || "Failed to send email" });
+      }
+
+      // Log the send event
+      await storage.logDocumentSend({
+        documentId: invoice.id,
+        documentType: 'invoice',
+        method: 'email',
+        recipient: to,
+        status: 'sent',
+        metadata: JSON.stringify({ messageId: emailResult.messageId }),
+      });
+
+      res.json({ 
+        success: true, 
+        message: "Invoice sent successfully",
+        messageId: emailResult.messageId 
+      });
+    } catch (error) {
+      console.error("Error sending invoice email:", error);
+      res.status(500).json({ error: "Failed to send invoice email" });
+    }
+  });
+
+  // Send Estimate via Email
+  app.post("/api/estimates/:id/send-email", async (req, res) => {
+    try {
+      const { to, subject, message } = req.body;
+      
+      if (!to || !subject) {
+        return res.status(400).json({ error: "Email address and subject are required" });
+      }
+
+      const result = await storage.getEstimateWithItems(req.params.id);
+      if (!result) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+
+      const { estimate, items, client } = result;
+
+      // Get active email integration
+      const { getActiveEmailIntegration } = await import("./services/emailService");
+      const emailIntegration = await getActiveEmailIntegration(storage);
+      
+      if (!emailIntegration) {
+        return res.status(400).json({ error: "No email service configured" });
+      }
+
+      // Generate PDF
+      const estimateData: any = {
+        estimateNumber: estimate.estimateNumber,
+        estimateDate: new Date(estimate.estimateDate),
+        expiryDate: new Date(estimate.validUntil),
+        client: {
+          name: client?.name || '',
+          email: client?.email || undefined,
+          phone: client?.phone || undefined,
+          company: client?.company || undefined,
+          billingAddress: client?.billingAddress || undefined,
+          gstNumber: client?.gstNumber || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount || "0",
+          taxRate: item.taxRate || "0",
+          amount: item.amount,
+        })),
+        subtotal: estimate.subtotal,
+        discount: estimate.discount || "0",
+        taxAmount: estimate.taxAmount || "0",
+        total: estimate.total,
+        currency: estimate.currency,
+        terms: estimate.terms || undefined,
+        notes: estimate.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData);
+
+      // Send email
+      const { EmailService } = await import("./services/emailService");
+      const emailService = new EmailService(emailIntegration);
+      
+      const emailHtml = `
+        <h2>Estimate ${estimate.estimateNumber}</h2>
+        <p>${message || 'Please find attached estimate for your review.'}</p>
+        <p><strong>Total:</strong> ${estimate.currency} ${estimate.total}</p>
+        <p><strong>Valid Until:</strong> ${new Date(estimate.validUntil).toLocaleDateString()}</p>
+        <p>We look forward to working with you!</p>
+      `;
+
+      const emailResult = await emailService.send({
+        to,
+        subject,
+        html: emailHtml,
+        attachments: [{
+          filename: `estimate-${estimate.estimateNumber}.pdf`,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        }],
+      });
+
+      if (!emailResult.success) {
+        return res.status(500).json({ error: emailResult.error || "Failed to send email" });
+      }
+
+      res.json({ 
+        success: true, 
+        message: "Estimate sent successfully",
+        messageId: emailResult.messageId 
+      });
+    } catch (error) {
+      console.error("Error sending estimate email:", error);
+      res.status(500).json({ error: "Failed to send estimate email" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

@@ -1,13 +1,14 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, FileText, Edit, Download, FileCheck } from "lucide-react";
+import { ArrowLeft, FileText, Edit, Download, FileCheck, Mail } from "lucide-react";
 import { Link, useParams, useLocation } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
+import { SendEmailDialog } from "@/components/SendEmailDialog";
 import { useState } from "react";
 
 interface EstimateWithItems {
@@ -52,6 +53,7 @@ export default function EstimateDetail() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
+  const [isSendEmailOpen, setIsSendEmailOpen] = useState(false);
 
   const { data, isLoading } = useQuery<EstimateWithItems>({
     queryKey: ["/api/estimates", params.id],
@@ -202,6 +204,14 @@ export default function EstimateDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Button 
+            onClick={() => setIsSendEmailOpen(true)} 
+            variant="outline" 
+            data-testid="button-send-email"
+          >
+            <Mail className="mr-2 h-4 w-4" />
+            Send Email
+          </Button>
           <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
             {isDownloadingPDF ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -238,6 +248,17 @@ export default function EstimateDetail() {
           </Link>
         </div>
       </div>
+
+      {/* Send Email Dialog */}
+      <SendEmailDialog
+        open={isSendEmailOpen}
+        onOpenChange={setIsSendEmailOpen}
+        documentType="estimate"
+        documentId={params.id || ""}
+        documentNumber={estimate.estimateNumber}
+        defaultEmail={client?.email || ""}
+        defaultSubject={`Estimate ${estimate.estimateNumber}`}
+      />
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

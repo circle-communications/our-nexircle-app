@@ -225,6 +225,10 @@ export interface IStorage {
   createShortLink(link: any): Promise<any>;
   getShortLinkByToken(token: string): Promise<any | undefined>;
   incrementShortLinkAccess(id: string): Promise<void>;
+
+  // Document Send Logs
+  logDocumentSend(log: any): Promise<any>;
+  getDocumentSendLogs(documentId: string): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1994,6 +1998,19 @@ export class DatabaseStorage implements IStorage {
     await db.update(schema.shortLinks)
       .set({ accessCount: sql`${schema.shortLinks.accessCount} + 1` })
       .where(eq(schema.shortLinks.id, id));
+  }
+
+  // Document Send Log Methods
+  async logDocumentSend(log: any): Promise<any> {
+    const result = await db.insert(schema.documentSendLogs).values(log).returning();
+    return result[0];
+  }
+
+  async getDocumentSendLogs(documentId: string): Promise<any[]> {
+    return await db.select()
+      .from(schema.documentSendLogs)
+      .where(eq(schema.documentSendLogs.documentId, documentId))
+      .orderBy(desc(schema.documentSendLogs.createdAt));
   }
 }
 
