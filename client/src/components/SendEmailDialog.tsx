@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,13 +35,24 @@ export function SendEmailDialog({
     message: "",
   });
 
+  // Reset form when dialog opens with fresh default values
+  useEffect(() => {
+    if (open) {
+      setFormData({
+        to: defaultEmail,
+        subject: defaultSubject || `${documentType === "invoice" ? "Invoice" : "Estimate"} ${documentNumber}`,
+        message: "",
+      });
+    }
+  }, [open, defaultEmail, defaultSubject, documentType, documentNumber]);
+
   const sendEmailMutation = useMutation({
     mutationFn: async () => {
       const endpoint = documentType === "invoice" 
         ? `/api/invoices/${documentId}/send-email`
         : `/api/estimates/${documentId}/send-email`;
       
-      return await apiRequest(endpoint, "POST", formData);
+      return await apiRequest("POST", endpoint, formData);
     },
     onSuccess: () => {
       toast({
