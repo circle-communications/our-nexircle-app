@@ -777,6 +777,87 @@ export type InsertCompanySettings = z.infer<typeof insertCompanySettingsSchema>;
 export type UpdateCompanySettings = z.infer<typeof updateCompanySettingsSchema>;
 export type CompanySettings = typeof companySettings.$inferSelect;
 
+// Webhook System
+export const webhookEventEnum = pgEnum("webhook_event", [
+  "document.created",
+  "document.sent",
+  "document.paid",
+  "invoice.created",
+  "invoice.sent",
+  "invoice.paid",
+  "invoice.overdue",
+  "estimate.created",
+  "estimate.sent",
+  "estimate.accepted",
+  "payment.received",
+  "payment.failed",
+  "client.created",
+  "client.updated"
+]);
+
+export const webhookSubscriptions = pgTable("webhook_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  url: text("url").notNull(),
+  events: text("events").notNull(), // JSON array of subscribed events
+  secret: text("secret").notNull(), // For HMAC signature verification
+  isEnabled: boolean("is_enabled").default(true).notNull(),
+  description: text("description"),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertWebhookSubscriptionSchema = createInsertSchema(webhookSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertWebhookSubscription = z.infer<typeof insertWebhookSubscriptionSchema>;
+export type WebhookSubscription = typeof webhookSubscriptions.$inferSelect;
+
+export const webhookLogs = pgTable("webhook_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subscriptionId: varchar("subscription_id").references(() => webhookSubscriptions.id, { onDelete: "cascade" }).notNull(),
+  event: text("event").notNull(), // Event type that was sent
+  payload: text("payload").notNull(), // JSON payload that was sent
+  httpStatus: integer("http_status"), // HTTP response status code
+  responseBody: text("response_body"), // Response from the webhook endpoint
+  errorMessage: text("error_message"),
+  attemptNumber: integer("attempt_number").default(1).notNull(),
+  nextRetryAt: timestamp("next_retry_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertWebhookLogSchema = createInsertSchema(webhookLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertWebhookLog = z.infer<typeof insertWebhookLogSchema>;
+export type WebhookLog = typeof webhookLogs.$inferSelect;
+
+// Short Links for QR Code Verification
+export const shortLinks = pgTable("short_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  token: varchar("token").notNull().unique(), // Short alphanumeric token
+  documentType: documentTypeEnum("document_type").notNull(),
+  documentId: varchar("document_id").notNull(),
+  purpose: text("purpose").notNull(), // "delivery_confirmation", "payment_receipt", etc.
+  expiresAt: timestamp("expires_at"),
+  accessCount: integer("access_count").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertShortLinkSchema = createInsertSchema(shortLinks).omit({
+  id: true,
+  createdAt: true,
+  accessCount: true,
+});
+
+export type InsertShortLink = z.infer<typeof insertShortLinkSchema>;
+export type ShortLink = typeof shortLinks.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;

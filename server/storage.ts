@@ -211,6 +211,20 @@ export interface IStorage {
   bulkDeleteRecurringInvoices(ids: string[]): Promise<number>;
   bulkDeleteDeliveryNotes(ids: string[]): Promise<number>;
   bulkDeleteExpenses(ids: string[]): Promise<number>;
+
+  // Webhook Management
+  getAllWebhookSubscriptions(): Promise<any[]>;
+  getWebhookSubscription(id: string): Promise<any | undefined>;
+  createWebhookSubscription(subscription: any): Promise<any>;
+  updateWebhookSubscription(id: string, subscription: any): Promise<any | undefined>;
+  deleteWebhookSubscription(id: string): Promise<boolean>;
+  createWebhookLog(log: any): Promise<any>;
+  getWebhookLogs(subscriptionId: string): Promise<any[]>;
+
+  // Short Links
+  createShortLink(link: any): Promise<any>;
+  getShortLinkByToken(token: string): Promise<any | undefined>;
+  incrementShortLinkAccess(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1918,12 +1932,68 @@ export class DatabaseStorage implements IStorage {
           country: settings.country || "USA",
           taxId: settings.taxId,
           logoUrl: settings.logoUrl,
-          primaryColor: settings.primaryColor || "#3b82f6",
-          accentColor: settings.accentColor || "#10b981",
         })
         .returning();
       return result[0];
     }
+  }
+
+  // Webhook Management Methods
+  async getAllWebhookSubscriptions(): Promise<any[]> {
+    return await db.select().from(schema.webhookSubscriptions).orderBy(desc(schema.webhookSubscriptions.createdAt));
+  }
+
+  async getWebhookSubscription(id: string): Promise<any | undefined> {
+    const result = await db.select().from(schema.webhookSubscriptions).where(eq(schema.webhookSubscriptions.id, id));
+    return result[0];
+  }
+
+  async createWebhookSubscription(subscription: any): Promise<any> {
+    const result = await db.insert(schema.webhookSubscriptions).values(subscription).returning();
+    return result[0];
+  }
+
+  async updateWebhookSubscription(id: string, subscription: any): Promise<any | undefined> {
+    const result = await db.update(schema.webhookSubscriptions)
+      .set({ ...subscription, updatedAt: new Date() })
+      .where(eq(schema.webhookSubscriptions.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteWebhookSubscription(id: string): Promise<boolean> {
+    const result = await db.delete(schema.webhookSubscriptions).where(eq(schema.webhookSubscriptions.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async createWebhookLog(log: any): Promise<any> {
+    const result = await db.insert(schema.webhookLogs).values(log).returning();
+    return result[0];
+  }
+
+  async getWebhookLogs(subscriptionId: string): Promise<any[]> {
+    return await db.select()
+      .from(schema.webhookLogs)
+      .where(eq(schema.webhookLogs.subscriptionId, subscriptionId))
+      .orderBy(desc(schema.webhookLogs.createdAt))
+      .limit(100);
+  }
+
+  // Short Link Methods
+  async createShortLink(link: any): Promise<any> {
+    const result = await db.insert(schema.shortLinks).values(link).returning();
+    return result[0];
+  }
+
+  async getShortLinkByToken(token: string): Promise<any | undefined> {
+    const result = await db.select().from(schema.shortLinks).where(eq(schema.shortLinks.token, token));
+    return result[0];
+  }
+
+  async incrementShortLinkAccess(id: string): Promise<void> {
+    await db.update(schema.shortLinks)
+      .set({ accessCount: sql`${schema.shortLinks.accessCount} + 1` })
+      .where(eq(schema.shortLinks.id, id));
   }
 }
 
