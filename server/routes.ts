@@ -1969,6 +1969,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Company Settings Endpoints =====
+  app.get("/api/company-settings", async (req, res) => {
+    try {
+      const settings = await storage.getCompanySettings();
+      if (!settings) {
+        // Return default values if no settings exist yet
+        return res.json({
+          name: "My Company",
+          email: "",
+          phone: "",
+          website: "",
+          address: "",
+          city: "",
+          state: "",
+          zipCode: "",
+          country: "USA",
+          taxId: "",
+          logoUrl: null,
+          primaryColor: "#3b82f6",
+          accentColor: "#10b981",
+        });
+      }
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch company settings" });
+    }
+  });
+
+  app.put("/api/company-settings", async (req, res) => {
+    try {
+      const { updateCompanySettingsSchema } = await import("@shared/schema");
+      const validatedData = updateCompanySettingsSchema.parse(req.body);
+      const settings = await storage.updateCompanySettings(validatedData);
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update company settings" });
+    }
+  });
+
   // ===== PDF Generation Endpoints =====
   const pdfGeneratorModule = await import("./services/pdfGenerator");
   const pdfGenerator = pdfGeneratorModule.pdfGenerator;
