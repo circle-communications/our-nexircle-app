@@ -6,6 +6,7 @@ import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
 interface Payment {
   id: string;
@@ -36,6 +37,7 @@ interface PaymentWithRelations {
 export default function PaymentDetail() {
   const params = useParams();
   const { toast } = useToast();
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   const { data, isLoading } = useQuery<PaymentWithRelations>({
     queryKey: ["/api/payments", params.id],
@@ -43,6 +45,7 @@ export default function PaymentDetail() {
 
   const handleDownloadPDF = async () => {
     try {
+      setIsDownloadingPDF(true);
       const response = await fetch(`/api/payments/${params.id}/generate-receipt-pdf`, {
         method: "POST",
         credentials: "include",
@@ -71,6 +74,8 @@ export default function PaymentDetail() {
         description: "Failed to generate payment receipt PDF. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setIsDownloadingPDF(false);
     }
   };
 
@@ -116,8 +121,12 @@ export default function PaymentDetail() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={handleDownloadPDF} variant="outline" data-testid="button-download-pdf">
-            <Download className="mr-2 h-4 w-4" />
+          <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
+            {isDownloadingPDF ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
             Download PDF
           </Button>
           <Link href={`/payments/${params.id}/edit`}>
