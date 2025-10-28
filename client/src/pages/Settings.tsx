@@ -27,9 +27,11 @@ export default function Settings() {
     zipCode: "",
     country: "USA",
     taxId: "",
-    logo: "",
-    colors: "",
+    logoUrl: "",
   });
+
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string>("");
 
   // Fetch company settings
   const { data: settings, isLoading } = useQuery<CompanySettings>({
@@ -50,11 +52,24 @@ export default function Settings() {
         zipCode: settings.zipCode || "",
         country: settings.country || "USA",
         taxId: settings.taxId || "",
-        logo: settings.logo || "",
-        colors: settings.colors || "",
+        logoUrl: settings.logoUrl || "",
       });
+      setLogoPreview(settings.logoUrl || "");
     }
   }, [settings]);
+
+  // Handle logo file selection
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   // Mutation to update company settings
   const updateSettingsMutation = useMutation({
@@ -63,6 +78,7 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
+      setLogoFile(null);
       toast({
         title: "Settings saved",
         description: "Your company information has been updated.",
@@ -77,9 +93,39 @@ export default function Settings() {
     },
   });
 
-  const handleSaveCompany = (e: React.FormEvent) => {
+  const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateSettingsMutation.mutate(companyData);
+    
+    let updatedData = { ...companyData };
+    
+    // Upload logo if a new file is selected
+    if (logoFile) {
+      try {
+        const formData = new FormData();
+        formData.append('file', logoFile);
+        
+        const response = await fetch('/api/upload-logo', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include',
+        });
+        
+        if (!response.ok) {
+          throw new Error('Failed to upload logo');
+        }
+        
+        const { url } = await response.json();
+        updatedData.logoUrl = url;
+      } catch (error) {
+        toast({
+          title: "Upload Error",
+          description: "Failed to upload logo. Settings saved without logo update.",
+          variant: "destructive",
+        });
+      }
+    }
+    
+    updateSettingsMutation.mutate(updatedData);
   };
 
   return (
@@ -126,42 +172,28 @@ export default function Settings() {
                 <div className="space-y-2">
                   <Label htmlFor="logo">Company Logo</Label>
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-primary/10 text-primary border-2 border-dashed">
-                      <Building2 className="w-12 h-12" />
+                    <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-primary/10 text-primary border-2 border-dashed overflow-hidden">
+                      {logoPreview ? (
+                        <img src={logoPreview} alt="Company logo" className="w-full h-full object-contain" />
+                      ) : (
+                        <Building2 className="w-12 h-12" />
+                      )}
                     </div>
                     <div className="flex-1 space-y-2">
-                      <Button type="button" variant="outline" data-testid="button-upload-logo" disabled>
-                        Upload Logo (Coming Soon)
-                      </Button>
                       <Input
                         id="logo"
-                        placeholder="Logo URL (optional)"
-                        value={companyData.logo}
-                        onChange={(e) => setCompanyData({ ...companyData, logo: e.target.value })}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoChange}
                         data-testid="input-company-logo"
                         disabled={isLoading}
+                        className="cursor-pointer"
                       />
                       <p className="text-xs text-muted-foreground">
-                        For now, enter a logo URL. File upload coming in Phase 2.
+                        Upload a logo image (PNG, JPG, SVG). Recommended size: 200x200px or larger.
                       </p>
                     </div>
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="colors">Brand Colors (JSON)</Label>
-                  <Textarea
-                    id="colors"
-                    placeholder='{"primary": "#3b82f6", "secondary": "#8b5cf6"}'
-                    value={companyData.colors}
-                    onChange={(e) => setCompanyData({ ...companyData, colors: e.target.value })}
-                    rows={2}
-                    data-testid="input-company-colors"
-                    disabled={isLoading}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Enter brand colors in JSON format. Color picker UI coming in Phase 2.
-                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

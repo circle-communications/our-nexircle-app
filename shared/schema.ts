@@ -761,8 +761,6 @@ export const companySettings = pgTable("company_settings", {
   country: text("country").default("USA"),
   taxId: text("tax_id"),
   logoUrl: text("logo_url"),
-  primaryColor: text("primary_color").default("#3b82f6"),
-  accentColor: text("accent_color").default("#10b981"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
