@@ -35,7 +35,7 @@ export default function ExpenseForm() {
     attachment: "",
   });
 
-  const { data: existingExpense } = useQuery({
+  const { data: existingExpense } = useQuery<any>({
     queryKey: ["/api/expenses", expenseId],
     enabled: isEditMode,
   });
@@ -216,8 +216,8 @@ export default function ExpenseForm() {
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" disabled={createExpenseMutation.isPending} data-testid="button-submit">
-                {createExpenseMutation.isPending ? "Recording..." : "Record Expense"}
+              <Button type="submit" disabled={saveExpenseMutation.isPending} data-testid="button-submit">
+                {saveExpenseMutation.isPending ? "Recording..." : "Record Expense"}
               </Button>
             </div>
           </CardContent>

@@ -38,7 +38,7 @@ export default function PaymentForm() {
     queryKey: ["/api/invoices"],
   });
 
-  const { data: existingPayment } = useQuery({
+  const { data: existingPayment } = useQuery<any>({
     queryKey: ["/api/payments", paymentId],
     enabled: isEditMode,
   });
@@ -252,8 +252,8 @@ export default function PaymentForm() {
             )}
 
             <div className="flex flex-col gap-3">
-              <Button type="submit" className="w-full" disabled={createPaymentMutation.isPending} data-testid="button-submit">
-                {createPaymentMutation.isPending ? "Recording..." : "Record Payment"}
+              <Button type="submit" className="w-full" disabled={savePaymentMutation.isPending} data-testid="button-submit">
+                {savePaymentMutation.isPending ? "Recording..." : "Record Payment"}
               </Button>
               <Link href="/payments">
                 <Button variant="ghost" className="w-full" type="button" data-testid="button-cancel">
