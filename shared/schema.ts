@@ -747,6 +747,38 @@ export const insertDocumentSendLogSchema = createInsertSchema(documentSendLogs).
 export type InsertDocumentSendLog = z.infer<typeof insertDocumentSendLogSchema>;
 export type DocumentSendLog = typeof documentSendLogs.$inferSelect;
 
+// Company Settings (for PDF branding and organization info)
+export const companySettings = pgTable("company_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  email: text("email"),
+  phone: text("phone"),
+  website: text("website"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  zipCode: text("zip_code"),
+  country: text("country").default("USA"),
+  taxId: text("tax_id"),
+  logoUrl: text("logo_url"),
+  primaryColor: text("primary_color").default("#3b82f6"),
+  accentColor: text("accent_color").default("#10b981"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCompanySettingsSchema = createInsertSchema(companySettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateCompanySettingsSchema = insertCompanySettingsSchema.partial();
+
+export type InsertCompanySettings = z.infer<typeof insertCompanySettingsSchema>;
+export type UpdateCompanySettings = z.infer<typeof updateCompanySettingsSchema>;
+export type CompanySettings = typeof companySettings.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;
