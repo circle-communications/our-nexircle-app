@@ -230,11 +230,6 @@ export default function Invoices() {
                 statusChangeMutation.mutate({ id: row.id, status: "sent" })
               ),
             ] : []),
-            ...(row.status === "sent" ? [
-              createStatusChangeAction("Mark as Paid", () => 
-                statusChangeMutation.mutate({ id: row.id, status: "paid" })
-              ),
-            ] : []),
           ]}
           rowId={row.id}
         />
