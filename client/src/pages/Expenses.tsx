@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import { DollarSign } from "lucide-react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import { DateRangePicker } from "@/components/DateRangePicker";
@@ -115,6 +115,13 @@ export default function Expenses() {
       key: "category",
       label: "Category",
       sortable: true,
+      render: (value, row) => (
+        <Link href={`/expenses/${row.id}`}>
+          <span className="font-semibold hover:text-primary cursor-pointer" data-testid={`link-expense-${row.id}`}>
+            {value}
+          </span>
+        </Link>
+      ),
     },
     {
       key: "vendor",

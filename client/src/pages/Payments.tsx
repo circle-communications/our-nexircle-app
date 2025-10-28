@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import { DateRangePicker } from "@/components/DateRangePicker";
@@ -116,7 +116,13 @@ export default function Payments() {
       key: "invoiceNumber",
       label: "Invoice",
       sortable: true,
-      render: (value) => value || "—",
+      render: (value, row) => (
+        <Link href={`/payments/${row.id}`}>
+          <span className="font-semibold hover:text-primary cursor-pointer" data-testid={`link-payment-${row.id}`}>
+            {value || "—"}
+          </span>
+        </Link>
+      ),
     },
     {
       key: "clientName",
