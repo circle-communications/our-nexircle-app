@@ -394,6 +394,36 @@ export default function Settings() {
                     </p>
                   </div>
                 </div>
+
+                <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <FileText className="w-5 h-5 text-primary mt-0.5" />
+                  <div>
+                    <p className="font-medium">Mobile Capture</p>
+                    <p className="text-sm text-muted-foreground">
+                      Capture signatures, photos, and GPS location for delivery proof and expense receipts
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Phase 2: Advanced Features</CardTitle>
+              <CardDescription>Planned enhancements for comprehensive business management</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  The following advanced features are planned for future releases to enhance the SmartInvoice platform:
+                </p>
+                <ul className="space-y-2 text-sm text-muted-foreground list-disc list-inside">
+                  <li>Mobile capture capabilities (signature, photo, GPS tracking)</li>
+                  <li>Email and WhatsApp delivery integrations with customizable templates</li>
+                  <li>Centralized Document Manager admin page for PDF lifecycle management</li>
+                  <li>Comprehensive end-to-end testing suite with playwright automation</li>
+                </ul>
               </div>
             </CardContent>
           </Card>
