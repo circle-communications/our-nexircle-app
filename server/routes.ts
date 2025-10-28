@@ -1637,12 +1637,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/delivery-notes/:id", async (req, res) => {
     try {
-      const validatedData = insertDeliveryNoteSchema.partial().parse(req.body);
-      const deliveryNote = await storage.updateDeliveryNote(req.params.id, validatedData);
-      if (!deliveryNote) {
-        return res.status(404).json({ error: "Delivery note not found" });
+      const { items, ...deliveryNoteData } = req.body;
+      
+      // If items are provided, update both delivery note and items
+      if (items && Array.isArray(items)) {
+        if (items.length === 0) {
+          return res.status(400).json({ error: "At least one item is required" });
+        }
+
+        const validatedDeliveryNote = insertDeliveryNoteSchema.partial().parse(deliveryNoteData);
+        const validatedItems = items.map((item: any) => 
+          insertDeliveryNoteItemSchema.parse(item)
+        );
+
+        const deliveryNote = await storage.updateDeliveryNoteWithItems(req.params.id, validatedDeliveryNote, validatedItems);
+        return res.json(deliveryNote);
+      } else {
+        // If no items, just update delivery note (for status changes, etc.)
+        const validatedData = insertDeliveryNoteSchema.partial().parse(deliveryNoteData);
+        const deliveryNote = await storage.updateDeliveryNote(req.params.id, validatedData);
+        if (!deliveryNote) {
+          return res.status(404).json({ error: "Delivery note not found" });
+        }
+        return res.json(deliveryNote);
       }
-      res.json(deliveryNote);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: "Validation failed", details: error.errors });

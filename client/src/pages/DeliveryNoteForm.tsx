@@ -347,11 +347,8 @@ export default function DeliveryNoteForm() {
       remarks: item.remarks || null,
     }));
 
-    if (!isEditing) {
-      saveDeliveryNoteMutation.mutate({ ...deliveryNoteData, items: itemsData });
-    } else {
-      saveDeliveryNoteMutation.mutate(deliveryNoteData);
-    }
+    // Always send items for both create and update
+    saveDeliveryNoteMutation.mutate({ ...deliveryNoteData, items: itemsData });
   };
 
   return (

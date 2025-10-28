@@ -130,6 +130,7 @@ export interface IStorage {
   getDeliveryNoteWithItems(id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined>;
   createDeliveryNote(deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
   updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined>;
+  updateDeliveryNoteWithItems(id: string, deliveryNote: Partial<InsertDeliveryNote>, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
   deleteDeliveryNote(id: string): Promise<boolean>;
   getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]>;
   getDeliveryNoteStats(): Promise<{
@@ -980,6 +981,34 @@ export class DatabaseStorage implements IStorage {
       .where(eq(schema.deliveryNotes.id, id))
       .returning();
     return result[0];
+  }
+
+  async updateDeliveryNoteWithItems(id: string, deliveryNote: Partial<InsertDeliveryNote>, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
+    // Update delivery note
+    const result = await db
+      .update(schema.deliveryNotes)
+      .set({ ...deliveryNote, updatedAt: new Date() })
+      .where(eq(schema.deliveryNotes.id, id))
+      .returning();
+    
+    const updatedDeliveryNote = result[0];
+    if (!updatedDeliveryNote) {
+      throw new Error("Delivery note not found");
+    }
+
+    // Delete existing items
+    await db.delete(schema.deliveryNoteItems).where(eq(schema.deliveryNoteItems.deliveryNoteId, id));
+
+    // Insert new items
+    if (items.length > 0) {
+      const itemsWithDeliveryNoteId = items.map(item => ({
+        ...item,
+        deliveryNoteId: id
+      }));
+      await db.insert(schema.deliveryNoteItems).values(itemsWithDeliveryNoteId);
+    }
+
+    return updatedDeliveryNote;
   }
 
   async deleteDeliveryNote(id: string): Promise<boolean> {
