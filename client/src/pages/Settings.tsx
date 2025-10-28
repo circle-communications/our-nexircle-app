@@ -5,32 +5,77 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle } from "lucide-react";
-import { useState } from "react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationSettings } from "@/components/NotificationSettings";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { CompanySettings } from "@shared/schema";
 
 export default function Settings() {
   const { toast } = useToast();
-  //todo: remove mock functionality
+  
   const [companyData, setCompanyData] = useState({
-    name: "SmartInvoice Co.",
-    email: "contact@smartinvoice.com",
-    phone: "+1 (555) 123-4567",
-    address: "123 Business Street",
-    city: "New York",
-    state: "NY",
-    zipCode: "10001",
-    taxId: "12-3456789",
+    name: "",
+    email: "",
+    phone: "",
+    website: "",
+    address: "",
+    city: "",
+    state: "",
+    zipCode: "",
+    country: "USA",
+    taxId: "",
+  });
+
+  // Fetch company settings
+  const { data: settings, isLoading } = useQuery<CompanySettings>({
+    queryKey: ["/api/company-settings"],
+  });
+
+  // Update local state when data is loaded
+  useEffect(() => {
+    if (settings) {
+      setCompanyData({
+        name: settings.name || "",
+        email: settings.email || "",
+        phone: settings.phone || "",
+        website: settings.website || "",
+        address: settings.address || "",
+        city: settings.city || "",
+        state: settings.state || "",
+        zipCode: settings.zipCode || "",
+        country: settings.country || "USA",
+        taxId: settings.taxId || "",
+      });
+    }
+  }, [settings]);
+
+  // Mutation to update company settings
+  const updateSettingsMutation = useMutation({
+    mutationFn: async (data: typeof companyData) => {
+      return await apiRequest("/api/company-settings", "PUT", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
+      toast({
+        title: "Settings saved",
+        description: "Your company information has been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update company settings.",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleSaveCompany = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Company data:", companyData);
-    toast({
-      title: "Settings saved",
-      description: "Your company information has been updated.",
-    });
+    updateSettingsMutation.mutate(companyData);
   };
 
   return (
@@ -95,6 +140,7 @@ export default function Settings() {
                       onChange={(e) => setCompanyData({ ...companyData, name: e.target.value })}
                       required
                       data-testid="input-company-name"
+                      disabled={isLoading}
                     />
                   </div>
                   <div className="space-y-2">
@@ -105,6 +151,7 @@ export default function Settings() {
                       value={companyData.email}
                       onChange={(e) => setCompanyData({ ...companyData, email: e.target.value })}
                       data-testid="input-company-email"
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -117,8 +164,24 @@ export default function Settings() {
                       value={companyData.phone}
                       onChange={(e) => setCompanyData({ ...companyData, phone: e.target.value })}
                       data-testid="input-company-phone"
+                      disabled={isLoading}
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyWebsite">Website</Label>
+                    <Input
+                      id="companyWebsite"
+                      type="url"
+                      value={companyData.website}
+                      onChange={(e) => setCompanyData({ ...companyData, website: e.target.value })}
+                      placeholder="https://example.com"
+                      data-testid="input-company-website"
+                      disabled={isLoading}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="companyTaxId">Tax ID</Label>
                     <Input
@@ -126,6 +189,17 @@ export default function Settings() {
                       value={companyData.taxId}
                       onChange={(e) => setCompanyData({ ...companyData, taxId: e.target.value })}
                       data-testid="input-company-tax-id"
+                      disabled={isLoading}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="companyCountry">Country</Label>
+                    <Input
+                      id="companyCountry"
+                      value={companyData.country}
+                      onChange={(e) => setCompanyData({ ...companyData, country: e.target.value })}
+                      data-testid="input-company-country"
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
@@ -138,6 +212,7 @@ export default function Settings() {
                     onChange={(e) => setCompanyData({ ...companyData, address: e.target.value })}
                     rows={2}
                     data-testid="input-company-address"
+                    disabled={isLoading}
                   />
                 </div>
 
@@ -149,6 +224,7 @@ export default function Settings() {
                       value={companyData.city}
                       onChange={(e) => setCompanyData({ ...companyData, city: e.target.value })}
                       data-testid="input-company-city"
+                      disabled={isLoading}
                     />
                   </div>
                   <div className="space-y-2">
@@ -158,6 +234,7 @@ export default function Settings() {
                       value={companyData.state}
                       onChange={(e) => setCompanyData({ ...companyData, state: e.target.value })}
                       data-testid="input-company-state"
+                      disabled={isLoading}
                     />
                   </div>
                   <div className="space-y-2">
@@ -167,12 +244,20 @@ export default function Settings() {
                       value={companyData.zipCode}
                       onChange={(e) => setCompanyData({ ...companyData, zipCode: e.target.value })}
                       data-testid="input-company-zip"
+                      disabled={isLoading}
                     />
                   </div>
                 </div>
 
                 <div className="flex justify-end pt-6 border-t">
-                  <Button type="submit" data-testid="button-save-company">
+                  <Button 
+                    type="submit" 
+                    data-testid="button-save-company"
+                    disabled={isLoading || updateSettingsMutation.isPending}
+                  >
+                    {updateSettingsMutation.isPending && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
                     Save Changes
                   </Button>
                 </div>
