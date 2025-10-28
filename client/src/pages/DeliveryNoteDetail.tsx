@@ -109,6 +109,7 @@ export default function DeliveryNoteDetail() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes", params.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/delivery-notes/paginated"] });
       fetchEvents();
       toast({
         title: "Status updated",
