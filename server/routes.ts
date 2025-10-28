@@ -547,6 +547,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/invoices/:id", async (req, res) => {
+    try {
+      const validatedData = insertInvoiceSchema.partial().parse(req.body);
+      const invoice = await storage.updateInvoice(req.params.id, validatedData);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      res.json(invoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update invoice" });
+    }
+  });
+
   app.delete("/api/invoices/:id", async (req, res) => {
     try {
       const success = await storage.deleteInvoice(req.params.id);
@@ -761,6 +777,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.put("/api/estimates/:id", async (req, res) => {
+    try {
+      const validatedData = insertEstimateSchema.partial().parse(req.body);
+      const estimate = await storage.updateEstimate(req.params.id, validatedData);
+      if (!estimate) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+      res.json(estimate);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update estimate" });
+    }
+  });
+
+  app.patch("/api/estimates/:id", async (req, res) => {
     try {
       const validatedData = insertEstimateSchema.partial().parse(req.body);
       const estimate = await storage.updateEstimate(req.params.id, validatedData);
