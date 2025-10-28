@@ -7,6 +7,8 @@ import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmai
 import { paginationQuerySchema } from "./services/pagination";
 import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
 import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData } from "./services/pdfGenerator";
+import multer from "multer";
+import { Storage } from "@google-cloud/storage";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -1987,8 +1989,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           country: "USA",
           taxId: "",
           logoUrl: null,
-          primaryColor: "#3b82f6",
-          accentColor: "#10b981",
         });
       }
       res.json(settings);
@@ -2008,6 +2008,154 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Validation failed", details: error.errors });
       }
       res.status(500).json({ error: "Failed to update company settings" });
+    }
+  });
+
+  // Logo Upload Endpoint
+  const upload = multer({ 
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+    fileFilter: (req, file, cb) => {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+      if (allowedTypes.includes(file.mimetype)) {
+        cb(null, true);
+      } else {
+        cb(new Error('Invalid file type. Only images are allowed.'));
+      }
+    }
+  });
+
+  app.post("/api/upload-logo", upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
+      }
+
+      // Initialize GCS client
+      const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+      const gcsClient = new Storage({
+        credentials: {
+          audience: "replit",
+          subject_token_type: "access_token",
+          token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
+          type: "external_account",
+          credential_source: {
+            url: `${REPLIT_SIDECAR_ENDPOINT}/credential`,
+            format: {
+              type: "json",
+              subject_token_field_name: "access_token",
+            },
+          },
+          universe_domain: "googleapis.com",
+        },
+        projectId: "",
+      });
+
+      // Get the public search paths and use the first one
+      const publicPaths = (process.env.PUBLIC_OBJECT_SEARCH_PATHS || "").split(",").map(p => p.trim()).filter(Boolean);
+      if (publicPaths.length === 0) {
+        return res.status(500).json({ error: "Object storage not configured" });
+      }
+
+      // Parse bucket and path from the first public path (format: /bucket_name/path/prefix)
+      const publicPath = publicPaths[0];
+      const pathParts = publicPath.split("/").filter(Boolean);
+      if (pathParts.length < 1) {
+        return res.status(500).json({ error: "Invalid object storage configuration" });
+      }
+
+      const bucketName = pathParts[0];
+      const pathPrefix = pathParts.slice(1).join("/");
+
+      // Generate a unique filename
+      const timestamp = Date.now();
+      const ext = req.file.originalname.split('.').pop();
+      const filename = `logo-${timestamp}.${ext}`;
+      const objectPath = pathPrefix ? `${pathPrefix}/${filename}` : filename;
+
+      // Upload to GCS
+      const bucket = gcsClient.bucket(bucketName);
+      const file = bucket.file(objectPath);
+
+      await file.save(req.file.buffer, {
+        metadata: {
+          contentType: req.file.mimetype,
+        },
+        public: true,
+      });
+
+      // Generate public URL
+      const publicUrl = `/public-objects/${filename}`;
+
+      res.json({ url: publicUrl });
+    } catch (error) {
+      console.error("Logo upload error:", error);
+      res.status(500).json({ error: "Failed to upload logo" });
+    }
+  });
+
+  // Serve public objects (logos, images, etc.)
+  app.get("/public-objects/:filePath(*)", async (req, res) => {
+    try {
+      const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
+      const gcsClient = new Storage({
+        credentials: {
+          audience: "replit",
+          subject_token_type: "access_token",
+          token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
+          type: "external_account",
+          credential_source: {
+            url: `${REPLIT_SIDECAR_ENDPOINT}/credential`,
+            format: {
+              type: "json",
+              subject_token_field_name: "access_token",
+            },
+          },
+          universe_domain: "googleapis.com",
+        },
+        projectId: "",
+      });
+
+      const filePath = req.params.filePath;
+      const publicPaths = (process.env.PUBLIC_OBJECT_SEARCH_PATHS || "").split(",").map(p => p.trim()).filter(Boolean);
+      
+      // Try to find the file in public search paths
+      for (const searchPath of publicPaths) {
+        const fullPath = `${searchPath}/${filePath}`;
+        const pathParts = fullPath.split("/").filter(Boolean);
+        
+        if (pathParts.length < 1) continue;
+        
+        const bucketName = pathParts[0];
+        const objectName = pathParts.slice(1).join("/");
+        
+        const bucket = gcsClient.bucket(bucketName);
+        const file = bucket.file(objectName);
+        
+        const [exists] = await file.exists();
+        if (exists) {
+          const [metadata] = await file.getMetadata();
+          res.set({
+            'Content-Type': metadata.contentType || 'application/octet-stream',
+            'Cache-Control': 'public, max-age=3600',
+          });
+          
+          const stream = file.createReadStream();
+          stream.on('error', (err) => {
+            console.error('Stream error:', err);
+            if (!res.headersSent) {
+              res.status(500).json({ error: 'Error streaming file' });
+            }
+          });
+          stream.pipe(res);
+          return;
+        }
+      }
+      
+      res.status(404).json({ error: "File not found" });
+    } catch (error) {
+      console.error("Error serving public object:", error);
+      res.status(500).json({ error: "Failed to serve file" });
     }
   });
 
