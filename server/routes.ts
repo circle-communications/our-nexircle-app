@@ -6,7 +6,7 @@ import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { paginationQuerySchema } from "./services/pagination";
 import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
-import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData } from "./services/pdfGenerator";
+import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData, type ExpenseData, type DeliveryNoteData } from "./services/pdfGenerator";
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 
@@ -2182,7 +2182,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
-      const invoiceData: pdfGeneratorModule.InvoiceData = {
+      const invoiceData: InvoiceData = {
         invoiceNumber: invoice.invoiceNumber,
         invoiceDate: new Date(invoice.invoiceDate),
         dueDate: new Date(invoice.dueDate),
@@ -2250,7 +2250,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
-      const estimateData: pdfGeneratorModule.EstimateData = {
+      const estimateData: EstimateData = {
         estimateNumber: estimateWithDetails.estimateNumber,
         estimateDate: new Date(estimateWithDetails.estimateDate),
         expiryDate: new Date(estimateWithDetails.validUntil),
@@ -2313,7 +2313,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
-      const receiptData: pdfGeneratorModule.PaymentReceiptData = {
+      const receiptData: PaymentReceiptData = {
         receiptNumber: `RCT-${payment.id.slice(0, 8).toUpperCase()}`,
         paymentDate: new Date(payment.paymentDate),
         invoiceNumber: invoice.invoiceNumber,
@@ -2349,7 +2349,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Expense not found" });
       }
 
-      const expenseData: pdfGeneratorModule.ExpenseData = {
+      const expenseData: ExpenseData = {
         expenseId: `EXP-${expense.id.slice(0, 8).toUpperCase()}`,
         expenseDate: new Date(expense.expenseDate),
         vendor: expense.vendor,
@@ -2392,7 +2392,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
-      const deliveryData: pdfGeneratorModule.DeliveryNoteData = {
+      const deliveryData: DeliveryNoteData = {
         deliveryNoteNumber: deliveryNote.deliveryNoteNumber,
         deliveryDate: new Date(deliveryNote.deliveryDate),
         client: {
