@@ -45,7 +45,7 @@ export default function EstimateForm() {
     queryKey: ["/api/items"],
   });
 
-  const { data: existingEstimate, isLoading: isLoadingEstimate } = useQuery({
+  const { data: existingEstimate, isLoading: isLoadingEstimate } = useQuery<any>({
     queryKey: ["/api/estimates", estimateId],
     enabled: isEditMode,
   });
@@ -522,7 +522,7 @@ export default function EstimateForm() {
               <Button 
                 type="submit" 
                 className="w-full" 
-                disabled={saveEstimateMutation.isPending || (!isEditMode && (isLoadingSettings || settingsError))} 
+                disabled={saveEstimateMutation.isPending || (!isEditMode && (isLoadingSettings || !!settingsError))} 
                 data-testid="button-save-estimate"
               >
                 {saveEstimateMutation.isPending ? (isEditMode ? "Updating..." : "Creating...") : 
