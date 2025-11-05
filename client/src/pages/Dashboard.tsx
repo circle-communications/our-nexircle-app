@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Invoice, DeliveryNote } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import DashboardSettings, { defaultPreferences, type DashboardPreferences } from "@/components/DashboardSettings";
+import { getCurrencySymbol } from "@/lib/currency";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -35,6 +36,14 @@ export default function Dashboard() {
   const { data: deliveries = [] } = useQuery<DeliveryNote[]>({
     queryKey: ["/api/delivery-notes"],
   });
+
+  // Fetch company settings for currency
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  // Get currency symbol from company settings
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const recentInvoices = invoices.slice(0, 5);
   const recentDeliveries = deliveries
@@ -81,7 +90,7 @@ export default function Dashboard() {
           {preferences.widgets.revenue && (
             <KPICard
               title="Total Revenue"
-              value={`$${parseFloat(invoiceStats.totalRevenue).toLocaleString()}`}
+              value={`${currencySymbol}${parseFloat(invoiceStats.totalRevenue).toLocaleString()}`}
               icon={DollarSign}
               trend={invoiceStats.paid > 0 ? { value: `${invoiceStats.paid} paid invoices`, positive: true } : undefined}
             />
@@ -104,7 +113,7 @@ export default function Dashboard() {
           {preferences.widgets.pendingPayment && (
             <KPICard
               title="Pending Payment"
-              value={`$${pendingAmount.toLocaleString()}`}
+              value={`${currencySymbol}${pendingAmount.toLocaleString()}`}
               icon={Clock}
               trend={invoiceStats.overdue > 0 ? { value: `${invoiceStats.overdue} overdue`, positive: false } : undefined}
             />
@@ -236,7 +245,7 @@ export default function Dashboard() {
                             </p>
                           </div>
                           <div className="flex items-center gap-4">
-                            <p className="font-semibold">${parseFloat(invoice.total).toLocaleString()}</p>
+                            <p className="font-semibold">{currencySymbol}{parseFloat(invoice.total).toLocaleString()}</p>
                             <span
                               className={`px-3 py-1 rounded-full text-xs font-medium ${
                                 invoice.status === "paid"
