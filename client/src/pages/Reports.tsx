@@ -69,7 +69,7 @@ export default function Reports() {
   });
 
   const { data: revenueHeatmap, isLoading: isLoadingHeatmap } = useQuery<RevenueHeatmapData[]>({
-    queryKey: ["/api/reports/revenue-heatmap", heatmapPeriod],
+    queryKey: [`/api/reports/revenue-heatmap?period=${heatmapPeriod}`, heatmapPeriod],
   });
 
   const { data: salesByProduct, isLoading: isLoadingSales } = useQuery<SalesData[]>({
