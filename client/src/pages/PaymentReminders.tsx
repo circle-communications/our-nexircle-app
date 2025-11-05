@@ -308,21 +308,9 @@ export default function PaymentReminders() {
 
         <Alert>
           <Info className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between">
-            <span>
-              Payment reminders are triggered automatically based on your configured rules. Email notifications work out of the box. 
-              For WhatsApp integration, see <strong>Settings → Integrations</strong>.
-            </span>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="ml-4"
-              onClick={() => window.location.href = '/settings'}
-              data-testid="button-go-to-settings"
-            >
-              <SettingsIcon className="w-4 h-4 mr-2" />
-              Setup WhatsApp
-            </Button>
+          <AlertDescription>
+            Payment reminders are triggered automatically based on your configured rules. Email notifications work out of the box. 
+            For WhatsApp integration, go to <strong>Settings → Integrations</strong> to set up WhatsApp Business API.
           </AlertDescription>
         </Alert>
 

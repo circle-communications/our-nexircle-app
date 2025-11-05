@@ -538,12 +538,42 @@ export default function Settings() {
 
           <Card>
             <CardHeader>
+              <CardTitle>Messaging Services</CardTitle>
+              <CardDescription>Configure WhatsApp and SMS integrations</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between p-4 border rounded-lg">
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10">
+                    <MessageSquare className="w-6 h-6 text-primary" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">WhatsApp Business API</h3>
+                    <p className="text-sm text-muted-foreground">Send payment reminders via WhatsApp</p>
+                  </div>
+                </div>
+                <Button 
+                  variant="outline" 
+                  data-testid="button-setup-whatsapp"
+                  onClick={() => {
+                    const element = document.getElementById('whatsapp-setup-guide');
+                    element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  Setup Instructions
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card id="whatsapp-setup-guide">
+            <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <MessageSquare className="w-5 h-5" />
-                WhatsApp Integration
+                WhatsApp Integration Setup Guide
               </CardTitle>
               <CardDescription>
-                Enable WhatsApp messaging using Meta's official WhatsApp Cloud API (free for most use cases)
+                Follow these steps to enable WhatsApp messaging using Meta's official WhatsApp Cloud API (free for most use cases)
               </CardDescription>
             </CardHeader>
             <CardContent>
