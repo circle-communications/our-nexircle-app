@@ -5,10 +5,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { DollarSign } from "lucide-react";
+import { getCurrencySymbol } from "@/lib/currency";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
 interface RecordPaymentProps {
   invoice: {
     id: string;
@@ -16,6 +19,7 @@ interface RecordPaymentProps {
     total: string;
     amountDue: string;
     amountPaid: string;
+    currency?: string;
   };
 }
 
@@ -23,7 +27,16 @@ export default function RecordPayment({ invoice }: RecordPaymentProps) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
   
+  // Fetch company settings for currency
+  const { data: companySettings } = useQuery<any>({
+    queryKey: ["/api/company-settings"],
+  });
+  
+  const currency = invoice.currency || companySettings?.currency || "USD";
+  const currencySymbol = getCurrencySymbol(currency);
   const amountDue = parseFloat(invoice.amountDue || "0");
+  const amountPaid = parseFloat(invoice.amountPaid || "0");
+  const total = parseFloat(invoice.total || "0");
   
   const [formData, setFormData] = useState({
     amount: amountDue.toString(),
@@ -102,7 +115,7 @@ export default function RecordPayment({ invoice }: RecordPaymentProps) {
     if (paymentAmount > amountDue) {
       toast({
         title: "Invalid Amount",
-        description: `Payment amount cannot exceed the amount due ($${amountDue.toFixed(2)})`,
+        description: `Payment amount cannot exceed the amount due (${currencySymbol}${amountDue.toFixed(2)})`,
         variant: "destructive",
       });
       return;
@@ -130,6 +143,27 @@ export default function RecordPayment({ invoice }: RecordPaymentProps) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <Alert className="bg-muted">
+            <AlertDescription>
+              <div className="space-y-1 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Invoice Total:</span>
+                  <span className="font-medium">{currencySymbol}{total.toFixed(2)}</span>
+                </div>
+                {amountPaid > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Already Paid:</span>
+                    <span className="text-green-600 dark:text-green-500">{currencySymbol}{amountPaid.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1 border-t">
+                  <span className="font-medium">Amount Due:</span>
+                  <span className="font-semibold">{currencySymbol}{amountDue.toFixed(2)}</span>
+                </div>
+              </div>
+            </AlertDescription>
+          </Alert>
+
           <div>
             <Label htmlFor="amount">Payment Amount</Label>
             <div className="flex gap-2 mt-1">
@@ -183,7 +217,7 @@ export default function RecordPayment({ invoice }: RecordPaymentProps) {
               </Button>
             </div>
             <p className="text-sm text-muted-foreground mt-2">
-              Amount Due: ${amountDue.toFixed(2)}
+              Partial payments are supported. Pay any amount up to {currencySymbol}{amountDue.toFixed(2)}.
             </p>
           </div>
 
