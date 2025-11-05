@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 import { SendEmailDialog } from "@/components/SendEmailDialog";
+import { getCurrencySymbol } from "@/lib/currency";
 import { useState } from "react";
 
 interface EstimateWithItems {
@@ -58,6 +59,14 @@ export default function EstimateDetail() {
   const { data, isLoading } = useQuery<EstimateWithItems>({
     queryKey: ["/api/estimates", params.id],
   });
+
+  // Fetch company settings for currency
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  // Get currency symbol from estimate or company settings
+  const currencySymbol = getCurrencySymbol(data?.estimate.currency || (companySettings as any)?.currency || "USD");
 
   const convertMutation = useMutation({
     mutationFn: async () => {
@@ -356,10 +365,10 @@ export default function EstimateDetail() {
                         )}
                       </td>
                       <td className="py-3 text-right">{parseFloat(item.quantity).toLocaleString()}</td>
-                      <td className="py-3 text-right">${parseFloat(item.rate).toLocaleString()}</td>
-                      <td className="py-3 text-right">${parseFloat(item.discount).toLocaleString()}</td>
+                      <td className="py-3 text-right">{currencySymbol}{parseFloat(item.rate).toLocaleString()}</td>
+                      <td className="py-3 text-right">{currencySymbol}{parseFloat(item.discount).toLocaleString()}</td>
                       <td className="py-3 text-right">{parseFloat(item.taxRate)}%</td>
-                      <td className="py-3 text-right font-medium">${parseFloat(item.amount).toLocaleString()}</td>
+                      <td className="py-3 text-right font-medium">{currencySymbol}{parseFloat(item.amount).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -371,22 +380,22 @@ export default function EstimateDetail() {
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal:</span>
-                <span className="font-medium">${parseFloat(estimate.subtotal).toLocaleString()}</span>
+                <span className="font-medium">{currencySymbol}{parseFloat(estimate.subtotal).toLocaleString()}</span>
               </div>
               {parseFloat(estimate.discount) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Discount:</span>
-                  <span className="font-medium">-${parseFloat(estimate.discount).toLocaleString()}</span>
+                  <span className="font-medium">-{currencySymbol}{parseFloat(estimate.discount).toLocaleString()}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Tax:</span>
-                <span className="font-medium">${parseFloat(estimate.taxAmount).toLocaleString()}</span>
+                <span className="font-medium">{currencySymbol}{parseFloat(estimate.taxAmount).toLocaleString()}</span>
               </div>
               <Separator />
               <div className="flex justify-between text-lg font-bold">
                 <span>Total:</span>
-                <span>${parseFloat(estimate.total).toLocaleString()}</span>
+                <span>{currencySymbol}{parseFloat(estimate.total).toLocaleString()}</span>
               </div>
             </div>
           </div>
