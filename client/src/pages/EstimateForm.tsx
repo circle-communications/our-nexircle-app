@@ -282,11 +282,15 @@ export default function EstimateForm() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="clientId">Client *</Label>
-                    {isEditMode && isLoadingEstimate ? (
-                      <Input value="Loading..." disabled className="bg-muted" />
+                    {isEditMode ? (
+                      <Input 
+                        value={clients.find(c => c.id === formData.clientId)?.name || "Loading..."} 
+                        disabled 
+                        className="bg-muted" 
+                        data-testid="input-client-readonly"
+                      />
                     ) : (
                       <Select
-                        key={`client-${formData.clientId}-${isEditMode}`}
                         value={formData.clientId || undefined}
                         onValueChange={(value) => setFormData({ ...formData, clientId: value })}
                       >
