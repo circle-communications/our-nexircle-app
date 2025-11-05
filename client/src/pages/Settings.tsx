@@ -48,8 +48,11 @@ export default function Settings() {
     accessToken: "",
   });
 
-  // WhatsApp setup guide dialog state
+  // Setup guide dialog states
   const [isWhatsAppGuideOpen, setIsWhatsAppGuideOpen] = useState(false);
+  const [isStripeGuideOpen, setIsStripeGuideOpen] = useState(false);
+  const [isPayPalGuideOpen, setIsPayPalGuideOpen] = useState(false);
+  const [isSendGridGuideOpen, setIsSendGridGuideOpen] = useState(false);
 
   // Fetch company settings
   const { data: settings, isLoading } = useQuery<CompanySettings>({
@@ -477,6 +480,14 @@ export default function Settings() {
                     </Badge>
                   )}
                   <Button 
+                    variant="ghost" 
+                    size="sm"
+                    data-testid="button-stripe-guide"
+                    onClick={() => setIsStripeGuideOpen(true)}
+                  >
+                    Setup Guide
+                  </Button>
+                  <Button 
                     variant="outline" 
                     data-testid="button-connect-stripe"
                     onClick={() => handleOpenIntegrationDialog("stripe")}
@@ -502,6 +513,14 @@ export default function Settings() {
                       Connected
                     </Badge>
                   )}
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    data-testid="button-paypal-guide"
+                    onClick={() => setIsPayPalGuideOpen(true)}
+                  >
+                    Setup Guide
+                  </Button>
                   <Button 
                     variant="outline" 
                     data-testid="button-connect-paypal"
@@ -536,6 +555,14 @@ export default function Settings() {
                       Connected
                     </Badge>
                   )}
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    data-testid="button-sendgrid-guide"
+                    onClick={() => setIsSendGridGuideOpen(true)}
+                  >
+                    Setup Guide
+                  </Button>
                   <Button 
                     variant="outline" 
                     data-testid="button-configure-email"
@@ -821,6 +848,503 @@ export default function Settings() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Stripe Setup Guide Dialog */}
+      <Dialog open={isStripeGuideOpen} onOpenChange={setIsStripeGuideOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="w-5 h-5" />
+              Stripe Integration Setup Guide
+            </DialogTitle>
+            <DialogDescription>
+              Follow these steps to enable Stripe payments for your invoices
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="step1">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 1</Badge>
+                    <span>Create a Stripe Account</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Go to <a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">Stripe Signup <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>Enter your email and create a password</li>
+                    <li>Complete the registration process</li>
+                    <li>Verify your email address</li>
+                  </ol>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step2">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 2</Badge>
+                    <span>Get Your API Keys</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Log in to your <a href="https://dashboard.stripe.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">Stripe Dashboard <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>Click on <strong>"Developers"</strong> in the top navigation</li>
+                    <li>Click on <strong>"API keys"</strong> in the sidebar</li>
+                    <li>You'll see two types of keys:</li>
+                  </ol>
+                  <div className="bg-muted p-3 rounded mt-2 space-y-2">
+                    <div className="text-xs">
+                      <div><strong>Publishable key</strong> - Starts with "pk_test_" or "pk_live_"</div>
+                      <div className="text-muted-foreground">Used in frontend for payment forms</div>
+                    </div>
+                    <div className="text-xs">
+                      <div><strong>Secret key</strong> - Starts with "sk_test_" or "sk_live_"</div>
+                      <div className="text-muted-foreground">Used in backend for secure operations</div>
+                    </div>
+                  </div>
+                  <Alert className="mt-3">
+                    <Info className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Test vs Live:</strong> Use test keys (pk_test_, sk_test_) during development. Switch to live keys (pk_live_, sk_live_) when ready for production.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step3">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 3</Badge>
+                    <span>Add Credentials to SmartInvoice</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Copy your <strong>Secret Key</strong> from Stripe Dashboard</li>
+                    <li>Close this guide and click the <strong>"Connect"</strong> button</li>
+                    <li>In the dialog, enter your Secret Key as <strong>API Key</strong></li>
+                    <li>You can leave <strong>API Secret</strong> blank (not used by Stripe)</li>
+                    <li>Click <strong>"Connect"</strong> to save</li>
+                  </ol>
+                  <div className="bg-muted p-3 rounded mt-3">
+                    <p className="text-sm font-medium mb-2">What you'll need:</p>
+                    <div className="space-y-1 text-xs font-mono">
+                      <div>• Secret Key (sk_test_... or sk_live_...)</div>
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step4">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 4</Badge>
+                    <span>Test Your Integration</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Create a test invoice in SmartInvoice</li>
+                    <li>Click on the invoice to view details</li>
+                    <li>Click <strong>"Generate Payment Link"</strong></li>
+                    <li>Select <strong>Stripe</strong> as the provider</li>
+                    <li>A payment link will be generated</li>
+                    <li>Click the link to test the payment flow</li>
+                    <li>Use Stripe test card: <code className="bg-muted px-1 py-0.5 rounded text-xs">4242 4242 4242 4242</code></li>
+                  </ol>
+                  <Alert className="mt-3">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Test Cards:</strong> When using test mode, use Stripe's test card numbers. Any future expiry date and any 3-digit CVC will work.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+
+            <div className="mt-6 p-4 bg-muted rounded-lg space-y-2">
+              <h4 className="font-medium text-sm flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                Need Help?
+              </h4>
+              <ul className="text-xs space-y-1 text-muted-foreground">
+                <li>• <a href="https://stripe.com/docs/api" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Stripe API Documentation</a></li>
+                <li>• <a href="https://stripe.com/docs/testing" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Testing with Stripe</a></li>
+                <li>• <a href="https://dashboard.stripe.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Stripe Dashboard</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsStripeGuideOpen(false)}
+              data-testid="button-close-stripe-guide"
+            >
+              Close Guide
+            </Button>
+            <Button 
+              onClick={() => {
+                setIsStripeGuideOpen(false);
+                handleOpenIntegrationDialog("stripe");
+              }}
+              data-testid="button-connect-from-stripe-guide"
+            >
+              Connect Stripe
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* PayPal Setup Guide Dialog */}
+      <Dialog open={isPayPalGuideOpen} onOpenChange={setIsPayPalGuideOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="w-5 h-5" />
+              PayPal Integration Setup Guide
+            </DialogTitle>
+            <DialogDescription>
+              Follow these steps to enable PayPal payments for your invoices
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="step1">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 1</Badge>
+                    <span>Create a PayPal Business Account</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Go to <a href="https://www.paypal.com/business" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">PayPal Business <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>Click <strong>"Sign Up"</strong></li>
+                    <li>Select <strong>"Business Account"</strong></li>
+                    <li>Complete the registration with your business details</li>
+                    <li>Verify your email address</li>
+                  </ol>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step2">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 2</Badge>
+                    <span>Access Developer Dashboard</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Log in to <a href="https://developer.paypal.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">PayPal Developer Portal <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>If prompted, log in with your PayPal Business account</li>
+                    <li>Navigate to <strong>"Dashboard"</strong></li>
+                    <li>Click on <strong>"Apps & Credentials"</strong></li>
+                  </ol>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step3">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 3</Badge>
+                    <span>Create an App and Get API Credentials</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Under <strong>"REST API apps"</strong>, click <strong>"Create App"</strong></li>
+                    <li>Enter an app name (e.g., "SmartInvoice Integration")</li>
+                    <li>Select your business account as the merchant</li>
+                    <li>Click <strong>"Create App"</strong></li>
+                    <li>You'll see your <strong>Client ID</strong> and <strong>Secret</strong></li>
+                  </ol>
+                  <div className="bg-muted p-3 rounded mt-2 space-y-2">
+                    <div className="text-xs">
+                      <div><strong>Client ID</strong> - Your public identifier</div>
+                      <div className="text-muted-foreground">Safe to use in frontend code</div>
+                    </div>
+                    <div className="text-xs">
+                      <div><strong>Secret</strong> - Your private key</div>
+                      <div className="text-muted-foreground">Keep confidential, use only in backend</div>
+                    </div>
+                  </div>
+                  <Alert className="mt-3">
+                    <Info className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Sandbox vs Live:</strong> Toggle between "Sandbox" and "Live" in the developer dashboard to get test or production credentials.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step4">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 4</Badge>
+                    <span>Add Credentials to SmartInvoice</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Copy your <strong>Client ID</strong> from PayPal Dashboard</li>
+                    <li>Copy your <strong>Secret</strong> from PayPal Dashboard</li>
+                    <li>Close this guide and click the <strong>"Connect"</strong> button</li>
+                    <li>Enter Client ID as <strong>API Key</strong></li>
+                    <li>Enter Secret as <strong>API Secret</strong></li>
+                    <li>Click <strong>"Connect"</strong> to save</li>
+                  </ol>
+                  <div className="bg-muted p-3 rounded mt-3">
+                    <p className="text-sm font-medium mb-2">What you'll need:</p>
+                    <div className="space-y-1 text-xs font-mono">
+                      <div>• Client ID (from PayPal App)</div>
+                      <div>• Secret (from PayPal App)</div>
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step5">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 5</Badge>
+                    <span>Test Your Integration</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Create a test invoice in SmartInvoice</li>
+                    <li>Click on the invoice to view details</li>
+                    <li>Click <strong>"Generate Payment Link"</strong></li>
+                    <li>Select <strong>PayPal</strong> as the provider</li>
+                    <li>A payment link will be generated</li>
+                    <li>Click the link to test the PayPal checkout flow</li>
+                    <li>Use PayPal sandbox test accounts to complete a test payment</li>
+                  </ol>
+                  <Alert className="mt-3">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Sandbox Testing:</strong> Create test buyer and seller accounts in the PayPal Developer Dashboard under "Sandbox Accounts" to test payments.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+
+            <div className="mt-6 p-4 bg-muted rounded-lg space-y-2">
+              <h4 className="font-medium text-sm flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                Need Help?
+              </h4>
+              <ul className="text-xs space-y-1 text-muted-foreground">
+                <li>• <a href="https://developer.paypal.com/docs/api/overview/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PayPal API Documentation</a></li>
+                <li>• <a href="https://developer.paypal.com/docs/api-basics/sandbox/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PayPal Sandbox Testing</a></li>
+                <li>• <a href="https://developer.paypal.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">PayPal Developer Portal</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsPayPalGuideOpen(false)}
+              data-testid="button-close-paypal-guide"
+            >
+              Close Guide
+            </Button>
+            <Button 
+              onClick={() => {
+                setIsPayPalGuideOpen(false);
+                handleOpenIntegrationDialog("paypal");
+              }}
+              data-testid="button-connect-from-paypal-guide"
+            >
+              Connect PayPal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* SendGrid Setup Guide Dialog */}
+      <Dialog open={isSendGridGuideOpen} onOpenChange={setIsSendGridGuideOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bell className="w-5 h-5" />
+              SendGrid Integration Setup Guide
+            </DialogTitle>
+            <DialogDescription>
+              Follow these steps to enable email delivery for invoices and estimates
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            <Accordion type="single" collapsible className="w-full">
+              <AccordionItem value="step1">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 1</Badge>
+                    <span>Create a SendGrid Account</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Go to <a href="https://signup.sendgrid.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">SendGrid Signup <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>Enter your email and create a password</li>
+                    <li>Choose the <strong>"Free"</strong> plan (100 emails/day)</li>
+                    <li>Complete the registration process</li>
+                    <li>Verify your email address</li>
+                  </ol>
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Free Tier:</strong> SendGrid's free plan includes 100 emails per day, perfect for getting started with invoice delivery.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step2">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 2</Badge>
+                    <span>Create an API Key</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Log in to <a href="https://app.sendgrid.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">SendGrid Dashboard <ExternalLink className="w-3 h-3" /></a></li>
+                    <li>Navigate to <strong>"Settings"</strong> → <strong>"API Keys"</strong></li>
+                    <li>Click <strong>"Create API Key"</strong></li>
+                    <li>Enter a name (e.g., "SmartInvoice")</li>
+                    <li>Select <strong>"Full Access"</strong> or <strong>"Restricted Access"</strong></li>
+                    <li>If using Restricted Access, ensure <strong>"Mail Send"</strong> permission is enabled</li>
+                    <li>Click <strong>"Create & View"</strong></li>
+                    <li>Copy the API key immediately (it won't be shown again)</li>
+                  </ol>
+                  <Alert className="mt-3">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Important:</strong> Save your API key securely. SendGrid will only display it once for security reasons.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step3">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 3</Badge>
+                    <span>Verify Sender Identity</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>In SendGrid Dashboard, go to <strong>"Settings"</strong> → <strong>"Sender Authentication"</strong></li>
+                    <li>Click <strong>"Verify a Single Sender"</strong></li>
+                    <li>Enter your business email address</li>
+                    <li>Fill in your business details (name, address, etc.)</li>
+                    <li>Click <strong>"Create"</strong></li>
+                    <li>Check your email and click the verification link</li>
+                    <li>Your sender email is now verified</li>
+                  </ol>
+                  <div className="bg-muted p-3 rounded mt-2 text-xs">
+                    <strong>Note:</strong> You must verify a sender email before SendGrid will send emails. This email will appear as the "From" address in your invoices.
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step4">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 4</Badge>
+                    <span>Add Credentials to SmartInvoice</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Copy your <strong>API Key</strong> from SendGrid</li>
+                    <li>Note your verified sender email address</li>
+                    <li>Close this guide and click the <strong>"Connect"</strong> button</li>
+                    <li>Enter your API Key as <strong>API Key</strong></li>
+                    <li>Enter your verified sender email as <strong>API Secret</strong></li>
+                    <li>Click <strong>"Connect"</strong> to save</li>
+                  </ol>
+                  <div className="bg-muted p-3 rounded mt-3">
+                    <p className="text-sm font-medium mb-2">What you'll need:</p>
+                    <div className="space-y-1 text-xs font-mono">
+                      <div>• API Key (from SendGrid Settings → API Keys)</div>
+                      <div>• Verified sender email (your business email)</div>
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="step5">
+                <AccordionTrigger className="text-left">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Step 5</Badge>
+                    <span>Test Email Delivery</span>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pt-3">
+                  <ol className="list-decimal list-inside space-y-2 text-sm">
+                    <li>Create a test invoice in SmartInvoice</li>
+                    <li>Add a client with a valid email address</li>
+                    <li>Open the invoice details page</li>
+                    <li>Click <strong>"Send Email"</strong></li>
+                    <li>Review the email preview</li>
+                    <li>Click <strong>"Send Email"</strong> to deliver</li>
+                    <li>Check your email inbox for the invoice</li>
+                  </ol>
+                  <Alert className="mt-3">
+                    <Info className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Tip:</strong> Check your spam folder if you don't see the email. You may need to configure SPF/DKIM records for better deliverability in production.
+                    </AlertDescription>
+                  </Alert>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+
+            <div className="mt-6 p-4 bg-muted rounded-lg space-y-2">
+              <h4 className="font-medium text-sm flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" />
+                Need Help?
+              </h4>
+              <ul className="text-xs space-y-1 text-muted-foreground">
+                <li>• <a href="https://docs.sendgrid.com/api-reference/how-to-use-the-sendgrid-v3-api/authentication" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">SendGrid API Authentication</a></li>
+                <li>• <a href="https://docs.sendgrid.com/ui/sending-email/sender-verification" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Sender Verification Guide</a></li>
+                <li>• <a href="https://app.sendgrid.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">SendGrid Dashboard</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsSendGridGuideOpen(false)}
+              data-testid="button-close-sendgrid-guide"
+            >
+              Close Guide
+            </Button>
+            <Button 
+              onClick={() => {
+                setIsSendGridGuideOpen(false);
+                handleOpenIntegrationDialog("sendgrid");
+              }}
+              data-testid="button-connect-from-sendgrid-guide"
+            >
+              Connect SendGrid
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* WhatsApp Setup Guide Dialog */}
       <Dialog open={isWhatsAppGuideOpen} onOpenChange={setIsWhatsAppGuideOpen}>
