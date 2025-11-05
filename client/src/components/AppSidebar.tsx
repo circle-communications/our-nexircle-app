@@ -10,6 +10,7 @@ import {
   DollarSign,
   RefreshCw,
   Truck,
+  Bell,
 } from "lucide-react";
 import {
   Sidebar,
@@ -76,6 +77,11 @@ const menuItems = [
     icon: TrendingUp,
   },
   {
+    title: "Payment Reminders",
+    url: "/payment-reminders",
+    icon: Bell,
+  },
+  {
     title: "Settings",
     url: "/settings",
     icon: Settings,
@@ -105,10 +111,11 @@ export default function AppSidebar() {
             <SidebarMenu>
               {menuItems.map((item) => {
                 const isActive = location === item.url;
+                const testId = `link-${item.title.toLowerCase().replace(/\s+/g, '-')}`;
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild isActive={isActive}>
-                      <Link href={item.url} data-testid={`link-${item.title.toLowerCase()}`}>
+                      <Link href={item.url} data-testid={testId}>
                         <item.icon className="w-5 h-5" />
                         <span>{item.title}</span>
                       </Link>
