@@ -212,6 +212,17 @@ export interface IStorage {
   getCompanySettings(): Promise<CompanySettings | undefined>;
   updateCompanySettings(settings: UpdateCompanySettings): Promise<CompanySettings>;
 
+  // Payment Reminder Rules
+  getAllPaymentReminderRules(): Promise<PaymentReminderRule[]>;
+  getPaymentReminderRule(id: string): Promise<PaymentReminderRule | undefined>;
+  createPaymentReminderRule(rule: InsertPaymentReminderRule): Promise<PaymentReminderRule>;
+  updatePaymentReminderRule(id: string, rule: Partial<InsertPaymentReminderRule>): Promise<PaymentReminderRule | undefined>;
+  deletePaymentReminderRule(id: string): Promise<boolean>;
+  
+  // Payment Reminder Logs
+  createPaymentReminderLog(log: InsertPaymentReminderLog): Promise<PaymentReminderLog>;
+  getPaymentReminderLogsByInvoice(invoiceId: string): Promise<PaymentReminderLog[]>;
+
   // Bulk Operations
   bulkDeleteInvoices(ids: string[]): Promise<number>;
   bulkDeleteEstimates(ids: string[]): Promise<number>;
@@ -2052,6 +2063,47 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result[0];
     }
+  }
+
+  // Payment Reminder Rules Methods
+  async getAllPaymentReminderRules(): Promise<PaymentReminderRule[]> {
+    return await db.select().from(schema.paymentReminderRules).orderBy(asc(schema.paymentReminderRules.ruleName));
+  }
+
+  async getPaymentReminderRule(id: string): Promise<PaymentReminderRule | undefined> {
+    const result = await db.select().from(schema.paymentReminderRules)
+      .where(eq(schema.paymentReminderRules.id, id));
+    return result[0];
+  }
+
+  async createPaymentReminderRule(rule: InsertPaymentReminderRule): Promise<PaymentReminderRule> {
+    const result = await db.insert(schema.paymentReminderRules).values(rule).returning();
+    return result[0];
+  }
+
+  async updatePaymentReminderRule(id: string, rule: Partial<InsertPaymentReminderRule>): Promise<PaymentReminderRule | undefined> {
+    const result = await db.update(schema.paymentReminderRules)
+      .set({ ...rule, updatedAt: new Date() })
+      .where(eq(schema.paymentReminderRules.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deletePaymentReminderRule(id: string): Promise<boolean> {
+    const result = await db.delete(schema.paymentReminderRules)
+      .where(eq(schema.paymentReminderRules.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async createPaymentReminderLog(log: InsertPaymentReminderLog): Promise<PaymentReminderLog> {
+    const result = await db.insert(schema.paymentReminderLogs).values(log).returning();
+    return result[0];
+  }
+
+  async getPaymentReminderLogsByInvoice(invoiceId: string): Promise<PaymentReminderLog[]> {
+    return await db.select().from(schema.paymentReminderLogs)
+      .where(eq(schema.paymentReminderLogs.invoiceId, invoiceId))
+      .orderBy(desc(schema.paymentReminderLogs.sentAt));
   }
 
   // Webhook Management Methods

@@ -2235,6 +2235,80 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Payment Reminder Rules API =====
+  app.get("/api/payment-reminder-rules", async (req, res) => {
+    try {
+      const rules = await storage.getAllPaymentReminderRules();
+      res.json(rules);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payment reminder rules" });
+    }
+  });
+
+  app.get("/api/payment-reminder-rules/:id", async (req, res) => {
+    try {
+      const rule = await storage.getPaymentReminderRule(req.params.id);
+      if (!rule) {
+        return res.status(404).json({ error: "Payment reminder rule not found" });
+      }
+      res.json(rule);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch payment reminder rule" });
+    }
+  });
+
+  app.post("/api/payment-reminder-rules", async (req, res) => {
+    try {
+      const { insertPaymentReminderRuleSchema } = await import("@shared/schema");
+      const validatedData = insertPaymentReminderRuleSchema.parse(req.body);
+      const rule = await storage.createPaymentReminderRule(validatedData);
+      res.status(201).json(rule);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create payment reminder rule" });
+    }
+  });
+
+  app.put("/api/payment-reminder-rules/:id", async (req, res) => {
+    try {
+      const { insertPaymentReminderRuleSchema } = await import("@shared/schema");
+      const validatedData = insertPaymentReminderRuleSchema.partial().parse(req.body);
+      const rule = await storage.updatePaymentReminderRule(req.params.id, validatedData);
+      if (!rule) {
+        return res.status(404).json({ error: "Payment reminder rule not found" });
+      }
+      res.json(rule);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update payment reminder rule" });
+    }
+  });
+
+  app.delete("/api/payment-reminder-rules/:id", async (req, res) => {
+    try {
+      const success = await storage.deletePaymentReminderRule(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Payment reminder rule not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete payment reminder rule" });
+    }
+  });
+
+  app.get("/api/invoices/:id/reminder-logs", async (req, res) => {
+    try {
+      const logs = await storage.getPaymentReminderLogsByInvoice(req.params.id);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch reminder logs" });
+    }
+  });
+
   // ===== PDF Generation Endpoints =====
   const pdfGeneratorModule = await import("./services/pdfGenerator");
   const pdfGenerator = pdfGeneratorModule.pdfGenerator;

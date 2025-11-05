@@ -57,10 +57,11 @@ Preferred communication style: Simple, everyday language.
     - **Dynamic Symbols:** Currency symbols (₹, €, £, $, etc.) displayed throughout app based on company settings
 - **Auto Payment Reminders:**
     - **Configurable Rules:** Create reminder rules for before due, on due, and after due dates with customizable day offsets
-    - **Multi-Channel:** Send reminders via email and/or WhatsApp using Twilio integration
+    - **Multi-Channel:** Send reminders via email and/or WhatsApp (requires manual Twilio credentials: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER)
     - **Custom Templates:** Define custom message templates with dynamic invoice data
     - **Tracking:** Full audit trail of sent reminders with status and delivery tracking
     - **Frontend UI:** Dedicated settings page for managing reminder rules
+    - **Note:** Twilio integration available but requires manual setup via secrets if WhatsApp/SMS needed
 - **Partial Payments & Ledger:**
     - **Partial Payment Support:** Enhanced payment recording to handle partial invoice payments
     - **Auto Status Updates:** Invoice status automatically updates to "partially_paid" when partial payments are recorded
