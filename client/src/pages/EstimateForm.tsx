@@ -284,7 +284,7 @@ export default function EstimateForm() {
                     <Label htmlFor="clientId">Client *</Label>
                     {isEditMode ? (
                       <Input 
-                        value={clients.find(c => c.id === formData.clientId)?.name || "Loading..."} 
+                        value={isLoadingEstimate ? "Loading..." : (clients.find(c => c.id === formData.clientId)?.name || "Unknown Client")} 
                         disabled 
                         className="bg-muted" 
                         data-testid="input-client-readonly"
@@ -311,13 +311,15 @@ export default function EstimateForm() {
                     <Label htmlFor="estimateNumber">Estimate Number</Label>
                     <Input
                       id="estimateNumber"
-                      value="Auto-generated (YYYYMMDD-XXX)"
+                      value={isEditMode && existingEstimate ? existingEstimate.estimateNumber : "Auto-generated (YYYYMMDD-XXX)"}
                       readOnly
                       disabled
                       className="bg-muted"
                       data-testid="input-estimate-number"
                     />
-                    <p className="text-xs text-muted-foreground">Estimate number will be automatically generated when you save</p>
+                    {!isEditMode && (
+                      <p className="text-xs text-muted-foreground">Estimate number will be automatically generated when you save</p>
+                    )}
                   </div>
                 </div>
 

@@ -288,7 +288,7 @@ export default function InvoiceForm() {
                     <Label htmlFor="clientId">Client *</Label>
                     {isEditMode ? (
                       <Input 
-                        value={clients.find(c => c.id === formData.clientId)?.name || "Loading..."} 
+                        value={isLoadingInvoice ? "Loading..." : (clients.find(c => c.id === formData.clientId)?.name || "Unknown Client")} 
                         disabled 
                         className="bg-muted" 
                         data-testid="input-client-readonly"
@@ -315,13 +315,15 @@ export default function InvoiceForm() {
                     <Label htmlFor="invoiceNumber">Invoice Number</Label>
                     <Input
                       id="invoiceNumber"
-                      value="Auto-generated (YYYYMMDD-XXX)"
+                      value={isEditMode && existingInvoice ? existingInvoice.invoiceNumber : "Auto-generated (YYYYMMDD-XXX)"}
                       readOnly
                       disabled
                       className="bg-muted"
                       data-testid="input-invoice-number"
                     />
-                    <p className="text-xs text-muted-foreground">Invoice number will be automatically generated when you save</p>
+                    {!isEditMode && (
+                      <p className="text-xs text-muted-foreground">Invoice number will be automatically generated when you save</p>
+                    )}
                   </div>
                 </div>
 
