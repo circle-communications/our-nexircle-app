@@ -4,16 +4,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
-import type { InsertClient } from "@shared/schema";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { InsertClient, Client } from "@shared/schema";
 
 export default function ClientForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const isEditing = !!params.id;
+
   const [formData, setFormData] = useState<InsertClient>({
     name: "",
     company: "",
@@ -30,28 +33,59 @@ export default function ClientForm() {
     notes: "",
   });
 
-  const createClientMutation = useMutation({
-    mutationFn: async (data: InsertClient) => {
-      const response = await fetch("/api/clients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+  // Load existing client data if editing
+  const { data: existingClient } = useQuery<Client>({
+    queryKey: ["/api/clients", params.id],
+    enabled: isEditing,
+  });
+
+  useEffect(() => {
+    if (existingClient) {
+      setFormData({
+        name: existingClient.name,
+        company: existingClient.company,
+        email: existingClient.email,
+        phone: existingClient.phone || "",
+        gstNumber: existingClient.gstNumber || "",
+        billingAddress: existingClient.billingAddress || "",
+        shippingAddress: existingClient.shippingAddress || "",
+        city: existingClient.city || "",
+        state: existingClient.state || "",
+        zipCode: existingClient.zipCode || "",
+        country: existingClient.country || "",
+        website: existingClient.website || "",
+        notes: existingClient.notes || "",
       });
-      if (!response.ok) throw new Error("Failed to create client");
-      return response.json();
+    }
+  }, [existingClient]);
+
+  const saveClientMutation = useMutation({
+    mutationFn: async (data: InsertClient) => {
+      if (isEditing) {
+        const response = await apiRequest("PUT", `/api/clients/${params.id}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/clients", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) throw new Error("Failed to create client");
+        return response.json();
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
       toast({
-        title: "Client created",
-        description: "New client has been added successfully.",
+        title: isEditing ? "Client updated" : "Client created",
+        description: `Client has been ${isEditing ? "updated" : "added"} successfully.`,
       });
       setLocation("/clients");
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to create client. Please try again.",
+        description: `Failed to ${isEditing ? "update" : "create"} client. Please try again.`,
         variant: "destructive",
       });
     },
@@ -59,7 +93,7 @@ export default function ClientForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createClientMutation.mutate(formData);
+    saveClientMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -75,8 +109,8 @@ export default function ClientForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">New Client</h1>
-          <p className="text-muted-foreground">Add a new client to your system</p>
+          <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "New"} Client</h1>
+          <p className="text-muted-foreground">{isEditing ? "Update client information" : "Add a new client to your system"}</p>
         </div>
       </div>
 
@@ -259,8 +293,8 @@ export default function ClientForm() {
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" disabled={createClientMutation.isPending} data-testid="button-submit">
-                {createClientMutation.isPending ? "Creating..." : "Create Client"}
+              <Button type="submit" disabled={saveClientMutation.isPending} data-testid="button-submit">
+                {saveClientMutation.isPending ? (isEditing ? "Updating..." : "Creating...") : (isEditing ? "Update Client" : "Create Client")}
               </Button>
             </div>
           </CardContent>

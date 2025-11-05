@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Download, TrendingUp, TrendingDown, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
 interface AnalyticsData {
   summary: {
@@ -21,9 +22,79 @@ interface AnalyticsData {
 }
 
 export default function Reports() {
+  const { toast } = useToast();
   const { data: analytics, isLoading } = useQuery<AnalyticsData>({
     queryKey: ["/api/reports/analytics"],
   });
+
+  const handleExportCSV = () => {
+    if (!analytics) return;
+
+    try {
+      // Helper function to properly escape CSV fields
+      const escapeCSV = (field: string): string => {
+        // Convert to string and escape quotes by doubling them
+        const str = String(field ?? '');
+        // Wrap in quotes if field contains comma, quote, or newline
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+
+      // Prepare CSV data
+      const csvRows = [
+        // Summary section
+        ['Financial Summary'],
+        ['Metric', 'Amount'],
+        ['Total Revenue', `$${parseFloat(analytics.summary.totalRevenue).toFixed(2)}`],
+        ['Total Expenses', `$${parseFloat(analytics.summary.totalExpenses).toFixed(2)}`],
+        ['Net Profit', `$${parseFloat(analytics.summary.netProfit).toFixed(2)}`],
+        [''],
+        // Top clients section
+        ['Top Clients by Revenue'],
+        ['Client Name', 'Revenue'],
+        ...analytics.topClients.map(client => [
+          client.clientName,
+          `$${parseFloat(client.revenue).toFixed(2)}`
+        ]),
+        [''],
+        // Expense breakdown section
+        ['Expense Breakdown'],
+        ['Category', 'Amount'],
+        ...analytics.expenseBreakdown.map(expense => [
+          expense.category,
+          `$${parseFloat(expense.totalAmount).toFixed(2)}`
+        ]),
+      ];
+
+      // Convert to CSV string with proper escaping
+      const csvContent = csvRows.map(row => row.map(escapeCSV).join(',')).join('\n');
+      
+      // Create and trigger download
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `financial_report_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      toast({
+        title: "Export successful",
+        description: "Your financial report has been downloaded as CSV.",
+      });
+    } catch (error) {
+      console.error('Export error:', error);
+      toast({
+        title: "Export failed",
+        description: "There was an error exporting the report. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -48,7 +119,7 @@ export default function Reports() {
           <h1 className="text-3xl font-semibold mb-2">Reports & Analytics</h1>
           <p className="text-muted-foreground">Business insights and financial overview</p>
         </div>
-        <Button data-testid="button-export-report">
+        <Button onClick={handleExportCSV} data-testid="button-export-report">
           <Download className="w-4 h-4 mr-2" />
           Export CSV
         </Button>

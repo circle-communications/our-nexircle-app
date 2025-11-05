@@ -11,16 +11,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
-import { Link, useLocation } from "wouter";
-import { useState } from "react";
+import { Link, useLocation, useParams } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { useMutation } from "@tanstack/react-query";
-import { queryClient } from "@/lib/queryClient";
-import type { InsertItem } from "@shared/schema";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { InsertItem, Item } from "@shared/schema";
 
 export default function ItemForm() {
   const { toast } = useToast();
   const [, setLocation] = useLocation();
+  const params = useParams();
+  const isEditing = !!params.id;
+
   const [formData, setFormData] = useState<InsertItem>({
     name: "",
     sku: "",
@@ -31,28 +34,54 @@ export default function ItemForm() {
     quantityType: "unit",
   });
 
-  const createItemMutation = useMutation({
-    mutationFn: async (data: InsertItem) => {
-      const response = await fetch("/api/items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+  // Load existing item data if editing
+  const { data: existingItem } = useQuery<Item>({
+    queryKey: ["/api/items", params.id],
+    enabled: isEditing,
+  });
+
+  useEffect(() => {
+    if (existingItem) {
+      setFormData({
+        name: existingItem.name,
+        sku: existingItem.sku || "",
+        description: existingItem.description || "",
+        category: existingItem.category || "",
+        unitCost: existingItem.unitCost,
+        taxRate: existingItem.taxRate || "10",
+        quantityType: existingItem.quantityType || "unit",
       });
-      if (!response.ok) throw new Error("Failed to create item");
-      return response.json();
+    }
+  }, [existingItem]);
+
+  const saveItemMutation = useMutation({
+    mutationFn: async (data: InsertItem) => {
+      if (isEditing) {
+        const response = await apiRequest("PUT", `/api/items/${params.id}`, data);
+        return response.json();
+      } else {
+        const response = await fetch("/api/items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!response.ok) throw new Error("Failed to create item");
+        return response.json();
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/items"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/items/paginated"] });
       toast({
-        title: "Item created",
-        description: "New item has been added to your catalog.",
+        title: isEditing ? "Item updated" : "Item created",
+        description: `Item has been ${isEditing ? "updated" : "added to your catalog"}.`,
       });
       setLocation("/items");
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "Failed to create item. Please try again.",
+        description: `Failed to ${isEditing ? "update" : "create"} item. Please try again.`,
         variant: "destructive",
       });
     },
@@ -60,7 +89,7 @@ export default function ItemForm() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    createItemMutation.mutate(formData);
+    saveItemMutation.mutate(formData);
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -76,8 +105,8 @@ export default function ItemForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">New Item</h1>
-          <p className="text-muted-foreground">Add a new product or service to your catalog</p>
+          <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "New"} Item</h1>
+          <p className="text-muted-foreground">{isEditing ? "Update item information" : "Add a new product or service to your catalog"}</p>
         </div>
       </div>
 
@@ -202,8 +231,8 @@ export default function ItemForm() {
                   Cancel
                 </Button>
               </Link>
-              <Button type="submit" disabled={createItemMutation.isPending} data-testid="button-submit">
-                {createItemMutation.isPending ? "Creating..." : "Create Item"}
+              <Button type="submit" disabled={saveItemMutation.isPending} data-testid="button-submit">
+                {saveItemMutation.isPending ? (isEditing ? "Updating..." : "Creating...") : (isEditing ? "Update Item" : "Create Item")}
               </Button>
             </div>
           </CardContent>
