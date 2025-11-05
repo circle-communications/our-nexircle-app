@@ -129,6 +129,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/clients/:id/ledger", async (req, res) => {
+    try {
+      const ledger = await storage.getClientLedger(req.params.id);
+      res.json(ledger);
+    } catch (error) {
+      if (error instanceof Error && error.message === "Client not found") {
+        return res.status(404).json({ error: "Client not found" });
+      }
+      res.status(500).json({ error: "Failed to fetch client ledger" });
+    }
+  });
+
   app.get("/api/clients/:id", async (req, res) => {
     try {
       const client = await storage.getClient(req.params.id);
@@ -876,6 +888,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(payments);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.get("/api/partial-payments", async (req, res) => {
+    try {
+      const partialPayments = await storage.getPartialPayments();
+      res.json(partialPayments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch partial payments" });
     }
   });
 

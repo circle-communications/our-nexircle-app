@@ -66,6 +66,12 @@ export default function ClientDetail() {
           </div>
         </div>
         <div className="flex gap-2">
+          <Link href={`/clients/${client.id}/ledger`}>
+            <Button variant="outline" data-testid="button-view-ledger">
+              <FileText className="mr-2 h-4 w-4" />
+              View Ledger
+            </Button>
+          </Link>
           <Link href={`/clients/${client.id}/edit`}>
             <Button data-testid="button-edit-client">
               <Edit className="mr-2 h-4 w-4" />

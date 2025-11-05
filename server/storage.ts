@@ -48,6 +48,14 @@ export interface IStorage {
     totalRevenue: string;
     averageRevenue: string;
   }>;
+  getClientLedger(clientId: string): Promise<{
+    client: Client;
+    totalInvoiced: string;
+    totalPaid: string;
+    outstandingBalance: string;
+    invoices: Array<Invoice & { paymentHistory: Payment[] }>;
+  }>;
+  getPartialPayments(): Promise<Array<Invoice & { clientName: string }>>;
 
   getAllItems(): Promise<Item[]>;
   getItem(id: string): Promise<Item | undefined>;
@@ -802,6 +810,67 @@ export class DatabaseStorage implements IStorage {
       totalRevenue: totalRevenue.toFixed(2),
       averageRevenue: averageRevenue.toFixed(2)
     };
+  }
+
+  async getClientLedger(clientId: string): Promise<{
+    client: Client;
+    totalInvoiced: string;
+    totalPaid: string;
+    outstandingBalance: string;
+    invoices: Array<Invoice & { paymentHistory: Payment[] }>;
+  }> {
+    const client = await this.getClient(clientId);
+    if (!client) {
+      throw new Error("Client not found");
+    }
+
+    const invoices = await this.getInvoicesByClient(clientId);
+    
+    // Get payment history for each invoice
+    const invoicesWithPayments = await Promise.all(
+      invoices.map(async (invoice) => {
+        const paymentHistory = await this.getPaymentsByInvoice(invoice.id);
+        return { ...invoice, paymentHistory };
+      })
+    );
+
+    const totalInvoiced = invoices.reduce((sum, inv) => 
+      sum + parseFloat(inv.total), 0
+    );
+    
+    const totalPaid = invoices.reduce((sum, inv) => 
+      sum + parseFloat(inv.amountPaid || "0"), 0
+    );
+    
+    const outstandingBalance = totalInvoiced - totalPaid;
+
+    return {
+      client,
+      totalInvoiced: totalInvoiced.toFixed(2),
+      totalPaid: totalPaid.toFixed(2),
+      outstandingBalance: outstandingBalance.toFixed(2),
+      invoices: invoicesWithPayments,
+    };
+  }
+
+  async getPartialPayments(): Promise<Array<Invoice & { clientName: string }>> {
+    const partiallyPaidInvoices = await db
+      .select()
+      .from(schema.invoices)
+      .where(eq(schema.invoices.status, "partially_paid"))
+      .orderBy(desc(schema.invoices.dueDate));
+
+    const enrichedInvoices = await Promise.all(
+      partiallyPaidInvoices.map(async (invoice) => {
+        const client = await this.getClient(invoice.clientId);
+        return {
+          ...invoice,
+          clientName: client?.name || "Unknown Client",
+        };
+      })
+    );
+
+    return enrichedInvoices;
   }
 
   async getItemStats(): Promise<{
