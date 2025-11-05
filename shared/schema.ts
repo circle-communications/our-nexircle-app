@@ -858,6 +858,109 @@ export const insertShortLinkSchema = createInsertSchema(shortLinks).omit({
 export type InsertShortLink = z.infer<typeof insertShortLinkSchema>;
 export type ShortLink = typeof shortLinks.$inferSelect;
 
+// Payment Links (Stripe, PayPal integration)
+export const paymentProviderEnum = pgEnum("payment_provider", [
+  "stripe",
+  "paypal",
+  "razorpay",
+  "square"
+]);
+
+export const paymentLinkStatusEnum = pgEnum("payment_link_status", [
+  "active",
+  "paid",
+  "expired",
+  "cancelled"
+]);
+
+export const paymentLinks = pgTable("payment_links", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invoiceId: varchar("invoice_id").references(() => invoices.id, { onDelete: "cascade" }).notNull(),
+  provider: paymentProviderEnum("provider").notNull(),
+  paymentLinkId: text("payment_link_id").notNull(), // External provider's link ID
+  paymentUrl: text("payment_url").notNull(), // Public payment URL
+  qrCodeUrl: text("qr_code_url"), // QR code image for payment link
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("USD").notNull(),
+  status: paymentLinkStatusEnum("status").default("active").notNull(),
+  expiresAt: timestamp("expires_at"),
+  paidAt: timestamp("paid_at"),
+  metadata: text("metadata"), // JSON with provider-specific data
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPaymentLinkSchema = createInsertSchema(paymentLinks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
+export type PaymentLink = typeof paymentLinks.$inferSelect;
+
+// Currencies for Multi-Currency Support
+export const currencies = pgTable("currencies", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(), // ISO 4217 code (USD, EUR, GBP, INR, etc.)
+  name: text("name").notNull(), // Full name (US Dollar, Euro, etc.)
+  symbol: text("symbol").notNull(), // Currency symbol ($, €, £, ₹, etc.)
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }).notNull(), // Rate against base currency
+  isActive: boolean("is_active").default(true).notNull(),
+  isBaseCurrency: boolean("is_base_currency").default(false).notNull(), // Only one should be true
+  decimalPlaces: integer("decimal_places").default(2).notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCurrencySchema = createInsertSchema(currencies).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCurrency = z.infer<typeof insertCurrencySchema>;
+export type Currency = typeof currencies.$inferSelect;
+
+// Document Signatures (E-signature tracking)
+export const signatureStatusEnum = pgEnum("signature_status", [
+  "pending",
+  "sent",
+  "viewed",
+  "signed",
+  "declined",
+  "expired"
+]);
+
+export const documentSignatures = pgTable("document_signatures", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  documentType: documentTypeEnum("document_type").notNull(),
+  documentId: varchar("document_id").notNull(),
+  signerName: text("signer_name").notNull(),
+  signerEmail: text("signer_email").notNull(),
+  status: signatureStatusEnum("status").default("pending").notNull(),
+  signatureUrl: text("signature_url"), // URL to signature image/data
+  signedDocumentUrl: text("signed_document_url"), // URL to fully signed PDF
+  ipAddress: text("ip_address"), // IP address when signed
+  userAgent: text("user_agent"), // Browser/device info
+  sentAt: timestamp("sent_at"),
+  viewedAt: timestamp("viewed_at"),
+  signedAt: timestamp("signed_at"),
+  expiresAt: timestamp("expires_at"),
+  metadata: text("metadata"), // JSON with DocuSign/ZohoSign API data
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDocumentSignatureSchema = createInsertSchema(documentSignatures).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertDocumentSignature = z.infer<typeof insertDocumentSignatureSchema>;
+export type DocumentSignature = typeof documentSignatures.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;

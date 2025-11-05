@@ -39,7 +39,15 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.
 - **ORM & Schema:** Drizzle ORM for type-safe queries and schema definitions, Drizzle Kit for migrations. Zod schemas for runtime validation.
-- **Data Models:** Users, Clients, Items, Invoices, Estimates, Payments, Expenses, Recurring Invoices, Delivery Notes, Integrations, **Company Settings**.
+- **Data Models:** 
+  - **Core:** Users, Clients, Items, Invoices, Estimates, Payments, Expenses, Recurring Invoices, Delivery Notes
+  - **Delivery & Tracking:** Delivery QR Codes, Delivery Proofs, Delivery Events, Short Links
+  - **Communication:** Document Send Logs (email/WhatsApp/SMS), PDF Documents
+  - **Payments:** Payment Links (Stripe/PayPal/Razorpay)
+  - **Integrations:** Webhooks (Subscriptions & Logs), Document Signatures (E-signature tracking)
+  - **Multi-Currency:** Currencies table with exchange rates
+  - **Settings:** Company Settings, User Preferences, Saved Views, Smart Filters
+  - **Security:** Role Assignments, Audit Log
 - **Schema Patterns:** UUID primary keys, timestamps, enum types for statuses, decimal fields for monetary amounts, foreign key relationships.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for invoices, estimates, and recurring invoices, with daily serial counter reset.
 
