@@ -1388,6 +1388,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/reports/revenue-heatmap", async (req, res) => {
+    try {
+      const period = (req.query.period as 'daily' | 'weekly' | 'monthly') || 'monthly';
+      const startDate = req.query.startDate as string | undefined;
+      const endDate = req.query.endDate as string | undefined;
+      
+      const data = await storage.getRevenueHeatmap(period, startDate, endDate);
+      res.json(data);
+    } catch (error) {
+      console.error("Revenue heatmap error:", error);
+      res.status(500).json({ error: "Failed to fetch revenue heatmap" });
+    }
+  });
+
+  app.get("/api/reports/sales-by-product", async (req, res) => {
+    try {
+      const data = await storage.getSalesByProduct();
+      res.json(data);
+    } catch (error) {
+      console.error("Sales by product error:", error);
+      res.status(500).json({ error: "Failed to fetch sales by product" });
+    }
+  });
+
+  app.get("/api/reports/aging-report", async (req, res) => {
+    try {
+      const data = await storage.getAgingReport();
+      res.json(data);
+    } catch (error) {
+      console.error("Aging report error:", error);
+      res.status(500).json({ error: "Failed to fetch aging report" });
+    }
+  });
+
+  app.get("/api/reports/profit-margins", async (req, res) => {
+    try {
+      const data = await storage.getProfitMarginAnalytics();
+      res.json(data);
+    } catch (error) {
+      console.error("Profit margins error:", error);
+      res.status(500).json({ error: "Failed to fetch profit margins" });
+    }
+  });
+
   app.get("/api/recurring-invoices", async (req, res) => {
     try {
       const recurringInvoices = await storage.getAllRecurringInvoices();

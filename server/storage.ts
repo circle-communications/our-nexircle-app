@@ -256,6 +256,12 @@ export interface IStorage {
   // Document Send Logs
   logDocumentSend(log: any): Promise<any>;
   getDocumentSendLogs(documentId: string): Promise<any[]>;
+
+  // Advanced Analytics
+  getRevenueHeatmap(period: 'daily' | 'weekly' | 'monthly', startDate?: string, endDate?: string): Promise<Array<{ date: string; revenue: string; count: number }>>;
+  getSalesByProduct(): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>>;
+  getAgingReport(): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>>;
+  getProfitMarginAnalytics(): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2244,6 +2250,131 @@ export class DatabaseStorage implements IStorage {
       .from(schema.documentSendLogs)
       .where(eq(schema.documentSendLogs.documentId, documentId))
       .orderBy(desc(schema.documentSendLogs.createdAt));
+  }
+
+  // Advanced Analytics Methods
+  async getRevenueHeatmap(period: 'daily' | 'weekly' | 'monthly', startDate?: string, endDate?: string): Promise<Array<{ date: string; revenue: string; count: number }>> {
+    const start = startDate || new Date(new Date().setMonth(new Date().getMonth() - 3)).toISOString().split('T')[0];
+    const end = endDate || new Date().toISOString().split('T')[0];
+    
+    let dateFormat: any;
+    if (period === 'daily') {
+      dateFormat = sql`DATE(${schema.invoices.invoiceDate})`;
+    } else if (period === 'weekly') {
+      dateFormat = sql`DATE_TRUNC('week', ${schema.invoices.invoiceDate})`;
+    } else {
+      dateFormat = sql`DATE_TRUNC('month', ${schema.invoices.invoiceDate})`;
+    }
+
+    const results = await db
+      .select({
+        date: dateFormat,
+        revenue: sql<string>`COALESCE(SUM(${schema.invoices.total}::numeric), 0)::text`,
+        count: sql<number>`COUNT(*)::int`
+      })
+      .from(schema.invoices)
+      .where(and(
+        eq(schema.invoices.status, 'paid'),
+        sql`${schema.invoices.invoiceDate} >= ${start}::date`,
+        sql`${schema.invoices.invoiceDate} <= ${end}::date`
+      ))
+      .groupBy(dateFormat)
+      .orderBy(dateFormat);
+
+    return results.map(r => ({
+      date: r.date instanceof Date ? r.date.toISOString().split('T')[0] : String(r.date),
+      revenue: r.revenue,
+      count: r.count
+    }));
+  }
+
+  async getSalesByProduct(): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>> {
+    const results = await db
+      .select({
+        itemId: schema.invoiceItems.itemId,
+        itemName: schema.items.name,
+        quantity: sql<number>`SUM(${schema.invoiceItems.quantity})::int`,
+        revenue: sql<string>`COALESCE(SUM(${schema.invoiceItems.amount}::numeric), 0)::text`
+      })
+      .from(schema.invoiceItems)
+      .innerJoin(schema.invoices, eq(schema.invoiceItems.invoiceId, schema.invoices.id))
+      .leftJoin(schema.items, eq(schema.invoiceItems.itemId, schema.items.id))
+      .where(eq(schema.invoices.status, 'paid'))
+      .groupBy(schema.invoiceItems.itemId, schema.items.name)
+      .orderBy(desc(sql`SUM(${schema.invoiceItems.amount}::numeric)`));
+
+    return results.map(r => ({
+      itemId: r.itemId || '',
+      itemName: r.itemName || 'Unknown Item',
+      quantity: r.quantity,
+      revenue: r.revenue
+    }));
+  }
+
+  async getAgingReport(): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>> {
+    const today = new Date().toISOString().split('T')[0];
+    
+    const results = await db
+      .select({
+        invoiceId: schema.invoices.id,
+        clientName: schema.clients.name,
+        invoiceNumber: schema.invoices.invoiceNumber,
+        dueDate: schema.invoices.dueDate,
+        amountDue: schema.invoices.amountDue,
+        daysOverdue: sql<number>`EXTRACT(DAY FROM (CURRENT_DATE - ${schema.invoices.dueDate}::date))::int`
+      })
+      .from(schema.invoices)
+      .innerJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
+      .where(and(
+        sql`${schema.invoices.status} IN ('sent', 'overdue', 'partially_paid')`,
+        sql`${schema.invoices.dueDate}::date < CURRENT_DATE`
+      ))
+      .orderBy(desc(sql`EXTRACT(DAY FROM (CURRENT_DATE - ${schema.invoices.dueDate}::date))`));
+
+    return results.map(r => ({
+      invoiceId: r.invoiceId,
+      clientName: r.clientName,
+      invoiceNumber: r.invoiceNumber,
+      dueDate: r.dueDate instanceof Date ? r.dueDate.toISOString().split('T')[0] : r.dueDate,
+      amountDue: r.amountDue,
+      daysOverdue: r.daysOverdue
+    }));
+  }
+
+  async getProfitMarginAnalytics(): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>> {
+    // Get invoice items with their costs
+    const results = await db
+      .select({
+        invoiceId: schema.invoices.id,
+        invoiceNumber: schema.invoices.invoiceNumber,
+        clientName: schema.clients.name,
+        revenue: schema.invoices.total,
+        costs: sql<string>`COALESCE(SUM(${schema.invoiceItems.quantity} * COALESCE(${schema.items.unitCost}::numeric, 0)), 0)::text`
+      })
+      .from(schema.invoices)
+      .innerJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
+      .leftJoin(schema.invoiceItems, eq(schema.invoices.id, schema.invoiceItems.invoiceId))
+      .leftJoin(schema.items, eq(schema.invoiceItems.itemId, schema.items.id))
+      .where(eq(schema.invoices.status, 'paid'))
+      .groupBy(schema.invoices.id, schema.invoices.invoiceNumber, schema.clients.name, schema.invoices.total)
+      .orderBy(desc(schema.invoices.total));
+
+    return results.map(r => {
+      const revenue = parseFloat(r.revenue);
+      const costs = parseFloat(r.costs);
+      const profit = revenue - costs;
+      const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
+
+      return {
+        invoiceId: r.invoiceId,
+        invoiceNumber: r.invoiceNumber,
+        clientName: r.clientName,
+        revenue: r.revenue,
+        costs: r.costs,
+        profit: profit.toFixed(2),
+        margin: parseFloat(margin.toFixed(2))
+      };
+    });
   }
 }
 
