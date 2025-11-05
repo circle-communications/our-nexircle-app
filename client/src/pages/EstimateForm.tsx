@@ -59,6 +59,7 @@ export default function EstimateForm() {
     estimateDate: new Date().toISOString().split("T")[0],
     validUntil: "",
     discount: 0,
+    currency: "USD",
     notes: "",
     terms: "",
   });
@@ -70,6 +71,7 @@ export default function EstimateForm() {
         estimateDate: existingEstimate.estimateDate ? new Date(existingEstimate.estimateDate).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
         validUntil: existingEstimate.validUntil ? new Date(existingEstimate.validUntil).toISOString().split("T")[0] : "",
         discount: parseFloat(existingEstimate.discount || "0"),
+        currency: existingEstimate.currency || "USD",
         notes: existingEstimate.notes || "",
         terms: existingEstimate.terms || "",
       });
@@ -218,7 +220,7 @@ export default function EstimateForm() {
       discount: discountAmount.toFixed(2),
       taxAmount: taxAmount.toFixed(2),
       total: total.toFixed(2),
-      currency: "USD",
+      currency: formData.currency,
       notes: formData.notes,
       terms: formData.terms,
       convertedToInvoiceId: null,
@@ -298,7 +300,7 @@ export default function EstimateForm() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="estimateDate">Estimate Date</Label>
                     <Input
@@ -321,6 +323,24 @@ export default function EstimateForm() {
                       required
                       data-testid="input-valid-until"
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="currency">Currency</Label>
+                    <Select value={formData.currency} onValueChange={(value) => setFormData({ ...formData, currency: value })}>
+                      <SelectTrigger id="currency" data-testid="select-currency">
+                        <SelectValue placeholder="Select currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="USD">USD - US Dollar</SelectItem>
+                        <SelectItem value="EUR">EUR - Euro</SelectItem>
+                        <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                        <SelectItem value="INR">INR - Indian Rupee</SelectItem>
+                        <SelectItem value="CAD">CAD - Canadian Dollar</SelectItem>
+                        <SelectItem value="AUD">AUD - Australian Dollar</SelectItem>
+                        <SelectItem value="JPY">JPY - Japanese Yen</SelectItem>
+                        <SelectItem value="CNY">CNY - Chinese Yuan</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </CardContent>

@@ -61,6 +61,7 @@ export default function InvoiceForm() {
     discount: 0,
     shippingCost: 0,
     adjustment: 0,
+    currency: "USD",
     notes: "",
     terms: "",
   });
@@ -73,6 +74,7 @@ export default function InvoiceForm() {
         dueDate: existingInvoice.dueDate ? new Date(existingInvoice.dueDate).toISOString().split("T")[0] : "",
         discount: parseFloat(existingInvoice.discount || "0"),
         shippingCost: parseFloat(existingInvoice.shippingCost || "0"),
+        currency: existingInvoice.currency || "USD",
         adjustment: parseFloat(existingInvoice.adjustment || "0"),
         notes: existingInvoice.notes || "",
         terms: existingInvoice.terms || "",
@@ -228,7 +230,7 @@ export default function InvoiceForm() {
       total: total.toFixed(2),
       amountPaid: "0.00",
       amountDue: amountDue.toFixed(2),
-      currency: "USD",
+      currency: formData.currency,
       notes: formData.notes,
       terms: formData.terms,
       reference: "",
@@ -309,7 +311,7 @@ export default function InvoiceForm() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="invoiceDate">Invoice Date</Label>
                     <Input
@@ -332,6 +334,24 @@ export default function InvoiceForm() {
                       required
                       data-testid="input-due-date"
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="currency">Currency</Label>
+                    <Select value={formData.currency} onValueChange={(value) => setFormData({ ...formData, currency: value })}>
+                      <SelectTrigger id="currency" data-testid="select-currency">
+                        <SelectValue placeholder="Select currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="USD">USD - US Dollar</SelectItem>
+                        <SelectItem value="EUR">EUR - Euro</SelectItem>
+                        <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                        <SelectItem value="INR">INR - Indian Rupee</SelectItem>
+                        <SelectItem value="CAD">CAD - Canadian Dollar</SelectItem>
+                        <SelectItem value="AUD">AUD - Australian Dollar</SelectItem>
+                        <SelectItem value="JPY">JPY - Japanese Yen</SelectItem>
+                        <SelectItem value="CNY">CNY - Chinese Yuan</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </CardContent>

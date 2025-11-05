@@ -104,6 +104,10 @@ export interface IStorage {
     byMethod: Record<string, { count: number; amount: string }>;
   }>;
 
+  createPaymentLink(link: any): Promise<any>;
+  getPaymentLinksByInvoice(invoiceId: string): Promise<any[]>;
+  getAllPaymentLinks(): Promise<any[]>;
+
   getAllExpenses(): Promise<Expense[]>;
   getExpense(id: string): Promise<Expense | undefined>;
   createExpense(expense: InsertExpense): Promise<Expense>;
@@ -737,6 +741,23 @@ export class DatabaseStorage implements IStorage {
         .toFixed(2),
       byMethod: byMethodFormatted
     };
+  }
+
+  async createPaymentLink(link: any): Promise<any> {
+    const result = await db.insert(schema.paymentLinks).values(link).returning();
+    return result[0];
+  }
+
+  async getPaymentLinksByInvoice(invoiceId: string): Promise<any[]> {
+    return await db
+      .select()
+      .from(schema.paymentLinks)
+      .where(eq(schema.paymentLinks.invoiceId, invoiceId))
+      .orderBy(desc(schema.paymentLinks.createdAt));
+  }
+
+  async getAllPaymentLinks(): Promise<any[]> {
+    return await db.select().from(schema.paymentLinks).orderBy(desc(schema.paymentLinks.createdAt));
   }
 
   async getClientStats(): Promise<{

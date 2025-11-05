@@ -170,8 +170,17 @@ export class PaymentLinkService {
 }
 
 // Helper function to get active payment integration
-export async function getActivePaymentIntegration(storage: any): Promise<Integration | null> {
+export async function getActivePaymentIntegration(storage: any, provider?: string): Promise<Integration | null> {
   const integrations = await storage.getAllIntegrations();
+  
+  if (provider) {
+    // Get specific provider
+    return integrations.find((int: Integration) => 
+      int.provider === provider && int.isEnabled
+    ) || null;
+  }
+  
+  // Get any active payment provider
   return integrations.find((int: Integration) => 
     (int.provider === "stripe" || int.provider === "paypal" || int.provider === "razorpay") && 
     int.isEnabled

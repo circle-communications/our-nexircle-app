@@ -35,6 +35,7 @@ import DeliveryNotes from "@/pages/DeliveryNotes";
 import DeliveryNoteForm from "@/pages/DeliveryNoteForm";
 import DeliveryNoteDetail from "@/pages/DeliveryNoteDetail";
 import PublicTracking from "@/pages/PublicTracking";
+import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import Login from "@/pages/Login";
@@ -294,6 +295,12 @@ function Router() {
       <Route path="/delivery-notes/:id">
         <AuthenticatedLayout>
           <DeliveryNoteDetail />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/documents">
+        <AuthenticatedLayout>
+          <Documents />
         </AuthenticatedLayout>
       </Route>
       

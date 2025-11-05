@@ -2710,6 +2710,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== Payment Link Endpoints =====
+
+  // Generate payment link for invoice
+  app.post("/api/invoices/:id/generate-payment-link", async (req, res) => {
+    try {
+      const invoice = await storage.getInvoice(req.params.id);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const { provider, amount } = req.body;
+      if (!provider) {
+        return res.status(400).json({ error: "Payment provider is required" });
+      }
+
+      // Get payment integration
+      const { getActivePaymentIntegration } = await import("./services/paymentLinkService");
+      const paymentIntegration = await getActivePaymentIntegration(storage, provider);
+      
+      if (!paymentIntegration) {
+        return res.status(400).json({ 
+          error: `No ${provider} integration configured. Please configure in Settings.` 
+        });
+      }
+
+      // Generate payment link
+      const { PaymentLinkService } = await import("./services/paymentLinkService");
+      const paymentService = new PaymentLinkService(paymentIntegration);
+      
+      const linkAmount = amount || parseFloat(invoice.amountDue);
+      const result = await paymentService.generatePaymentLink({
+        invoice,
+        amount: linkAmount,
+        currency: invoice.currency.toLowerCase(),
+        description: `Invoice ${invoice.invoiceNumber}`,
+      });
+
+      if (!result.success) {
+        return res.status(500).json({ error: result.error || "Failed to generate payment link" });
+      }
+
+      // Store payment link in database
+      await storage.createPaymentLink({
+        invoiceId: invoice.id,
+        provider,
+        paymentUrl: result.paymentUrl!,
+        amount: linkAmount.toString(),
+        currency: invoice.currency,
+        status: "pending",
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days
+      });
+
+      res.json({
+        success: true,
+        paymentUrl: result.paymentUrl,
+        qrCodeUrl: result.qrCodeUrl,
+      });
+    } catch (error) {
+      console.error("Error generating payment link:", error);
+      res.status(500).json({ error: "Failed to generate payment link" });
+    }
+  });
+
+  // Get payment links for an invoice
+  app.get("/api/invoices/:id/payment-links", async (req, res) => {
+    try {
+      const links = await storage.getPaymentLinksByInvoice(req.params.id);
+      res.json(links);
+    } catch (error) {
+      console.error("Error fetching payment links:", error);
+      res.status(500).json({ error: "Failed to fetch payment links" });
+    }
+  });
+
+  // Get all payment links (for management)
+  app.get("/api/payment-links", async (req, res) => {
+    try {
+      const links = await storage.getAllPaymentLinks();
+      res.json(links);
+    } catch (error) {
+      console.error("Error fetching payment links:", error);
+      res.status(500).json({ error: "Failed to fetch payment links" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

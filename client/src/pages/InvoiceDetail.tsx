@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, FileText, Edit, Download, DollarSign, Mail } from "lucide-react";
+import { ArrowLeft, FileText, Edit, Download, DollarSign, Mail, Link as LinkIcon } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -10,6 +10,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
 import RecordPayment from "@/components/RecordPayment";
 import { SendEmailDialog } from "@/components/SendEmailDialog";
+import { GeneratePaymentLinkDialog } from "@/components/GeneratePaymentLinkDialog";
 import type { Payment } from "@shared/schema";
 import { useState } from "react";
 
@@ -59,6 +60,7 @@ export default function InvoiceDetail() {
   const { toast } = useToast();
   const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
   const [isSendEmailOpen, setIsSendEmailOpen] = useState(false);
+  const [isPaymentLinkOpen, setIsPaymentLinkOpen] = useState(false);
 
   const { data, isLoading } = useQuery<InvoiceWithItems>({
     queryKey: ["/api/invoices", params.id],
@@ -147,6 +149,16 @@ export default function InvoiceDetail() {
           {parseFloat(invoice.amountDue) > 0 && (
             <RecordPayment invoice={invoice} />
           )}
+          {parseFloat(invoice.amountDue) > 0 && (
+            <Button 
+              onClick={() => setIsPaymentLinkOpen(true)} 
+              variant="outline" 
+              data-testid="button-generate-payment-link"
+            >
+              <LinkIcon className="mr-2 h-4 w-4" />
+              Payment Link
+            </Button>
+          )}
           <Button 
             onClick={() => setIsSendEmailOpen(true)} 
             variant="outline" 
@@ -181,6 +193,16 @@ export default function InvoiceDetail() {
         documentNumber={invoice.invoiceNumber}
         defaultEmail={client?.email || ""}
         defaultSubject={`Invoice ${invoice.invoiceNumber}`}
+      />
+
+      {/* Generate Payment Link Dialog */}
+      <GeneratePaymentLinkDialog
+        open={isPaymentLinkOpen}
+        onOpenChange={setIsPaymentLinkOpen}
+        invoiceId={params.id || ""}
+        invoiceNumber={invoice.invoiceNumber}
+        amountDue={invoice.amountDue}
+        currency={invoice.currency}
       />
 
       <div className="grid gap-6 md:grid-cols-2">
