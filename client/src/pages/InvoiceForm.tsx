@@ -286,22 +286,25 @@ export default function InvoiceForm() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="clientId">Client *</Label>
-                    <Select
-                      key={formData.clientId}
-                      value={formData.clientId}
-                      onValueChange={(value) => setFormData({ ...formData, clientId: value })}
-                    >
-                      <SelectTrigger data-testid="select-client">
-                        <SelectValue placeholder="Select client" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {clients.map((client) => (
-                          <SelectItem key={client.id} value={client.id}>
-                            {client.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    {isEditMode && isLoadingInvoice ? (
+                      <Input value="Loading..." disabled className="bg-muted" />
+                    ) : (
+                      <Select
+                        value={formData.clientId || undefined}
+                        onValueChange={(value) => setFormData({ ...formData, clientId: value })}
+                      >
+                        <SelectTrigger data-testid="select-client">
+                          <SelectValue placeholder="Select client" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {clients.map((client) => (
+                            <SelectItem key={client.id} value={client.id}>
+                              {client.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="invoiceNumber">Invoice Number</Label>
