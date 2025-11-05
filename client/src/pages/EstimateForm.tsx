@@ -284,7 +284,7 @@ export default function EstimateForm() {
                     <Label htmlFor="clientId">Client *</Label>
                     {isEditMode ? (
                       <Input 
-                        value={isLoadingEstimate ? "Loading..." : (clients.find(c => c.id === formData.clientId)?.name || "Unknown Client")} 
+                        value={isLoadingEstimate || !formData.clientId ? "Loading..." : (clients.find(c => c.id === formData.clientId)?.name || "Unknown Client")} 
                         disabled 
                         className="bg-muted" 
                         data-testid="input-client-readonly"

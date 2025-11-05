@@ -288,7 +288,7 @@ export default function InvoiceForm() {
                     <Label htmlFor="clientId">Client *</Label>
                     {isEditMode ? (
                       <Input 
-                        value={isLoadingInvoice ? "Loading..." : (clients.find(c => c.id === formData.clientId)?.name || "Unknown Client")} 
+                        value={isLoadingInvoice || !formData.clientId ? "Loading..." : (clients.find(c => c.id === formData.clientId)?.name || "Unknown Client")} 
                         disabled 
                         className="bg-muted" 
                         data-testid="input-client-readonly"
