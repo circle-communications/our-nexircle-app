@@ -11,6 +11,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusC
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { invoiceStatsMapper } from "@/lib/statsMappers";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface InvoiceRow {
   id: string;
@@ -77,6 +78,14 @@ export default function Invoices() {
       return response.json();
     },
   });
+
+  // Fetch company settings for currency
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  // Get currency symbol from company settings
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -183,7 +192,7 @@ export default function Invoices() {
       align: "right",
       render: (value) => (
         <span className="font-semibold">
-          ${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },
@@ -194,7 +203,7 @@ export default function Invoices() {
       align: "right",
       render: (value) => (
         <span className="text-muted-foreground">
-          ${parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },
@@ -205,7 +214,7 @@ export default function Invoices() {
       align: "right",
       render: (value) => (
         <span className={parseFloat(value || '0') > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>
-          ${parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value || '0').toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },
