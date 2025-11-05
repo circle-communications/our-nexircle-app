@@ -1,0 +1,252 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { ArrowLeft, User, Edit, Mail, Phone, Building2, MapPin, FileText, CreditCard } from "lucide-react";
+import { Link, useParams } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import type { Client, Invoice } from "@shared/schema";
+
+export default function ClientDetail() {
+  const params = useParams();
+
+  const { data: client, isLoading } = useQuery<Client>({
+    queryKey: ["/api/clients", params.id],
+  });
+
+  const { data: invoices = [] } = useQuery<Invoice[]>({
+    queryKey: ["/api/invoices"],
+    select: (data) => data.filter((inv: Invoice) => inv.clientId === params.id),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!client) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64 space-y-4">
+        <User className="h-16 w-16 text-muted-foreground" />
+        <p className="text-lg text-muted-foreground">Client not found</p>
+        <Link href="/clients">
+          <Button variant="outline" data-testid="button-back-to-clients">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Clients
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const totalRevenue = invoices
+    .filter((inv) => inv.status === "paid")
+    .reduce((sum, inv) => sum + parseFloat(inv.total || "0"), 0);
+
+  const outstandingAmount = invoices
+    .filter((inv) => inv.status !== "paid" && inv.status !== "draft")
+    .reduce((sum, inv) => sum + parseFloat(inv.amountDue || "0"), 0);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/clients">
+            <Button variant="outline" size="icon" data-testid="button-back">
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          </Link>
+          <div>
+            <h1 className="text-3xl font-semibold" data-testid="text-client-name">{client.name}</h1>
+            <p className="text-muted-foreground">{client.company}</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Link href={`/clients/${client.id}/edit`}>
+            <Button data-testid="button-edit-client">
+              <Edit className="mr-2 h-4 w-4" />
+              Edit Client
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Stats Cards */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Invoices</CardTitle>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-invoices">{invoices.length}</div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold" data-testid="text-total-revenue">
+              ${totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Outstanding</CardTitle>
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-destructive" data-testid="text-outstanding">
+              ${outstandingAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Contact Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Contact Information</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-start gap-3">
+              <Mail className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground">Email</p>
+                <p className="font-medium" data-testid="text-email">{client.email}</p>
+              </div>
+            </div>
+
+            {client.phone && (
+              <div className="flex items-start gap-3">
+                <Phone className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">Phone</p>
+                  <p className="font-medium" data-testid="text-phone">{client.phone}</p>
+                </div>
+              </div>
+            )}
+
+            {client.company && (
+              <div className="flex items-start gap-3">
+                <Building2 className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">Company</p>
+                  <p className="font-medium" data-testid="text-company">{client.company}</p>
+                </div>
+              </div>
+            )}
+
+            {client.gstNumber && (
+              <div className="flex items-start gap-3">
+                <FileText className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">GST Number</p>
+                  <p className="font-medium" data-testid="text-gst-number">{client.gstNumber}</p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Address Information */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Address</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {client.billingAddress && (
+              <div className="flex items-start gap-3">
+                <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">Billing Address</p>
+                  <p className="font-medium whitespace-pre-wrap" data-testid="text-billing-address">{client.billingAddress}</p>
+                </div>
+              </div>
+            )}
+
+            {client.shippingAddress && (
+              <div className="flex items-start gap-3">
+                <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">Shipping Address</p>
+                  <p className="font-medium whitespace-pre-wrap" data-testid="text-shipping-address">{client.shippingAddress}</p>
+                </div>
+              </div>
+            )}
+
+            {(client.city || client.state || client.zipCode) && (
+              <div className="flex items-start gap-3">
+                <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">City, State, ZIP</p>
+                  <p className="font-medium" data-testid="text-location">
+                    {[client.city, client.state, client.zipCode].filter(Boolean).join(", ")}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {client.country && (
+              <div className="flex items-start gap-3">
+                <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm text-muted-foreground">Country</p>
+                  <p className="font-medium" data-testid="text-country">{client.country}</p>
+                </div>
+              </div>
+            )}
+
+            {!client.billingAddress && !client.shippingAddress && !client.city && !client.state && !client.zipCode && !client.country && (
+              <p className="text-sm text-muted-foreground">No address information available</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Invoices */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Invoices</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {invoices.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No invoices found for this client</p>
+          ) : (
+            <div className="space-y-3">
+              {invoices.slice(0, 10).map((invoice) => (
+                <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
+                  <div className="flex items-center justify-between p-3 rounded-lg border hover-elevate active-elevate-2 cursor-pointer" data-testid={`invoice-${invoice.id}`}>
+                    <div className="flex items-center gap-3">
+                      <FileText className="h-5 w-5 text-muted-foreground" />
+                      <div>
+                        <p className="font-medium">{invoice.invoiceNumber}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(invoice.invoiceDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold">${parseFloat(invoice.total).toLocaleString()}</p>
+                      <p className="text-sm text-muted-foreground capitalize">{invoice.status}</p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

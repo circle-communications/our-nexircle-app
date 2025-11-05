@@ -135,7 +135,7 @@ export default function Clients() {
       render: (_, row) => (
         <RowActionsDropdown
           actions={[
-            createEditAction(() => setLocation(`/clients/${row.id}`)),
+            createEditAction(() => setLocation(`/clients/${row.id}/edit`)),
             createDeleteAction(() => deleteMutation.mutate(row.id), "client"),
           ]}
           rowId={row.id}

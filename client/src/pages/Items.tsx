@@ -126,7 +126,7 @@ export default function Items() {
       render: (_, row) => (
         <RowActionsDropdown
           actions={[
-            createEditAction(() => setLocation(`/items/${row.id}`)),
+            createEditAction(() => setLocation(`/items/${row.id}/edit`)),
             createDeleteAction(() => deleteMutation.mutate(row.id), "item"),
           ]}
           rowId={row.id}

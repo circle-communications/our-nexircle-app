@@ -11,8 +11,10 @@ import MobileNav from "@/components/MobileNav";
 import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
 import ClientForm from "@/pages/ClientForm";
+import ClientDetail from "@/pages/ClientDetail";
 import Items from "@/pages/Items";
 import ItemForm from "@/pages/ItemForm";
+import ItemDetail from "@/pages/ItemDetail";
 import Invoices from "@/pages/Invoices";
 import InvoicesTable from "@/pages/InvoicesTable";
 import InvoiceForm from "@/pages/InvoiceForm";
@@ -109,9 +111,15 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
-      <Route path="/clients/:id">
+      <Route path="/clients/:id/edit">
         <AuthenticatedLayout>
           <ClientForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/clients/:id">
+        <AuthenticatedLayout>
+          <ClientDetail />
         </AuthenticatedLayout>
       </Route>
       
@@ -127,9 +135,15 @@ function Router() {
         </AuthenticatedLayout>
       </Route>
       
-      <Route path="/items/:id">
+      <Route path="/items/:id/edit">
         <AuthenticatedLayout>
           <ItemForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/items/:id">
+        <AuthenticatedLayout>
+          <ItemDetail />
         </AuthenticatedLayout>
       </Route>
       
