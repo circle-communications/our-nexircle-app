@@ -40,7 +40,6 @@ import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import PaymentReminders from "@/pages/PaymentReminders";
 import ClientLedger from "@/pages/ClientLedger";
-import PartialPayments from "@/pages/PartialPayments";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import NotFound from "@/pages/not-found";
@@ -232,12 +231,6 @@ function Router() {
       <Route path="/payments/:id">
         <AuthenticatedLayout>
           <PaymentDetail />
-        </AuthenticatedLayout>
-      </Route>
-      
-      <Route path="/partial-payments">
-        <AuthenticatedLayout>
-          <PartialPayments />
         </AuthenticatedLayout>
       </Route>
       

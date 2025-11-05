@@ -67,11 +67,6 @@ const menuItems = [
     icon: CreditCard,
   },
   {
-    title: "Partial Payments",
-    url: "/partial-payments",
-    icon: CreditCard,
-  },
-  {
     title: "Expenses",
     url: "/expenses",
     icon: DollarSign,
