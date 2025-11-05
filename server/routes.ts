@@ -94,6 +94,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Paginated clients endpoint with RBAC
+  app.get("/api/clients/paginated", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Check module access - clients should be accessible to most roles except driver and client
+      if (userContext.userRole === "driver" || userContext.userRole === "client") {
+        return res.status(403).json({ error: "Access denied to clients module" });
+      }
+      
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getClientsPaginated(query);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid query parameters", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to fetch clients" });
+    }
+  });
+
   app.get("/api/clients/stats", async (req, res) => {
     try {
       const stats = await storage.getClientStats();

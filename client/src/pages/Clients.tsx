@@ -1,129 +1,206 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Plus, Search, Mail, Phone, Building2 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import EmptyState from "@/components/EmptyState";
-import { Users } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import type { Client } from "@shared/schema";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import ModuleHeader from "@/components/ModuleHeader";
+import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { clientStatsMapper } from "@/lib/statsMappers";
+
+interface ClientRow {
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  phone: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  zipCode: string | null;
+  country: string | null;
+  taxId: string | null;
+}
 
 export default function Clients() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
-  
-  const { data: clients = [], isLoading } = useQuery<Client[]>({
-    queryKey: ["/api/clients"],
+  const [sortBy, setSortBy] = useState<string>("name");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+
+  const buildQueryParams = () => {
+    const params = new URLSearchParams();
+    params.set("page", page.toString());
+    params.set("perPage", perPage.toString());
+    
+    if (searchQuery) {
+      params.set("search", searchQuery);
+    }
+    
+    if (sortBy) {
+      params.set("sortBy", sortBy);
+      params.set("sortDirection", sortOrder);
+    }
+    
+    return params.toString();
+  };
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["/api/clients/paginated", page, perPage, searchQuery, sortBy, sortOrder],
+    queryFn: async () => {
+      const response = await fetch(`/api/clients/paginated?${buildQueryParams()}`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch clients");
+      return response.json();
+    },
   });
 
-  const filteredClients = clients.filter((client) =>
-    client.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/clients/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      toast({
+        title: "Success",
+        description: "Client deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete client",
+        variant: "destructive",
+      });
+    },
+  });
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-semibold mb-2">Clients</h1>
-            <p className="text-muted-foreground">Manage your client relationships</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <Card key={i}>
-              <CardContent className="p-6 space-y-4">
-                <div className="h-20 bg-muted animate-pulse rounded" />
-                <div className="h-10 bg-muted animate-pulse rounded" />
-                <div className="h-10 bg-muted animate-pulse rounded" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const columns: ColumnDef<ClientRow>[] = [
+    {
+      key: "name",
+      label: "Client Name",
+      sortable: true,
+      render: (value, row) => (
+        <Link href={`/clients/${row.id}`}>
+          <span className="font-semibold hover:text-primary cursor-pointer" data-testid={`link-client-${row.id}`}>
+            {value}
+          </span>
+        </Link>
+      ),
+    },
+    {
+      key: "company",
+      label: "Company",
+      sortable: true,
+      render: (value) => (
+        <span className="text-muted-foreground">{value || "—"}</span>
+      ),
+    },
+    {
+      key: "email",
+      label: "Email",
+      sortable: true,
+      render: (value) => (
+        <span className="text-muted-foreground">{value}</span>
+      ),
+    },
+    {
+      key: "phone",
+      label: "Phone",
+      sortable: false,
+      render: (value) => (
+        <span className="text-muted-foreground">{value || "—"}</span>
+      ),
+    },
+    {
+      key: "city",
+      label: "Location",
+      sortable: true,
+      render: (value, row) => (
+        <span className="text-muted-foreground">
+          {value && row.country ? `${value}, ${row.country}` : value || row.country || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/clients/${row.id}`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "client"),
+          ]}
+          rowId={row.id}
+        />
+      ),
+    },
+  ];
+
+  const handleSort = (key: string, order: "asc" | "desc") => {
+    setSortBy(key);
+    setSortOrder(order);
+    setPage(1);
+  };
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    setPage(1);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handlePerPageChange = (newPerPage: number) => {
+    setPerPage(newPerPage);
+    setPage(1);
+  };
+
+  const pagination = {
+    page: data?.pagination?.page || 1,
+    perPage: data?.pagination?.perPage || perPage,
+    total: data?.pagination?.total || 0,
+    totalPages: data?.pagination?.totalPages || 1,
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Clients</h1>
-          <p className="text-muted-foreground">Manage your client relationships</p>
-        </div>
-        <Link href="/clients/new">
-          <Button data-testid="button-create-client">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Client
-          </Button>
-        </Link>
-      </div>
+      <ModuleHeader
+        title="Clients"
+        description="Manage your client relationships"
+        createButtonText="Add Client"
+        createButtonLink="/clients/new"
+        showAnalytics={true}
+        analyticsEndpoint="/api/clients/stats"
+        analyticsMapper={clientStatsMapper}
+        exportEndpoint="/api/clients/export"
+      />
 
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <Input
-            placeholder="Search clients..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-            data-testid="input-search-clients"
-          />
-        </div>
-      </div>
-
-      {filteredClients.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title="No clients found"
-          description="Start by adding your first client to manage invoices and track payments."
-          actionLabel="Add Client"
-          onAction={() => console.log("Add client")}
-        />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredClients.map((client) => (
-            <Link key={client.id} href={`/clients/${client.id}`}>
-              <Card className="hover-elevate active-elevate-2 cursor-pointer" data-testid={`card-client-${client.id}`}>
-                <CardContent className="p-6 space-y-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary font-semibold">
-                        {client.name.charAt(0)}
-                      </div>
-                      <div>
-                        <h3 className="font-semibold">{client.name}</h3>
-                        <p className="text-sm text-muted-foreground flex items-center gap-1">
-                          <Building2 className="w-3 h-3" />
-                          {client.company}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2 pt-4 border-t">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Mail className="w-4 h-4" />
-                      {client.email}
-                    </div>
-                    {client.phone && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Phone className="w-4 h-4" />
-                        {client.phone}
-                      </div>
-                    )}
-                    {client.city && client.country && (
-                      <div className="text-sm text-muted-foreground">
-                        {client.city}, {client.country}
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      )}
+      <AdvancedDataTable
+        columns={columns}
+        data={data?.data || []}
+        pagination={pagination}
+        isLoading={isLoading}
+        searchQuery={searchQuery}
+        sortBy={sortBy}
+        sortOrder={sortOrder}
+        onPageChange={handlePageChange}
+        onPerPageChange={handlePerPageChange}
+        onSearch={handleSearch}
+        onSort={handleSort}
+        emptyMessage="No clients found. Create your first client to start managing invoices and estimates."
+        showPagination={true}
+        showSearch={true}
+        showFilters={true}
+      />
     </div>
   );
 }

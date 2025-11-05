@@ -1,9 +1,12 @@
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Package } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { itemStatsMapper } from "@/lib/statsMappers";
 
 interface ItemRow {
@@ -17,6 +20,8 @@ interface ItemRow {
 }
 
 export default function Items() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(25);
   const [searchQuery, setSearchQuery] = useState("");
@@ -48,6 +53,27 @@ export default function Items() {
       });
       if (!response.ok) throw new Error("Failed to fetch items");
       return response.json();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/items/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/items/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/items"] });
+      toast({
+        title: "Success",
+        description: "Item deleted successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete item",
+        variant: "destructive",
+      });
     },
   });
 
@@ -91,6 +117,21 @@ export default function Items() {
       label: "Description",
       sortable: false,
       render: (value) => value ? (value.length > 50 ? value.substring(0, 50) + "..." : value) : "—",
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/items/${row.id}`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "item"),
+          ]}
+          rowId={row.id}
+        />
+      ),
     },
   ];
 

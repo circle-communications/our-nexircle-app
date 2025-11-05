@@ -1,4 +1,4 @@
-import { eq, desc, asc, and, gte, lte, sql, inArray } from "drizzle-orm";
+import { eq, desc, asc, and, or, gte, lte, sql, inArray } from "drizzle-orm";
 import { db } from "./db";
 import * as schema from "@shared/schema";
 import type {
@@ -175,6 +175,7 @@ export interface IStorage {
   getRecurringInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>>;
   getItemsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Item>>;
   getExpensesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Expense>>;
+  getClientsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Client>>;
 
   // User Preferences & Settings
   getUserPreference(userId: string): Promise<UserPreference | undefined>;
@@ -1756,6 +1757,65 @@ export class DatabaseStorage implements IStorage {
       query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
     } else {
       query_builder = query_builder.orderBy(desc(schema.expenses.createdAt)) as any;
+    }
+
+    const data = await query_builder;
+
+    return {
+      data,
+      pagination: {
+        page,
+        perPage,
+        total: Number(count),
+        totalPages: Math.ceil(Number(count) / perPage),
+      },
+    };
+  }
+
+  async getClientsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Client>> {
+    const { page, perPage, sortBy, sortDirection, search, userId, userRole } = query;
+    const offset = (page - 1) * perPage;
+
+    const conditions: any[] = [];
+    
+    // Role-based filtering: Driver and Client roles don't have access to clients
+    if (userRole === "driver" || userRole === "client") {
+      return {
+        data: [],
+        pagination: { page, perPage, total: 0, totalPages: 0 },
+      };
+    }
+    
+    if (search) {
+      const searchLower = `%${search.toLowerCase()}%`;
+      conditions.push(
+        or(
+          sql`LOWER(${schema.clients.name}) LIKE ${searchLower}`,
+          sql`LOWER(${schema.clients.email}) LIKE ${searchLower}`,
+          sql`LOWER(${schema.clients.company}) LIKE ${searchLower}`
+        )!
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.clients)
+      .where(whereClause);
+
+    let query_builder = db
+      .select()
+      .from(schema.clients)
+      .where(whereClause)
+      .limit(perPage)
+      .offset(offset);
+
+    if (sortBy && (schema.clients as any)[sortBy]) {
+      const column = (schema.clients as any)[sortBy];
+      query_builder = query_builder.orderBy(sortDirection === "asc" ? asc(column) : desc(column)) as any;
+    } else {
+      query_builder = query_builder.orderBy(asc(schema.clients.name)) as any;
     }
 
     const data = await query_builder;
