@@ -4,10 +4,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationSettings } from "@/components/NotificationSettings";
@@ -530,6 +532,176 @@ export default function Settings() {
                     {getIntegrationStatus("sendgrid") ? "Configure" : "Connect"}
                   </Button>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <MessageSquare className="w-5 h-5" />
+                WhatsApp Integration
+              </CardTitle>
+              <CardDescription>
+                Enable WhatsApp messaging using Meta's official WhatsApp Cloud API (free for most use cases)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="step1">
+                  <AccordionTrigger className="text-left">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">Step 1</Badge>
+                      <span>Create a Meta Business App</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-3">
+                    <ol className="list-decimal list-inside space-y-2 text-sm">
+                      <li>Go to <a href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">Meta for Developers <ExternalLink className="w-3 h-3" /></a></li>
+                      <li>Sign in with your Facebook account</li>
+                      <li>Click <strong>"My Apps"</strong> in the top navigation</li>
+                      <li>Click <strong>"Create App"</strong></li>
+                      <li>Select <strong>"Business"</strong> as the app type</li>
+                      <li>Enter a name for your app and click <strong>"Create App"</strong></li>
+                    </ol>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="step2">
+                  <AccordionTrigger className="text-left">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">Step 2</Badge>
+                      <span>Add WhatsApp Product</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-3">
+                    <ol className="list-decimal list-inside space-y-2 text-sm">
+                      <li>In your app dashboard, find the <strong>"WhatsApp"</strong> product</li>
+                      <li>Click <strong>"Set up"</strong> to add WhatsApp to your app</li>
+                      <li>Follow the setup wizard to create a WhatsApp Business Account</li>
+                      <li>Add a phone number (you can use Meta's test number initially)</li>
+                    </ol>
+                    <Alert>
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription className="text-xs">
+                        <strong>Note:</strong> Meta provides a free test phone number for development. You'll need to verify your business and phone number for production use.
+                      </AlertDescription>
+                    </Alert>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="step3">
+                  <AccordionTrigger className="text-left">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">Step 3</Badge>
+                      <span>Get Your Phone Number ID</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-3">
+                    <ol className="list-decimal list-inside space-y-2 text-sm">
+                      <li>In the WhatsApp section, navigate to <strong>"API Setup"</strong></li>
+                      <li>You'll see a section called <strong>"From"</strong> with a phone number</li>
+                      <li>The <strong>Phone Number ID</strong> is displayed below the phone number</li>
+                      <li>Copy this ID - you'll need it as <code className="bg-muted px-1 py-0.5 rounded text-xs">WHATSAPP_PHONE_NUMBER_ID</code></li>
+                    </ol>
+                    <div className="bg-muted p-3 rounded text-xs font-mono mt-2">
+                      Example: 123456789012345
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="step4">
+                  <AccordionTrigger className="text-left">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">Step 4</Badge>
+                      <span>Generate Permanent Access Token</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-3">
+                    <ol className="list-decimal list-inside space-y-2 text-sm">
+                      <li>In the same "API Setup" section, find <strong>"Temporary access token"</strong></li>
+                      <li>Click <strong>"Generate Token"</strong> to create a temporary token (valid for 24 hours)</li>
+                      <li>For production, click <strong>"System Users"</strong> in the left sidebar</li>
+                      <li>Create a new system user with admin permissions</li>
+                      <li>Generate a permanent token for this system user</li>
+                      <li>Select permissions: <strong>whatsapp_business_messaging</strong> and <strong>whatsapp_business_management</strong></li>
+                      <li>Copy this token - you'll need it as <code className="bg-muted px-1 py-0.5 rounded text-xs">WHATSAPP_ACCESS_TOKEN</code></li>
+                    </ol>
+                    <Alert className="mt-3">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription className="text-xs">
+                        <strong>Security:</strong> Never share your access token publicly. Store it securely as an environment secret.
+                      </AlertDescription>
+                    </Alert>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="step5">
+                  <AccordionTrigger className="text-left">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">Step 5</Badge>
+                      <span>Configure Environment Variables in Replit</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-3">
+                    <ol className="list-decimal list-inside space-y-2 text-sm">
+                      <li>In your Replit project, click on the <strong>"Tools"</strong> panel</li>
+                      <li>Click on <strong>"Secrets"</strong> (lock icon)</li>
+                      <li>Add a new secret with key: <code className="bg-muted px-1 py-0.5 rounded text-xs">WHATSAPP_PHONE_NUMBER_ID</code></li>
+                      <li>Paste your Phone Number ID as the value</li>
+                      <li>Add another secret with key: <code className="bg-muted px-1 py-0.5 rounded text-xs">WHATSAPP_ACCESS_TOKEN</code></li>
+                      <li>Paste your Access Token as the value</li>
+                      <li>The app will automatically detect these secrets on restart</li>
+                    </ol>
+                    <div className="bg-muted p-3 rounded mt-3 space-y-2">
+                      <div className="text-xs font-mono">
+                        <div><strong>Key:</strong> WHATSAPP_PHONE_NUMBER_ID</div>
+                        <div><strong>Value:</strong> Your Phone Number ID from Step 3</div>
+                      </div>
+                      <div className="text-xs font-mono">
+                        <div><strong>Key:</strong> WHATSAPP_ACCESS_TOKEN</div>
+                        <div><strong>Value:</strong> Your Access Token from Step 4</div>
+                      </div>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="step6">
+                  <AccordionTrigger className="text-left">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline">Step 6</Badge>
+                      <span>Test Your Integration</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pt-3">
+                    <ol className="list-decimal list-inside space-y-2 text-sm">
+                      <li>Go to <strong>Settings → Payment Reminders</strong></li>
+                      <li>Create a payment reminder rule with WhatsApp enabled</li>
+                      <li>Create a test invoice with a due date that triggers the rule</li>
+                      <li>Add your phone number to the test client (use international format: +1234567890)</li>
+                      <li>Wait for the scheduled reminder or manually trigger it</li>
+                      <li>You should receive a WhatsApp message</li>
+                    </ol>
+                    <Alert className="mt-3">
+                      <Info className="h-4 w-4" />
+                      <AlertDescription className="text-xs">
+                        <strong>Tip:</strong> During development with Meta's test number, you can only send messages to numbers you've added in the WhatsApp Business account settings.
+                      </AlertDescription>
+                    </Alert>
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+
+              <div className="mt-6 p-4 bg-muted rounded-lg space-y-2">
+                <h4 className="font-medium text-sm flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4" />
+                  Need Help?
+                </h4>
+                <ul className="text-xs space-y-1 text-muted-foreground">
+                  <li>• <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Official WhatsApp Cloud API Documentation</a></li>
+                  <li>• <a href="https://developers.facebook.com/docs/whatsapp/cloud-api/overview" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">WhatsApp Cloud API Overview</a></li>
+                  <li>• <a href="https://business.facebook.com/wa/manage/phone-numbers/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Manage WhatsApp Phone Numbers</a></li>
+                </ul>
               </div>
             </CardContent>
           </Card>
