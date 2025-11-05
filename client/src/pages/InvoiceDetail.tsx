@@ -11,6 +11,7 @@ import { Loader2 } from "lucide-react";
 import RecordPayment from "@/components/RecordPayment";
 import { SendEmailDialog } from "@/components/SendEmailDialog";
 import { GeneratePaymentLinkDialog } from "@/components/GeneratePaymentLinkDialog";
+import { getCurrencySymbol } from "@/lib/currency";
 import type { Payment } from "@shared/schema";
 import { useState } from "react";
 
@@ -69,6 +70,14 @@ export default function InvoiceDetail() {
   const { data: payments = [] } = useQuery<Payment[]>({
     queryKey: ["/api/invoices", params.id, "payments"],
   });
+
+  // Fetch company settings for currency
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  // Get currency symbol from invoice or company settings
+  const currencySymbol = getCurrencySymbol(data?.invoice.currency || (companySettings as any)?.currency || "USD");
 
   const handleDownloadPDF = async () => {
     try {
@@ -301,10 +310,10 @@ export default function InvoiceDetail() {
                         )}
                       </td>
                       <td className="py-3 text-right">{parseFloat(item.quantity).toLocaleString()}</td>
-                      <td className="py-3 text-right">${parseFloat(item.rate).toLocaleString()}</td>
-                      <td className="py-3 text-right">${parseFloat(item.discount).toLocaleString()}</td>
+                      <td className="py-3 text-right">{currencySymbol}{parseFloat(item.rate).toLocaleString()}</td>
+                      <td className="py-3 text-right">{currencySymbol}{parseFloat(item.discount).toLocaleString()}</td>
                       <td className="py-3 text-right">{parseFloat(item.taxRate)}%</td>
-                      <td className="py-3 text-right font-medium">${parseFloat(item.amount).toLocaleString()}</td>
+                      <td className="py-3 text-right font-medium">{currencySymbol}{parseFloat(item.amount).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -316,44 +325,44 @@ export default function InvoiceDetail() {
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal:</span>
-                <span className="font-medium">${parseFloat(invoice.subtotal).toLocaleString()}</span>
+                <span className="font-medium">{currencySymbol}{parseFloat(invoice.subtotal).toLocaleString()}</span>
               </div>
               {parseFloat(invoice.discount) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Discount:</span>
-                  <span className="font-medium">-${parseFloat(invoice.discount).toLocaleString()}</span>
+                  <span className="font-medium">-{currencySymbol}{parseFloat(invoice.discount).toLocaleString()}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Tax:</span>
-                <span className="font-medium">${parseFloat(invoice.taxAmount).toLocaleString()}</span>
+                <span className="font-medium">{currencySymbol}{parseFloat(invoice.taxAmount).toLocaleString()}</span>
               </div>
               {parseFloat(invoice.shippingCost) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Shipping:</span>
-                  <span className="font-medium">${parseFloat(invoice.shippingCost).toLocaleString()}</span>
+                  <span className="font-medium">{currencySymbol}{parseFloat(invoice.shippingCost).toLocaleString()}</span>
                 </div>
               )}
               {parseFloat(invoice.adjustment) !== 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Adjustment:</span>
-                  <span className="font-medium">${parseFloat(invoice.adjustment).toLocaleString()}</span>
+                  <span className="font-medium">{currencySymbol}{parseFloat(invoice.adjustment).toLocaleString()}</span>
                 </div>
               )}
               <Separator />
               <div className="flex justify-between text-lg font-bold">
                 <span>Total:</span>
-                <span>${parseFloat(invoice.total).toLocaleString()}</span>
+                <span>{currencySymbol}{parseFloat(invoice.total).toLocaleString()}</span>
               </div>
               {parseFloat(invoice.amountPaid) > 0 && (
                 <>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Amount Paid:</span>
-                    <span className="font-medium text-green-600">-${parseFloat(invoice.amountPaid).toLocaleString()}</span>
+                    <span className="font-medium text-green-600">-{currencySymbol}{parseFloat(invoice.amountPaid).toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between text-lg font-bold">
                     <span>Amount Due:</span>
-                    <span className="text-primary">${parseFloat(invoice.amountDue).toLocaleString()}</span>
+                    <span className="text-primary">{currencySymbol}{parseFloat(invoice.amountDue).toLocaleString()}</span>
                   </div>
                 </>
               )}
@@ -376,7 +385,7 @@ export default function InvoiceDetail() {
                       <DollarSign className="w-5 h-5" />
                     </div>
                     <div>
-                      <p className="font-medium">${parseFloat(payment.amount).toLocaleString()}</p>
+                      <p className="font-medium">{currencySymbol}{parseFloat(payment.amount).toLocaleString()}</p>
                       <p className="text-sm text-muted-foreground">
                         {new Date(payment.paymentDate).toLocaleDateString()} 
                         {payment.paymentMethod && ` • ${payment.paymentMethod.replace('_', ' ')}`}
