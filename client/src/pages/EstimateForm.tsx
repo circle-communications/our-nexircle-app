@@ -286,6 +286,7 @@ export default function EstimateForm() {
                       <Input value="Loading..." disabled className="bg-muted" />
                     ) : (
                       <Select
+                        key={`client-${formData.clientId}-${isEditMode}`}
                         value={formData.clientId || undefined}
                         onValueChange={(value) => setFormData({ ...formData, clientId: value })}
                       >
