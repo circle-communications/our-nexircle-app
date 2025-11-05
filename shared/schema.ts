@@ -962,6 +962,63 @@ export const insertDocumentSignatureSchema = createInsertSchema(documentSignatur
 export type InsertDocumentSignature = z.infer<typeof insertDocumentSignatureSchema>;
 export type DocumentSignature = typeof documentSignatures.$inferSelect;
 
+// Payment Reminder System
+export const reminderTypeEnum = pgEnum("reminder_type", [
+  "before_due",
+  "on_due",
+  "after_due"
+]);
+
+export const reminderStatusEnum = pgEnum("reminder_status", [
+  "sent",
+  "failed",
+  "pending"
+]);
+
+export const paymentReminderRules = pgTable("payment_reminder_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ruleName: text("rule_name").notNull(),
+  enabled: boolean("enabled").default(true).notNull(),
+  reminderType: reminderTypeEnum("reminder_type").notNull(),
+  daysOffset: integer("days_offset").notNull(), // 0 for on_due, positive for days before/after
+  sendEmail: boolean("send_email").default(true).notNull(),
+  sendWhatsApp: boolean("send_whatsapp").default(false).notNull(),
+  emailSubject: text("email_subject"),
+  messageTemplate: text("message_template").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPaymentReminderRuleSchema = createInsertSchema(paymentReminderRules).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPaymentReminderRule = z.infer<typeof insertPaymentReminderRuleSchema>;
+export type PaymentReminderRule = typeof paymentReminderRules.$inferSelect;
+
+export const paymentReminderLogs = pgTable("payment_reminder_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  invoiceId: varchar("invoice_id").references(() => invoices.id).notNull(),
+  ruleId: varchar("rule_id").references(() => paymentReminderRules.id),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+  method: text("method").notNull(), // 'email' or 'whatsapp'
+  status: reminderStatusEnum("status").notNull(),
+  recipientEmail: text("recipient_email"),
+  recipientPhone: text("recipient_phone"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertPaymentReminderLogSchema = createInsertSchema(paymentReminderLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPaymentReminderLog = z.infer<typeof insertPaymentReminderLogSchema>;
+export type PaymentReminderLog = typeof paymentReminderLogs.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;

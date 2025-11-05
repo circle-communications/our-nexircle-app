@@ -54,6 +54,18 @@ Preferred communication style: Simple, everyday language.
     - **Historical Preservation:** Existing documents retain their original currency, preventing unintended retroactive changes
     - **Form Safety:** Invoice/Estimate forms disable submission until currency is loaded, with clear error states and recovery guidance
     - **Supported Currencies:** USD, EUR, GBP, INR, CAD, AUD, JPY, CNY with extensible architecture
+    - **Dynamic Symbols:** Currency symbols (₹, €, £, $, etc.) displayed throughout app based on company settings
+- **Auto Payment Reminders:**
+    - **Configurable Rules:** Create reminder rules for before due, on due, and after due dates with customizable day offsets
+    - **Multi-Channel:** Send reminders via email and/or WhatsApp using Twilio integration
+    - **Custom Templates:** Define custom message templates with dynamic invoice data
+    - **Tracking:** Full audit trail of sent reminders with status and delivery tracking
+    - **Frontend UI:** Dedicated settings page for managing reminder rules
+- **Partial Payments & Ledger:**
+    - **Partial Payment Support:** Enhanced payment recording to handle partial invoice payments
+    - **Auto Status Updates:** Invoice status automatically updates to "partially_paid" when partial payments are recorded
+    - **Payment Ledger:** Comprehensive view showing all payments against an invoice with running balance
+    - **Payment History:** Track payment method, date, amount, and reference for all transactions
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.

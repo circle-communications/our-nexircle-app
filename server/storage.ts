@@ -26,7 +26,9 @@ import type {
   SmartFilter, InsertSmartFilter,
   RoleAssignment, InsertRoleAssignment,
   AuditLog, InsertAuditLog,
-  CompanySettings, UpdateCompanySettings
+  CompanySettings, UpdateCompanySettings,
+  PaymentReminderRule, InsertPaymentReminderRule,
+  PaymentReminderLog, InsertPaymentReminderLog
 } from "@shared/schema";
 import type { PaginationQuery } from "./services/pagination";
 
