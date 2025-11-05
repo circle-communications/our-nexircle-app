@@ -16,6 +16,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { getCurrencySymbol } from "@/lib/currency";
 import type { Client, Item, InsertEstimate } from "@shared/schema";
 
 interface LineItem {
@@ -67,6 +68,10 @@ export default function EstimateForm() {
   const { data: companySettings, isLoading: isLoadingSettings, error: settingsError } = useQuery({
     queryKey: ["/api/company-settings"],
   });
+
+  // Get currency symbol from company settings
+  const currencyCode = (companySettings as any)?.currency || "USD";
+  const currencySymbol = getCurrencySymbol(currencyCode);
 
   useEffect(() => {
     if (existingEstimate && isEditMode) {
@@ -508,22 +513,22 @@ export default function EstimateForm() {
               <CardContent className="space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-medium" data-testid="text-subtotal">${subtotal.toFixed(2)}</span>
+                  <span className="font-medium" data-testid="text-subtotal">{currencySymbol}{subtotal.toFixed(2)}</span>
                 </div>
                 {formData.discount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Discount ({formData.discount}%)</span>
-                    <span>-${discountAmount.toFixed(2)}</span>
+                    <span>-{currencySymbol}{discountAmount.toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Tax</span>
-                  <span>${taxAmount.toFixed(2)}</span>
+                  <span>{currencySymbol}{taxAmount.toFixed(2)}</span>
                 </div>
                 <div className="pt-3 border-t">
                   <div className="flex justify-between">
                     <span className="font-semibold text-lg">Total</span>
-                    <span className="font-bold text-2xl" data-testid="text-total">${total.toFixed(2)}</span>
+                    <span className="font-bold text-2xl" data-testid="text-total">{currencySymbol}{total.toFixed(2)}</span>
                   </div>
                 </div>
               </CardContent>

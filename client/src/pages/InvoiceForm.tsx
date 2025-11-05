@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { getCurrencySymbol } from "@/lib/currency";
 import type { Client, Item, InsertInvoice } from "@shared/schema";
 
 interface LineItem {
@@ -63,6 +64,10 @@ export default function InvoiceForm() {
   const { data: companySettings, isLoading: isLoadingSettings, error: settingsError } = useQuery({
     queryKey: ["/api/company-settings"],
   });
+
+  // Get currency symbol from company settings
+  const currencyCode = (companySettings as any)?.currency || "USD";
+  const currencySymbol = getCurrencySymbol(currencyCode);
 
   useEffect(() => {
     if (existingInvoice && isEditMode) {
@@ -541,34 +546,34 @@ export default function InvoiceForm() {
               <CardContent className="space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-medium" data-testid="text-subtotal">${subtotal.toFixed(2)}</span>
+                  <span className="font-medium" data-testid="text-subtotal">{currencySymbol}{subtotal.toFixed(2)}</span>
                 </div>
                 {formData.discount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Discount ({formData.discount}%)</span>
-                    <span>-${discountAmount.toFixed(2)}</span>
+                    <span>-{currencySymbol}{discountAmount.toFixed(2)}</span>
                   </div>
                 )}
                 {formData.shippingCost > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Shipping</span>
-                    <span>${formData.shippingCost.toFixed(2)}</span>
+                    <span>{currencySymbol}{formData.shippingCost.toFixed(2)}</span>
                   </div>
                 )}
                 {formData.adjustment !== 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Adjustment</span>
-                    <span>${formData.adjustment.toFixed(2)}</span>
+                    <span>{currencySymbol}{formData.adjustment.toFixed(2)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Tax</span>
-                  <span>${taxAmount.toFixed(2)}</span>
+                  <span>{currencySymbol}{taxAmount.toFixed(2)}</span>
                 </div>
                 <div className="pt-3 border-t">
                   <div className="flex justify-between">
                     <span className="font-semibold text-lg">Total</span>
-                    <span className="font-bold text-2xl" data-testid="text-total">${total.toFixed(2)}</span>
+                    <span className="font-bold text-2xl" data-testid="text-total">{currencySymbol}{total.toFixed(2)}</span>
                   </div>
                 </div>
               </CardContent>
