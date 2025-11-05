@@ -44,6 +44,8 @@ export default function Settings() {
   const [integrationConfig, setIntegrationConfig] = useState({
     apiKey: "",
     apiSecret: "",
+    phoneNumberId: "",
+    accessToken: "",
   });
 
   // Fetch company settings
@@ -171,7 +173,7 @@ export default function Settings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/integrations"] });
       setIsIntegrationDialogOpen(false);
-      setIntegrationConfig({ apiKey: "", apiSecret: "" });
+      setIntegrationConfig({ apiKey: "", apiSecret: "", phoneNumberId: "", accessToken: "" });
       toast({
         title: "Integration connected",
         description: `${selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)} has been connected successfully.`,
@@ -202,9 +204,16 @@ export default function Settings() {
       setIntegrationConfig({
         apiKey: config.apiKey || "",
         apiSecret: config.apiSecret || "",
+        phoneNumberId: config.phoneNumberId || "",
+        accessToken: config.accessToken || "",
       });
     } else {
-      setIntegrationConfig({ apiKey: "", apiSecret: "" });
+      setIntegrationConfig({ 
+        apiKey: "", 
+        apiSecret: "",
+        phoneNumberId: "",
+        accessToken: "",
+      });
     }
     setIsIntegrationDialogOpen(true);
   };
@@ -552,16 +561,20 @@ export default function Settings() {
                     <p className="text-sm text-muted-foreground">Send payment reminders via WhatsApp</p>
                   </div>
                 </div>
-                <Button 
-                  variant="outline" 
-                  data-testid="button-setup-whatsapp"
-                  onClick={() => {
-                    const element = document.getElementById('whatsapp-setup-guide');
-                    element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                >
-                  Setup Instructions
-                </Button>
+                <div className="flex items-center gap-2">
+                  {getIntegrationStatus("whatsapp") && (
+                    <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                      Connected
+                    </Badge>
+                  )}
+                  <Button 
+                    variant="outline" 
+                    data-testid="button-setup-whatsapp"
+                    onClick={() => handleOpenIntegrationDialog("whatsapp")}
+                  >
+                    {getIntegrationStatus("whatsapp") ? "Configure" : "Connect"}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -970,44 +983,109 @@ export default function Settings() {
 
       {/* Integration Configuration Dialog */}
       <Dialog open={isIntegrationDialogOpen} onOpenChange={setIsIntegrationDialogOpen}>
-        <DialogContent data-testid="dialog-integration-config">
+        <DialogContent data-testid="dialog-integration-config" className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               Configure {selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}
             </DialogTitle>
             <DialogDescription>
-              Enter your API credentials to connect {selectedProvider}
+              {selectedProvider === "whatsapp" ? (
+                <>
+                  Enter your WhatsApp Business API credentials. Need help getting these? 
+                  <a 
+                    href="#whatsapp-setup-guide" 
+                    className="text-primary hover:underline ml-1"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setIsIntegrationDialogOpen(false);
+                      setTimeout(() => {
+                        document.getElementById('whatsapp-setup-guide')?.scrollIntoView({ behavior: 'smooth' });
+                      }, 100);
+                    }}
+                  >
+                    View setup guide below
+                  </a>
+                </>
+              ) : (
+                `Enter your API credentials to connect ${selectedProvider}`
+              )}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveIntegration}>
             <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="apiKey">API Key</Label>
-                <Input
-                  id="apiKey"
-                  data-testid="input-api-key"
-                  placeholder="Enter your API key"
-                  value={integrationConfig.apiKey}
-                  onChange={(e) =>
-                    setIntegrationConfig({ ...integrationConfig, apiKey: e.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="apiSecret">API Secret</Label>
-                <Input
-                  id="apiSecret"
-                  type="password"
-                  data-testid="input-api-secret"
-                  placeholder="Enter your API secret"
-                  value={integrationConfig.apiSecret}
-                  onChange={(e) =>
-                    setIntegrationConfig({ ...integrationConfig, apiSecret: e.target.value })
-                  }
-                  required
-                />
-              </div>
+              {selectedProvider === "whatsapp" ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="phoneNumberId">Phone Number ID</Label>
+                    <Input
+                      id="phoneNumberId"
+                      data-testid="input-phone-number-id"
+                      placeholder="Enter your WhatsApp Phone Number ID"
+                      value={integrationConfig.phoneNumberId}
+                      onChange={(e) =>
+                        setIntegrationConfig({ ...integrationConfig, phoneNumberId: e.target.value })
+                      }
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Find this in Meta for Developers → WhatsApp → API Setup
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="accessToken">Access Token</Label>
+                    <Input
+                      id="accessToken"
+                      type="password"
+                      data-testid="input-access-token"
+                      placeholder="Enter your permanent access token"
+                      value={integrationConfig.accessToken}
+                      onChange={(e) =>
+                        setIntegrationConfig({ ...integrationConfig, accessToken: e.target.value })
+                      }
+                      required
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Generate a permanent token with whatsapp_business_messaging permissions
+                    </p>
+                  </div>
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertDescription className="text-xs">
+                      <strong>Note:</strong> These credentials will be stored securely and used to send WhatsApp messages via payment reminders.
+                    </AlertDescription>
+                  </Alert>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="apiKey">API Key</Label>
+                    <Input
+                      id="apiKey"
+                      data-testid="input-api-key"
+                      placeholder="Enter your API key"
+                      value={integrationConfig.apiKey}
+                      onChange={(e) =>
+                        setIntegrationConfig({ ...integrationConfig, apiKey: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="apiSecret">API Secret</Label>
+                    <Input
+                      id="apiSecret"
+                      type="password"
+                      data-testid="input-api-secret"
+                      placeholder="Enter your API secret"
+                      value={integrationConfig.apiSecret}
+                      onChange={(e) =>
+                        setIntegrationConfig({ ...integrationConfig, apiSecret: e.target.value })
+                      }
+                      required
+                    />
+                  </div>
+                </>
+              )}
             </div>
             <DialogFooter>
               <Button
@@ -1029,7 +1107,7 @@ export default function Settings() {
                     Saving...
                   </>
                 ) : (
-                  "Save"
+                  "Connect"
                 )}
               </Button>
             </DialogFooter>
