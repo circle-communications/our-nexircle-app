@@ -1,14 +1,28 @@
 import type { Invoice, Estimate, Client } from "@shared/schema";
 
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer | string;
+  contentType?: string;
+}
+
 export interface EmailTemplate {
   subject: string;
   html: string;
   text?: string;
 }
 
+export interface EmailOptions {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  attachments?: EmailAttachment[];
+}
+
 export interface EmailProvider {
-  send(to: string, subject: string, html: string, text?: string): Promise<{ success: boolean; messageId?: string; error?: string }>;
-  sendTemplate(to: string, template: EmailTemplate): Promise<{ success: boolean; messageId?: string; error?: string }>;
+  send(to: string, subject: string, html: string, text?: string, attachments?: EmailAttachment[]): Promise<{ success: boolean; messageId?: string; error?: string }>;
+  sendTemplate(to: string, template: EmailTemplate, attachments?: EmailAttachment[]): Promise<{ success: boolean; messageId?: string; error?: string }>;
 }
 
 export class SendGridEmailProvider implements EmailProvider {
@@ -20,7 +34,7 @@ export class SendGridEmailProvider implements EmailProvider {
     this.fromEmail = config.fromEmail;
   }
 
-  async send(to: string, subject: string, html: string, text?: string) {
+  async send(to: string, subject: string, html: string, text?: string, attachments?: EmailAttachment[]) {
     try {
       const response = await fetch("https://api.sendgrid.com/v3/mail/send", {
         method: "POST",
@@ -36,6 +50,12 @@ export class SendGridEmailProvider implements EmailProvider {
             { type: "text/html", value: html },
             ...(text ? [{ type: "text/plain", value: text }] : []),
           ],
+          attachments: attachments?.map(att => ({
+            filename: att.filename,
+            content: Buffer.isBuffer(att.content) ? att.content.toString("base64") : att.content,
+            type: att.contentType || "application/pdf",
+            disposition: "attachment",
+          })),
         }),
       });
 
@@ -50,8 +70,8 @@ export class SendGridEmailProvider implements EmailProvider {
     }
   }
 
-  async sendTemplate(to: string, template: EmailTemplate) {
-    return this.send(to, template.subject, template.html, template.text);
+  async sendTemplate(to: string, template: EmailTemplate, attachments?: EmailAttachment[]) {
+    return this.send(to, template.subject, template.html, template.text, attachments);
   }
 }
 
@@ -64,7 +84,7 @@ export class ResendEmailProvider implements EmailProvider {
     this.fromEmail = config.fromEmail;
   }
 
-  async send(to: string, subject: string, html: string, text?: string) {
+  async send(to: string, subject: string, html: string, text?: string, attachments?: EmailAttachment[]) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -78,6 +98,10 @@ export class ResendEmailProvider implements EmailProvider {
           subject,
           html,
           ...(text ? { text } : {}),
+          attachments: attachments?.map(att => ({
+            filename: att.filename,
+            content: Buffer.isBuffer(att.content) ? att.content.toString("base64") : att.content,
+          })),
         }),
       });
 
@@ -93,23 +117,24 @@ export class ResendEmailProvider implements EmailProvider {
     }
   }
 
-  async sendTemplate(to: string, template: EmailTemplate) {
-    return this.send(to, template.subject, template.html, template.text);
+  async sendTemplate(to: string, template: EmailTemplate, attachments?: EmailAttachment[]) {
+    return this.send(to, template.subject, template.html, template.text, attachments);
   }
 }
 
 export class MockEmailProvider implements EmailProvider {
-  async send(to: string, subject: string, html: string, text?: string) {
+  async send(to: string, subject: string, html: string, text?: string, attachments?: EmailAttachment[]) {
     console.log("📧 [Mock Email]");
     console.log(`To: ${to}`);
     console.log(`Subject: ${subject}`);
     console.log(`HTML Length: ${html.length} chars`);
     if (text) console.log(`Text Length: ${text.length} chars`);
+    if (attachments) console.log(`Attachments: ${attachments.length} file(s)`);
     return { success: true, messageId: `mock-${Date.now()}` };
   }
 
-  async sendTemplate(to: string, template: EmailTemplate) {
-    return this.send(to, template.subject, template.html, template.text);
+  async sendTemplate(to: string, template: EmailTemplate, attachments?: EmailAttachment[]) {
+    return this.send(to, template.subject, template.html, template.text, attachments);
   }
 }
 

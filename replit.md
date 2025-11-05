@@ -34,7 +34,12 @@ Preferred communication style: Simple, everyday language.
         - Logo Upload: `POST /api/upload-logo` (multipart/form-data)
         - Public Assets: `GET /public-objects/:filePath(*)` for serving uploaded logos
     - **Frontend:** "Download PDF" buttons with loading states and toast notifications on Invoice, Estimate, Payment, Expense, and Delivery Note detail pages. Company settings page includes logo upload with preview.
-    - **Future Roadmap:** Email delivery, WhatsApp integration, document manager, and mobile capture capabilities.
+- **Email Delivery System:**
+    - **Service Layer:** Multi-provider email service with PDF attachment support (SendGrid, Resend, Mailgun, SMTP)
+    - **Configuration:** Set `SENDGRID_API_KEY` and `SENDGRID_FROM_EMAIL`, or `RESEND_API_KEY` and `RESEND_FROM_EMAIL`, or `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` to enable email sending
+    - **Mock Mode:** Falls back to console logging when no provider is configured
+    - **Templates:** Professional HTML email templates for invoices and estimates with inline styling
+    - **Tracking:** Document send logs table tracks all sent emails with status, delivery timestamps, and provider metadata
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.
