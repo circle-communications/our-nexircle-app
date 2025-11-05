@@ -761,6 +761,7 @@ export const companySettings = pgTable("company_settings", {
   country: text("country").default("USA"),
   taxId: text("tax_id"),
   logoUrl: text("logo_url"),
+  currency: varchar("currency", { length: 3 }).default("USD").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

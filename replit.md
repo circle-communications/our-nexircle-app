@@ -40,6 +40,20 @@ Preferred communication style: Simple, everyday language.
     - **Mock Mode:** Falls back to console logging when no provider is configured
     - **Templates:** Professional HTML email templates for invoices and estimates with inline styling
     - **Tracking:** Document send logs table tracks all sent emails with status, delivery timestamps, and provider metadata
+    - **Frontend Integration:** SendEmailDialog component on Invoice/Estimate detail pages with email preview and send functionality
+- **Payment Link System:**
+    - **Service Layer:** Multi-provider payment link generation (Stripe, PayPal, Razorpay) with QR code support
+    - **API:** Payment link creation, retrieval, and QR code generation endpoints
+    - **Frontend Integration:** GeneratePaymentLinkDialog component on Invoice detail pages for creating and displaying payment links with QR codes
+- **Document Manager:**
+    - **Unified View:** Single page displaying all document types (Invoices, Estimates, Payments, Expenses, Delivery Notes) with type filtering
+    - **Search & Filter:** Real-time search by document number, client name, or amount with status filtering
+    - **Quick Actions:** View, edit, and delete actions for each document type with appropriate navigation
+- **Currency Management:**
+    - **Global Configuration:** Single currency setting in Company Settings (Settings → Company tab) applies to all new invoices and estimates
+    - **Historical Preservation:** Existing documents retain their original currency, preventing unintended retroactive changes
+    - **Form Safety:** Invoice/Estimate forms disable submission until currency is loaded, with clear error states and recovery guidance
+    - **Supported Currencies:** USD, EUR, GBP, INR, CAD, AUD, JPY, CNY with extensible architecture
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.
@@ -50,8 +64,8 @@ Preferred communication style: Simple, everyday language.
   - **Communication:** Document Send Logs (email/WhatsApp/SMS), PDF Documents
   - **Payments:** Payment Links (Stripe/PayPal/Razorpay)
   - **Integrations:** Webhooks (Subscriptions & Logs), Document Signatures (E-signature tracking)
-  - **Multi-Currency:** Currencies table with exchange rates
-  - **Settings:** Company Settings, User Preferences, Saved Views, Smart Filters
+  - **Multi-Currency:** Currencies table with exchange rates; **Global currency management** via company_settings with application-wide enforcement
+  - **Settings:** Company Settings (with global currency selector), User Preferences, Saved Views, Smart Filters
   - **Security:** Role Assignments, Audit Log
 - **Schema Patterns:** UUID primary keys, timestamps, enum types for statuses, decimal fields for monetary amounts, foreign key relationships.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for invoices, estimates, and recurring invoices, with daily serial counter reset.
