@@ -310,7 +310,15 @@ export default function PaymentReminders() {
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
             Payment reminders are triggered automatically based on your configured rules. Email notifications work out of the box. 
-            WhatsApp requires manual Twilio credentials setup (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER).
+            WhatsApp requires Meta WhatsApp Cloud API setup (WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN). 
+            <a 
+              href="https://developers.facebook.com/docs/whatsapp/cloud-api/get-started" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="text-primary hover:underline ml-1"
+            >
+              Learn more
+            </a>
           </AlertDescription>
         </Alert>
 
