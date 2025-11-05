@@ -283,6 +283,7 @@ export default function EstimateForm() {
                   <div className="space-y-2">
                     <Label htmlFor="clientId">Client *</Label>
                     <Select
+                      key={formData.clientId}
                       value={formData.clientId}
                       onValueChange={(value) => setFormData({ ...formData, clientId: value })}
                     >
