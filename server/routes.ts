@@ -167,7 +167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const emailResult = await sendInvitationEmail(storage, invitation, {
         inviterName: "Admin", // TODO: Get actual inviter name from user context
-        companyName: companySettings?.name || "Your Company",
+        companyName: companySettings?.companyName || "Your Company",
         baseUrl,
       });
 
@@ -393,180 +393,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete client" });
-    }
-  });
-
-  // CRM: Deals/Opportunities API Routes
-  app.get("/api/deals", async (req, res) => {
-    try {
-      const deals = await storage.getAllDeals();
-      res.json(deals);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch deals" });
-    }
-  });
-
-  app.get("/api/deals/stats", async (req, res) => {
-    try {
-      const stats = await storage.getDealStats();
-      res.json(stats);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch deal stats" });
-    }
-  });
-
-  app.get("/api/deals/:id", async (req, res) => {
-    try {
-      const dealDetails = await storage.getDealWithDetails(req.params.id);
-      if (!dealDetails) {
-        return res.status(404).json({ error: "Deal not found" });
-      }
-      res.json(dealDetails);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch deal" });
-    }
-  });
-
-  app.post("/api/deals", async (req, res) => {
-    try {
-      const { items, ...dealData } = req.body;
-      const validatedDeal = schema.insertDealSchema.parse(dealData);
-      const validatedItems = items ? items.map((item: any) => schema.insertDealItemSchema.parse(item)) : [];
-      
-      const deal = await storage.createDeal(validatedDeal, validatedItems);
-      res.status(201).json(deal);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create deal" });
-    }
-  });
-
-  app.patch("/api/deals/:id", async (req, res) => {
-    try {
-      const validatedData = schema.insertDealSchema.partial().parse(req.body);
-      const deal = await storage.updateDeal(req.params.id, validatedData);
-      if (!deal) {
-        return res.status(404).json({ error: "Deal not found" });
-      }
-      res.json(deal);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to update deal" });
-    }
-  });
-
-  app.patch("/api/deals/:id/stage", async (req, res) => {
-    try {
-      const { stage } = req.body;
-      if (!stage) {
-        return res.status(400).json({ error: "Stage is required" });
-      }
-      await storage.updateDealStage(req.params.id, stage);
-      res.json({ message: "Deal stage updated successfully" });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to update deal stage" });
-    }
-  });
-
-  app.delete("/api/deals/:id", async (req, res) => {
-    try {
-      const success = await storage.deleteDeal(req.params.id);
-      if (!success) {
-        return res.status(404).json({ error: "Deal not found" });
-      }
-      res.status(204).send();
-    } catch (error) {
-      res.status(500).json({ error: "Failed to delete deal" });
-    }
-  });
-
-  app.get("/api/deals/:id/activities", async (req, res) => {
-    try {
-      const activities = await storage.getDealActivities(req.params.id);
-      res.json(activities);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch deal activities" });
-    }
-  });
-
-  app.post("/api/deals/:dealId/activities", async (req, res) => {
-    try {
-      const activityData = { ...req.body, dealId: req.params.dealId };
-      const validatedActivity = schema.insertDealActivitySchema.parse(activityData);
-      const activity = await storage.createDealActivity(validatedActivity);
-      res.status(201).json(activity);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create activity" });
-    }
-  });
-
-  app.get("/api/deals/:id/items", async (req, res) => {
-    try {
-      const items = await storage.getDealItems(req.params.id);
-      res.json(items);
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch deal items" });
-    }
-  });
-
-  app.post("/api/deals/:dealId/items", async (req, res) => {
-    try {
-      const itemData = { ...req.body, dealId: req.params.dealId };
-      const validatedItem = schema.insertDealItemSchema.parse(itemData);
-      const item = await storage.createDealItem(validatedItem);
-      res.status(201).json(item);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to create deal item" });
-    }
-  });
-
-  app.patch("/api/deals/items/:id", async (req, res) => {
-    try {
-      const validatedData = schema.insertDealItemSchema.partial().parse(req.body);
-      const item = await storage.updateDealItem(req.params.id, validatedData);
-      if (!item) {
-        return res.status(404).json({ error: "Deal item not found" });
-      }
-      res.json(item);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Validation failed", details: error.errors });
-      }
-      res.status(500).json({ error: "Failed to update deal item" });
-    }
-  });
-
-  app.delete("/api/deals/items/:id", async (req, res) => {
-    try {
-      const success = await storage.deleteDealItem(req.params.id);
-      if (!success) {
-        return res.status(404).json({ error: "Deal item not found" });
-      }
-      res.status(204).send();
-    } catch (error) {
-      res.status(500).json({ error: "Failed to delete deal item" });
-    }
-  });
-
-  app.post("/api/deals/:id/convert-to-estimate", async (req, res) => {
-    try {
-      const estimate = await storage.convertDealToEstimate(req.params.id);
-      res.status(201).json(estimate);
-    } catch (error) {
-      if (error instanceof Error && error.message === 'Deal not found') {
-        return res.status(404).json({ error: error.message });
-      }
-      res.status(500).json({ error: "Failed to convert deal to estimate" });
     }
   });
 
@@ -2572,14 +2398,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         creditNoteNumber: creditNote.creditNoteNumber,
         creditNoteDate: creditNote.creditNoteDate,
         status: creditNote.status,
-        client: client ? {
-          name: client.name,
-          email: client.email || undefined,
-          phone: client.phone || undefined,
-          company: client.company || undefined,
-          billingAddress: client.billingAddress || undefined,
-          gstNumber: client.gstNumber || undefined,
-        } : {
+        client: client || {
           name: "Unknown Client",
           email: "",
           phone: "",

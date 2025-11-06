@@ -12,7 +12,6 @@ import {
   Truck,
   Bell,
   FileX,
-  Handshake,
 } from "lucide-react";
 import {
   Sidebar,
@@ -37,11 +36,6 @@ const menuItems = [
     title: "Clients",
     url: "/clients",
     icon: Users,
-  },
-  {
-    title: "Deals",
-    url: "/deals",
-    icon: Handshake,
   },
   {
     title: "Items",
