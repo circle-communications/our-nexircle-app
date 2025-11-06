@@ -12,6 +12,7 @@ import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -3665,12 +3666,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const portalUser = await storage.enableClientPortal(id, email);
 
+      // Generate a fresh magic link token
+      const token = crypto.randomUUID();
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiry
+
+      // Update portal user with new token
+      await storage.updatePortalUser(portalUser.id, {
+        inviteToken: token,
+        inviteExpiresAt: expiresAt,
+        status: "invited",
+      });
+
       // Send magic link email (simplified - just return the token for now)
-      const magicLink = `${req.protocol}://${req.get('host')}/client-portal/login?token=${portalUser.inviteToken}`;
+      const magicLink = `${req.protocol}://${req.get('host')}/client-portal/login?token=${token}`;
 
       res.json({
         success: true,
-        portalUser,
+        portalUser: { ...portalUser, inviteToken: token },
         magicLink, // In production, this would be sent via email
       });
     } catch (error) {
@@ -3689,6 +3702,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error disabling portal:", error);
       res.status(500).json({ error: "Failed to disable portal access" });
+    }
+  });
+
+  // Admin: Regenerate magic link for existing portal user
+  app.post("/api/clients/:id/regenerate-portal-link", async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      // Get existing portal user
+      const portalUser = await storage.getPortalUserByClientId(id);
+      
+      if (!portalUser) {
+        return res.status(404).json({ error: "Portal access not enabled for this client" });
+      }
+
+      // Generate a fresh magic link token
+      const token = crypto.randomUUID();
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiry
+
+      // Update portal user with new token
+      await storage.updatePortalUser(portalUser.id, {
+        inviteToken: token,
+        inviteExpiresAt: expiresAt,
+      });
+
+      // Generate magic link
+      const magicLink = `${req.protocol}://${req.get('host')}/client-portal/login?token=${token}`;
+
+      res.json({
+        success: true,
+        magicLink,
+      });
+    } catch (error) {
+      console.error("Error regenerating magic link:", error);
+      res.status(500).json({ error: "Failed to regenerate magic link" });
     }
   });
 
