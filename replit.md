@@ -17,6 +17,12 @@ Preferred communication style: Simple, everyday language.
 - **State Management:** TanStack Query (React Query) for server state and caching; React Hook Form + Zod for form state.
 - **Key Design Patterns:** Component composition, custom hooks, status badge system, empty state components, KPI cards.
 - **AdvancedDataTable Component:** Reusable, type-safe table with debounced search, filter panel, sort toggles, pagination, and accessibility support.
+- **Progressive Web App (PWA):**
+  - **Installation:** Users can install SmartInvoice as a standalone app on Android and iOS devices
+  - **Offline Support:** Service worker caches essential files for offline access
+  - **App-like Experience:** Launches fullscreen without browser UI when installed
+  - **Home Screen Icon:** Custom app icon for professional appearance
+  - **Mobile Optimized:** Responsive design adapts to all screen sizes with touch-friendly interface
 
 ### Backend Architecture
 - **Server:** Node.js with Express.js, ESM modules, TypeScript.
