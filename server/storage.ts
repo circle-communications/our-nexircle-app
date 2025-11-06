@@ -295,6 +295,26 @@ export interface IStorage {
   getSalesByProduct(): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>>;
   getAgingReport(): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>>;
   getProfitMarginAnalytics(): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>>;
+
+  // Customer Portal
+  createPortalUser(user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser>;
+  getPortalUserByEmail(email: string): Promise<schema.ClientPortalUser | undefined>;
+  getPortalUserByToken(token: string): Promise<schema.ClientPortalUser | undefined>;
+  getPortalUserByClientId(clientId: string): Promise<schema.ClientPortalUser | undefined>;
+  updatePortalUser(id: string, user: Partial<schema.InsertClientPortalUser>): Promise<schema.ClientPortalUser | undefined>;
+  enableClientPortal(clientId: string, email: string): Promise<schema.ClientPortalUser>;
+  disableClientPortal(clientId: string): Promise<boolean>;
+  
+  createPortalSession(session: schema.InsertClientPortalSession): Promise<schema.ClientPortalSession>;
+  getPortalSession(id: string): Promise<schema.ClientPortalSession | undefined>;
+  deletePortalSession(id: string): Promise<boolean>;
+  deletePortalSessionsByUser(userId: string): Promise<number>;
+  
+  getPortalInvoicesByClient(clientId: string): Promise<Invoice[]>;
+  getPortalEstimatesByClient(clientId: string): Promise<schema.Estimate[]>;
+  getPortalPaymentsByClient(clientId: string): Promise<Payment[]>;
+  approveEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
+  declineEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2606,6 +2626,163 @@ export class DatabaseStorage implements IStorage {
         margin: parseFloat(margin.toFixed(2))
       };
     });
+  }
+
+  // Customer Portal Methods
+  async createPortalUser(user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser> {
+    const result = await db.insert(schema.clientPortalUsers).values(user).returning();
+    return result[0];
+  }
+
+  async getPortalUserByEmail(email: string): Promise<schema.ClientPortalUser | undefined> {
+    const result = await db.select().from(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.email, email));
+    return result[0];
+  }
+
+  async getPortalUserByToken(token: string): Promise<schema.ClientPortalUser | undefined> {
+    const result = await db.select().from(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.inviteToken, token));
+    return result[0];
+  }
+
+  async getPortalUserByClientId(clientId: string): Promise<schema.ClientPortalUser | undefined> {
+    const result = await db.select().from(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.clientId, clientId));
+    return result[0];
+  }
+
+  async updatePortalUser(id: string, user: Partial<schema.InsertClientPortalUser>): Promise<schema.ClientPortalUser | undefined> {
+    const result = await db
+      .update(schema.clientPortalUsers)
+      .set({ ...user, updatedAt: new Date() })
+      .where(eq(schema.clientPortalUsers.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async enableClientPortal(clientId: string, email: string): Promise<schema.ClientPortalUser> {
+    // Check if client exists
+    const client = await this.getClient(clientId);
+    if (!client) {
+      throw new Error("Client not found");
+    }
+
+    // Check if portal user already exists
+    const existing = await this.getPortalUserByClientId(clientId);
+    if (existing) {
+      return existing;
+    }
+
+    // Generate magic link token
+    const token = crypto.randomUUID();
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiry
+
+    // Create portal user
+    const portalUser = await this.createPortalUser({
+      clientId,
+      email,
+      name: client.name,
+      inviteToken: token,
+      inviteExpiresAt: expiresAt,
+      status: "invited",
+    });
+
+    // Update client record
+    await this.updateClient(clientId, {
+      portalEnabled: true,
+      portalLoginEmail: email,
+    });
+
+    return portalUser;
+  }
+
+  async disableClientPortal(clientId: string): Promise<boolean> {
+    // Update client record
+    await this.updateClient(clientId, {
+      portalEnabled: false,
+    });
+
+    // Delete portal user
+    const portalUser = await this.getPortalUserByClientId(clientId);
+    if (portalUser) {
+      await db.delete(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.id, portalUser.id));
+      return true;
+    }
+    return false;
+  }
+
+  async createPortalSession(session: schema.InsertClientPortalSession): Promise<schema.ClientPortalSession> {
+    const result = await db.insert(schema.clientPortalSessions).values(session).returning();
+    return result[0];
+  }
+
+  async getPortalSession(id: string): Promise<schema.ClientPortalSession | undefined> {
+    const result = await db.select().from(schema.clientPortalSessions).where(eq(schema.clientPortalSessions.id, id));
+    return result[0];
+  }
+
+  async deletePortalSession(id: string): Promise<boolean> {
+    const result = await db.delete(schema.clientPortalSessions).where(eq(schema.clientPortalSessions.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async deletePortalSessionsByUser(userId: string): Promise<number> {
+    const result = await db.delete(schema.clientPortalSessions).where(eq(schema.clientPortalSessions.portalUserId, userId));
+    return result.rowCount || 0;
+  }
+
+  async getPortalInvoicesByClient(clientId: string): Promise<Invoice[]> {
+    return await db.select().from(schema.invoices)
+      .where(eq(schema.invoices.clientId, clientId))
+      .orderBy(desc(schema.invoices.createdAt));
+  }
+
+  async getPortalEstimatesByClient(clientId: string): Promise<schema.Estimate[]> {
+    return await db.select().from(schema.estimates)
+      .where(eq(schema.estimates.clientId, clientId))
+      .orderBy(desc(schema.estimates.createdAt));
+  }
+
+  async getPortalPaymentsByClient(clientId: string): Promise<Payment[]> {
+    const invoices = await this.getPortalInvoicesByClient(clientId);
+    const invoiceIds = invoices.map(inv => inv.id);
+    
+    if (invoiceIds.length === 0) {
+      return [];
+    }
+
+    return await db.select().from(schema.payments)
+      .where(inArray(schema.payments.invoiceId, invoiceIds))
+      .orderBy(desc(schema.payments.createdAt));
+  }
+
+  async approveEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined> {
+    const result = await db
+      .update(schema.estimates)
+      .set({ 
+        status: "accepted",
+        updatedAt: new Date() 
+      })
+      .where(and(
+        eq(schema.estimates.id, estimateId),
+        eq(schema.estimates.clientId, clientId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async declineEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined> {
+    const result = await db
+      .update(schema.estimates)
+      .set({ 
+        status: "rejected",
+        updatedAt: new Date() 
+      })
+      .where(and(
+        eq(schema.estimates.id, estimateId),
+        eq(schema.estimates.clientId, clientId)
+      ))
+      .returning();
+    return result[0];
   }
 }
 

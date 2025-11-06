@@ -80,6 +80,9 @@ export const clients = pgTable("clients", {
   zipCode: text("zip_code"),
   website: text("website"),
   notes: text("notes"),
+  portalEnabled: boolean("portal_enabled").default(false),
+  portalLoginEmail: text("portal_login_email"),
+  portalLastAccessed: timestamp("portal_last_accessed"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -1116,6 +1119,55 @@ export const insertPaymentReminderLogSchema = createInsertSchema(paymentReminder
 
 export type InsertPaymentReminderLog = z.infer<typeof insertPaymentReminderLogSchema>;
 export type PaymentReminderLog = typeof paymentReminderLogs.$inferSelect;
+
+// Customer Portal Tables
+export const portalUserStatusEnum = pgEnum("portal_user_status", [
+  "invited",
+  "active",
+  "suspended"
+]);
+
+export const clientPortalUsers = pgTable("client_portal_users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull().unique(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  inviteToken: text("invite_token"),
+  inviteTokenHash: text("invite_token_hash"),
+  inviteExpiresAt: timestamp("invite_expires_at"),
+  passcodeHash: text("passcode_hash"),
+  status: portalUserStatusEnum("status").default("invited").notNull(),
+  lastLoginAt: timestamp("last_login_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertClientPortalUserSchema = createInsertSchema(clientPortalUsers).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertClientPortalUser = z.infer<typeof insertClientPortalUserSchema>;
+export type ClientPortalUser = typeof clientPortalUsers.$inferSelect;
+
+export const clientPortalSessions = pgTable("client_portal_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  portalUserId: varchar("portal_user_id").references(() => clientPortalUsers.id, { onDelete: "cascade" }).notNull(),
+  refreshTokenHash: text("refresh_token_hash").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  userAgent: text("user_agent"),
+  ipAddress: text("ip_address"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertClientPortalSessionSchema = createInsertSchema(clientPortalSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertClientPortalSession = z.infer<typeof insertClientPortalSessionSchema>;
+export type ClientPortalSession = typeof clientPortalSessions.$inferSelect;
 
 // Pagination and Filtering Types
 export interface PaginationParams {
