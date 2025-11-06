@@ -1001,7 +1001,7 @@ export class DatabaseStorage implements IStorage {
 
     const client = await this.getClient(creditNote.clientId);
 
-    return { creditNote, items, client };
+    return { creditNote, items, client: client || null };
   }
 
   async createCreditNote(creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote> {

@@ -123,6 +123,37 @@ export interface DeliveryNoteData {
   notes?: string;
 }
 
+export interface CreditNoteData {
+  creditNoteNumber: string;
+  creditNoteDate: Date;
+  status: string;
+  client: {
+    name: string;
+    email?: string;
+    phone?: string;
+    company?: string;
+    billingAddress?: string;
+    gstNumber?: string;
+  };
+  items: Array<{
+    itemName: string;
+    description?: string;
+    quantity: string;
+    rate: string;
+    discount: string;
+    taxRate: string;
+    amount: string;
+  }>;
+  subtotal: string;
+  discount: string;
+  taxAmount: string;
+  total: string;
+  currency: string;
+  reason?: string;
+  reference?: string;
+  notes?: string;
+}
+
 /**
  * PDF Generator Service
  * Generates professional PDF documents from HTML templates using Puppeteer
@@ -1630,6 +1661,347 @@ export class PdfGeneratorService {
       This delivery note confirms the items listed above.<br>
       Please sign upon receipt and report any discrepancies immediately.<br>
       Generated on ${this.formatDate(new Date())}
+    </div>
+  </div>
+</body>
+</html>
+    `;
+
+    return this.generatePdfFromHtml(html);
+  }
+
+  /**
+   * Generate Credit Note PDF
+   */
+  async generateCreditNotePDF(data: CreditNoteData, companySettings?: CompanySettings): Promise<Buffer> {
+    const company = companySettings || await this.getCompanySettings();
+    
+    const companyAddressLines = [];
+    if (company.address) companyAddressLines.push(company.address);
+    const cityStateLine = [company.city, company.state].filter(Boolean).join(', ');
+    if (cityStateLine) companyAddressLines.push(cityStateLine);
+    if (company.zipCode) companyAddressLines.push(company.zipCode);
+    if (company.country) companyAddressLines.push(company.country);
+    const companyAddress = companyAddressLines.join('<br>');
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Credit Note ${data.creditNoteNumber}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 12px;
+      color: #333;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 30px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 40px;
+      padding-bottom: 20px;
+      border-bottom: 3px solid #dc2626;
+    }
+    .company-info {
+      flex: 1;
+    }
+    .company-name {
+      font-size: 28px;
+      font-weight: bold;
+      color: #dc2626;
+      margin-bottom: 8px;
+    }
+    .document-type {
+      font-size: 20px;
+      font-weight: bold;
+      text-align: right;
+      color: #dc2626;
+    }
+    .document-info {
+      text-align: right;
+      font-size: 11px;
+      color: #666;
+    }
+    .parties {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 30px;
+    }
+    .party-section {
+      flex: 1;
+      max-width: 45%;
+    }
+    .party-label {
+      font-size: 11px;
+      font-weight: bold;
+      color: #666;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .party-name {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .party-details {
+      font-size: 11px;
+      color: #666;
+    }
+    .reason-section {
+      background-color: #fef2f2;
+      border-left: 4px solid #dc2626;
+      padding: 15px;
+      margin-bottom: 30px;
+    }
+    .reason-label {
+      font-size: 11px;
+      font-weight: bold;
+      color: #991b1b;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .reason-content {
+      font-size: 11px;
+      color: #7f1d1d;
+    }
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+    }
+    .items-table th {
+      background-color: #f3f4f6;
+      padding: 10px 8px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      color: #374151;
+      text-transform: uppercase;
+      border-bottom: 2px solid #e5e7eb;
+    }
+    .items-table td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 11px;
+    }
+    .items-table th.number,
+    .items-table td.number {
+      text-align: right;
+      width: 80px;
+    }
+    .items-table th.quantity {
+      width: 80px;
+      text-align: right;
+    }
+    .item-name {
+      font-weight: 600;
+      color: #111827;
+    }
+    .item-description {
+      font-size: 10px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .totals-section {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 30px;
+    }
+    .totals {
+      width: 300px;
+    }
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 12px;
+      font-size: 11px;
+    }
+    .total-row.subtotal {
+      border-top: 1px solid #e5e7eb;
+    }
+    .total-row.grand-total {
+      background-color: #dc2626;
+      color: white;
+      font-size: 14px;
+      font-weight: bold;
+      margin-top: 4px;
+    }
+    .notes-section {
+      margin-bottom: 30px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+    .notes-content {
+      font-size: 11px;
+      color: #6b7280;
+      line-height: 1.6;
+    }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      margin-top: 30px;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .status-draft {
+      background-color: #dbeafe;
+      color: #1e40af;
+    }
+    .status-issued {
+      background-color: #fef3c7;
+      color: #92400e;
+    }
+    .status-applied {
+      background-color: #d1fae5;
+      color: #065f46;
+    }
+    .status-cancelled {
+      background-color: #fee2e2;
+      color: #991b1b;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="company-info">
+        <div class="company-name">${company.name}</div>
+        <div class="party-details">
+          ${companyAddress ? `${companyAddress}<br>` : ''}
+          ${company.email ? `Email: ${company.email}<br>` : ''}
+          ${company.phone ? `Phone: ${company.phone}<br>` : ''}
+          ${company.website ? `Web: ${company.website}<br>` : ''}
+          ${company.taxId ? `Tax ID: ${company.taxId}` : ''}
+        </div>
+      </div>
+      <div>
+        <div class="document-type">CREDIT NOTE</div>
+        <div class="document-info">
+          <strong>#${data.creditNoteNumber}</strong><br>
+          Date: ${this.formatDate(data.creditNoteDate)}
+          ${data.reference ? `<br>Ref: ${data.reference}` : ''}
+          <br><span class="status-badge status-${data.status}">${data.status.replace('_', ' ')}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bill To -->
+    <div class="parties">
+      <div class="party-section">
+        <div class="party-label">Credited To</div>
+        <div class="party-name">${data.client.name}</div>
+        <div class="party-details">
+          ${data.client.company ? `${data.client.company}<br>` : ''}
+          ${data.client.email ? `${data.client.email}<br>` : ''}
+          ${data.client.phone ? `${data.client.phone}<br>` : ''}
+          ${data.client.billingAddress ? `${data.client.billingAddress}<br>` : ''}
+          ${data.client.gstNumber ? `GST: ${data.client.gstNumber}` : ''}
+        </div>
+      </div>
+    </div>
+
+    <!-- Reason -->
+    ${data.reason ? `
+      <div class="reason-section">
+        <div class="reason-label">Reason for Credit</div>
+        <div class="reason-content">${data.reason}</div>
+      </div>
+    ` : ''}
+
+    <!-- Line Items -->
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th class="quantity">Qty</th>
+          <th class="number">Rate</th>
+          <th class="number">Discount</th>
+          <th class="number">Tax</th>
+          <th class="number">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.items.map(item => `
+          <tr>
+            <td>
+              <div class="item-name">${item.itemName}</div>
+              ${item.description ? `<div class="item-description">${item.description}</div>` : ''}
+            </td>
+            <td class="number">${item.quantity}</td>
+            <td class="number">${this.formatCurrency(item.rate, data.currency)}</td>
+            <td class="number">${this.formatCurrency(item.discount, data.currency)}</td>
+            <td class="number">${item.taxRate}%</td>
+            <td class="number">${this.formatCurrency(item.amount, data.currency)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+
+    <!-- Totals -->
+    <div class="totals-section">
+      <div class="totals">
+        <div class="total-row subtotal">
+          <span>Subtotal:</span>
+          <span>${this.formatCurrency(data.subtotal, data.currency)}</span>
+        </div>
+        ${parseFloat(data.discount) > 0 ? `
+          <div class="total-row">
+            <span>Discount:</span>
+            <span>-${this.formatCurrency(data.discount, data.currency)}</span>
+          </div>
+        ` : ''}
+        ${parseFloat(data.taxAmount) > 0 ? `
+          <div class="total-row">
+            <span>Tax:</span>
+            <span>${this.formatCurrency(data.taxAmount, data.currency)}</span>
+          </div>
+        ` : ''}
+        <div class="total-row grand-total">
+          <span>Credit Amount:</span>
+          <span>${this.formatCurrency(data.total, data.currency)}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notes -->
+    ${data.notes ? `
+      <div class="notes-section">
+        <div class="section-title">Notes</div>
+        <div class="notes-content">${data.notes}</div>
+      </div>
+    ` : ''}
+
+    <!-- Footer -->
+    <div class="footer">
+      <div>
+        <div style="font-size: 10px; color: #9ca3af;">
+          This credit note has been issued to your account.<br>
+          Generated on ${this.formatDate(new Date())}
+        </div>
+      </div>
     </div>
   </div>
 </body>

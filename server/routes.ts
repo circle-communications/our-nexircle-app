@@ -2006,6 +2006,225 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Credit Notes
+  app.get("/api/credit-notes", async (req, res) => {
+    try {
+      const creditNotes = await storage.getAllCreditNotes();
+      res.json(creditNotes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit notes" });
+    }
+  });
+
+  app.get("/api/credit-notes/paginated", async (req, res) => {
+    try {
+      const creditNotes = await storage.getAllCreditNotes();
+      const page = parseInt(req.query.page as string) || 1;
+      const perPage = parseInt(req.query.perPage as string) || 10;
+      const search = (req.query.search as string) || "";
+      const status = (req.query.status as string) || "";
+
+      let filtered = creditNotes;
+
+      if (search) {
+        filtered = filtered.filter(cn =>
+          cn.creditNoteNumber.toLowerCase().includes(search.toLowerCase()) ||
+          cn.reference?.toLowerCase().includes(search.toLowerCase())
+        );
+      }
+
+      if (status) {
+        filtered = filtered.filter(cn => cn.status === status);
+      }
+
+      const total = filtered.length;
+      const start = (page - 1) * perPage;
+      const data = filtered.slice(start, start + perPage);
+
+      res.json({
+        data,
+        pagination: {
+          page,
+          perPage,
+          total,
+          totalPages: Math.ceil(total / perPage),
+        },
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit notes" });
+    }
+  });
+
+  app.get("/api/credit-notes/export", async (req, res) => {
+    try {
+      const format = (req.query.format as string) || 'csv';
+      const creditNotes = await storage.getAllCreditNotes();
+      
+      const columns: ExportColumn[] = [
+        { id: 'creditNoteNumber', title: 'Credit Note #' },
+        { id: 'creditNoteDate', title: 'Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'total', title: 'Total', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'status', title: 'Status' },
+        { id: 'reason', title: 'Reason' },
+      ];
+      
+      const options = {
+        filename: `credit-notes_${new Date().toISOString().split('T')[0]}`,
+        columns,
+        data: creditNotes,
+        title: 'Credit Notes Export'
+      };
+      
+      if (format === 'csv') {
+        await exportToCSV(options, res);
+      } else if (format === 'excel' || format === 'xlsx') {
+        exportToExcel(options, res);
+      } else if (format === 'pdf') {
+        exportToPDF(options, res);
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf' });
+      }
+    } catch (error) {
+      console.error('Export error:', error);
+      res.status(500).json({ error: "Failed to export credit notes" });
+    }
+  });
+
+  app.post("/api/credit-notes/bulk-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "No IDs provided for deletion" });
+      }
+
+      let deletedCount = 0;
+      for (const id of ids) {
+        const success = await storage.deleteCreditNote(id);
+        if (success) deletedCount++;
+      }
+
+      res.json({ message: `Deleted ${deletedCount} credit note(s)`, deletedCount });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete credit notes" });
+    }
+  });
+
+  app.get("/api/credit-notes/stats", async (req, res) => {
+    try {
+      const stats = await storage.getCreditNoteStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit note stats" });
+    }
+  });
+
+  app.get("/api/credit-notes/:id", async (req, res) => {
+    try {
+      const creditNoteWithItems = await storage.getCreditNoteWithItems(req.params.id);
+      if (!creditNoteWithItems) {
+        return res.status(404).json({ error: "Credit note not found" });
+      }
+      res.json(creditNoteWithItems);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit note" });
+    }
+  });
+
+  app.post("/api/credit-notes", async (req, res) => {
+    try {
+      const { insertCreditNoteSchema, insertCreditNoteItemSchema } = await import("@shared/schema");
+      const { items, ...creditNoteData } = req.body;
+      
+      const validatedCreditNote = insertCreditNoteSchema.parse(creditNoteData);
+      const validatedItems = items.map((item: any) => insertCreditNoteItemSchema.parse(item));
+      
+      const creditNote = await storage.createCreditNote(validatedCreditNote, validatedItems);
+      res.status(201).json(creditNote);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create credit note" });
+    }
+  });
+
+  app.put("/api/credit-notes/:id", async (req, res) => {
+    try {
+      const { insertCreditNoteSchema } = await import("@shared/schema");
+      const validatedData = insertCreditNoteSchema.partial().parse(req.body);
+      const creditNote = await storage.updateCreditNote(req.params.id, validatedData);
+      if (!creditNote) {
+        return res.status(404).json({ error: "Credit note not found" });
+      }
+      res.json(creditNote);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update credit note" });
+    }
+  });
+
+  app.delete("/api/credit-notes/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteCreditNote(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Credit note not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete credit note" });
+    }
+  });
+
+  app.post("/api/credit-notes/:id/generate-pdf", async (req, res) => {
+    try {
+      const creditNoteWithItems = await storage.getCreditNoteWithItems(req.params.id);
+      if (!creditNoteWithItems) {
+        return res.status(404).json({ error: "Credit note not found" });
+      }
+
+      const { creditNote, items, client } = creditNoteWithItems;
+      const companySettings = await storage.getCompanySettings();
+
+      const creditNoteData = {
+        creditNoteNumber: creditNote.creditNoteNumber,
+        creditNoteDate: creditNote.creditNoteDate,
+        status: creditNote.status,
+        client: client || {
+          name: "Unknown Client",
+          email: "",
+          phone: "",
+          address: "",
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || "",
+          quantity: item.quantity,
+          rate: item.rate,
+          amount: item.amount,
+          taxRate: item.taxRate || "0",
+        })),
+        subtotal: creditNote.subtotal,
+        taxAmount: creditNote.taxAmount,
+        discount: creditNote.discount,
+        total: creditNote.total,
+        notes: creditNote.notes || "",
+        reason: creditNote.reason || "",
+        currency: creditNote.currency,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateCreditNotePDF(creditNoteData, companySettings);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename=credit-note-${creditNote.creditNoteNumber}.pdf`);
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
   // Push notification endpoints
   app.post("/api/notifications/register-device", async (req, res) => {
     try {

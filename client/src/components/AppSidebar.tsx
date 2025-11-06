@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Truck,
   Bell,
+  FileX,
 } from "lucide-react";
 import {
   Sidebar,
@@ -60,6 +61,11 @@ const menuItems = [
     title: "Delivery Notes",
     url: "/delivery-notes",
     icon: Truck,
+  },
+  {
+    title: "Credit Notes",
+    url: "/credit-notes",
+    icon: FileX,
   },
   {
     title: "Payments",

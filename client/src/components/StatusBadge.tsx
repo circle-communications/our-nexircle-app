@@ -4,10 +4,11 @@ type InvoiceStatus = "draft" | "sent" | "viewed" | "partially_paid" | "paid" | "
 type EstimateStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired" | "converted";
 type DeliveryStatus = "draft" | "dispatched" | "out_for_delivery" | "delivered" | "returned" | "cancelled";
 type RecurringStatus = "active" | "paused";
+type CreditNoteStatus = "draft" | "issued" | "applied" | "cancelled";
 
 interface StatusBadgeProps {
-  status: InvoiceStatus | EstimateStatus | DeliveryStatus | RecurringStatus;
-  type: "invoice" | "estimate" | "delivery" | "recurring";
+  status: InvoiceStatus | EstimateStatus | DeliveryStatus | RecurringStatus | CreditNoteStatus;
+  type: "invoice" | "estimate" | "delivery" | "recurring" | "creditNote";
 }
 
 export default function StatusBadge({ status, type }: StatusBadgeProps) {
@@ -52,6 +53,17 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
           return "bg-invoice-paid/10 text-invoice-paid border-invoice-paid/20";
         case "paused":
           return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
+      }
+    } else if (type === "creditNote") {
+      switch (status as CreditNoteStatus) {
+        case "draft":
+          return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
+        case "issued":
+          return "bg-invoice-sent/10 text-invoice-sent border-invoice-sent/20";
+        case "applied":
+          return "bg-invoice-paid/10 text-invoice-paid border-invoice-paid/20";
+        case "cancelled":
+          return "bg-invoice-overdue/10 text-invoice-overdue border-invoice-overdue/20";
       }
     } else {
       switch (status as DeliveryStatus) {
