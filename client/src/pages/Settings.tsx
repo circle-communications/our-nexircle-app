@@ -72,7 +72,7 @@ function TeamManagement() {
   // Send invitation mutation
   const sendInvitationMutation = useMutation({
     mutationFn: async (data: { name: string; email: string; role: string }) => {
-      return await apiRequest("/api/team-invitations", "POST", data);
+      return await apiRequest("POST", "/api/team-invitations", data);
     },
     onSuccess: () => {
       toast({
@@ -95,7 +95,7 @@ function TeamManagement() {
   // Delete invitation mutation
   const deleteInvitationMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/team-invitations/${id}`, "DELETE");
+      return await apiRequest("DELETE", `/api/team-invitations/${id}`);
     },
     onSuccess: () => {
       toast({
