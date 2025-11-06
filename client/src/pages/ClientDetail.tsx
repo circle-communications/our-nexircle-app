@@ -1,14 +1,22 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, User, Edit, Mail, Phone, Building2, MapPin, FileText, CreditCard } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { ArrowLeft, User, Edit, Mail, Phone, Building2, MapPin, FileText, CreditCard, Lock, Unlock, Copy, CheckCircle2 } from "lucide-react";
 import { Link, useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import type { Client, Invoice } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useState } from "react";
 
 export default function ClientDetail() {
   const params = useParams();
+  const { toast } = useToast();
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [magicLink, setMagicLink] = useState<string | null>(null);
 
   const { data: client, isLoading } = useQuery<Client>({
     queryKey: ["/api/clients", params.id],
@@ -18,6 +26,64 @@ export default function ClientDetail() {
     queryKey: ["/api/invoices"],
     select: (data) => data.filter((inv: Invoice) => inv.clientId === params.id),
   });
+
+  const enablePortalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/clients/${params.id}/enable-portal`, {
+        email: client?.email,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      setMagicLink(data.magicLink);
+      toast({
+        title: "Portal Access Enabled",
+        description: "Customer portal access has been enabled for this client.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", params.id] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const disablePortalMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/clients/${params.id}/disable-portal`, {});
+      return res.json();
+    },
+    onSuccess: () => {
+      setMagicLink(null);
+      toast({
+        title: "Portal Access Disabled",
+        description: "Customer portal access has been disabled for this client.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", params.id] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const copyMagicLink = () => {
+    if (magicLink) {
+      navigator.clipboard.writeText(magicLink);
+      setCopiedLink(true);
+      toast({
+        title: "Link Copied",
+        description: "Magic link has been copied to clipboard.",
+      });
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -215,6 +281,135 @@ export default function ClientDetail() {
 
             {!client.billingAddress && !client.shippingAddress && !client.city && !client.state && !client.zipCode && !client.country && (
               <p className="text-sm text-muted-foreground">No address information available</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Customer Portal Access */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>Customer Portal Access</CardTitle>
+              {client.portalEnabled ? (
+                <Badge variant="outline" className="bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300">
+                  <CheckCircle2 className="w-3 h-3 mr-1" />
+                  Enabled
+                </Badge>
+              ) : (
+                <Badge variant="secondary">
+                  <Lock className="w-3 h-3 mr-1" />
+                  Disabled
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {client.portalEnabled ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  This client has access to the customer portal. They can view invoices, estimates, and approve documents.
+                </p>
+                
+                {client.portalLastAccessed && (
+                  <div className="flex items-start gap-3">
+                    <div className="flex-1">
+                      <p className="text-sm text-muted-foreground">Last Accessed</p>
+                      <p className="font-medium">
+                        {new Date(client.portalLastAccessed).toLocaleDateString()} at {new Date(client.portalLastAccessed).toLocaleTimeString()}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {magicLink && (
+                  <div className="p-3 rounded-lg bg-muted">
+                    <p className="text-sm font-medium mb-2">Portal Access Link:</p>
+                    <div className="flex items-center gap-2">
+                      <code className="text-xs bg-background p-2 rounded flex-1 truncate">
+                        {magicLink}
+                      </code>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={copyMagicLink}
+                        data-testid="button-copy-link"
+                      >
+                        {copiedLink ? <CheckCircle2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Share this link with your client to grant them portal access.
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  {!magicLink && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => enablePortalMutation.mutate()}
+                      disabled={enablePortalMutation.isPending}
+                      data-testid="button-regenerate-link"
+                    >
+                      <Unlock className="w-4 h-4 mr-2" />
+                      {enablePortalMutation.isPending ? "Generating..." : "Generate New Link"}
+                    </Button>
+                  )}
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid="button-disable-portal"
+                      >
+                        <Lock className="w-4 h-4 mr-2" />
+                        Disable Portal Access
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Disable Portal Access</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Are you sure you want to disable portal access for {client.name}? 
+                          They will no longer be able to view invoices and estimates through the portal.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => disablePortalMutation.mutate()}
+                          disabled={disablePortalMutation.isPending}
+                          className="bg-destructive hover:bg-destructive/90"
+                        >
+                          {disablePortalMutation.isPending ? "Disabling..." : "Disable"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Enable portal access to allow this client to view their invoices, estimates, and approve documents through a secure portal.
+                </p>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => enablePortalMutation.mutate()}
+                  disabled={enablePortalMutation.isPending || !client.email}
+                  data-testid="button-enable-portal"
+                >
+                  <Unlock className="w-4 h-4 mr-2" />
+                  {enablePortalMutation.isPending ? "Enabling..." : "Enable Portal Access"}
+                </Button>
+                {!client.email && (
+                  <p className="text-xs text-destructive">
+                    Client must have an email address to enable portal access.
+                  </p>
+                )}
+              </>
             )}
           </CardContent>
         </Card>

@@ -74,6 +74,24 @@ Preferred communication style: Simple, everyday language.
     - **Auto Status Updates:** Invoice status automatically updates to "partially_paid" when partial payments are recorded
     - **Payment Ledger:** Comprehensive view showing all payments against an invoice with running balance
     - **Payment History:** Track payment method, date, amount, and reference for all transactions
+- **Customer Portal (Simplified Version):**
+    - **Purpose:** Self-service portal for clients to view invoices, estimates, and approve estimates without admin login
+    - **Authentication:** Magic link-based authentication with JWT tokens (7-day expiration), secure httpOnly cookies, cryptographically secure invite tokens
+    - **Data Isolation:** Strict client-scoped data access via JWT-verified sessions, prevents tenant data exposure
+    - **Portal Features:**
+        - **Dashboard:** Summary of invoices, estimates, payments with financial overview (total invoiced, paid, outstanding)
+        - **Invoice Viewing:** List and view all invoices with status badges, amounts, and dates
+        - **Estimate Management:** View estimates and approve/decline with confirmation dialogs
+        - **Payment History:** View all payments made (viewing only in simplified version)
+    - **Admin Management:**
+        - Enable/disable portal access per client from Client Detail page
+        - Magic link generation with copy-to-clipboard functionality
+        - View last portal access timestamp
+        - Email requirement validation (client must have email to enable portal)
+    - **Backend API:** Dedicated `/api/portal/*` endpoints with authentication middleware and client data isolation
+    - **Frontend Routes:** Separate portal routes (`/client-portal/*`) independent from admin authentication
+    - **Database Schema:** `client_portal_users` and `client_portal_sessions` tables for portal-specific authentication
+    - **Future Enhancements:** Payment processing, document downloads, communication with business owner (deferred to phase 2)
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless PostgreSQL) for primary storage.
@@ -87,6 +105,7 @@ Preferred communication style: Simple, everyday language.
   - **Multi-Currency:** Currencies table with exchange rates; **Global currency management** via company_settings with application-wide enforcement
   - **Settings:** Company Settings (with global currency selector), User Preferences, Saved Views, Smart Filters
   - **Security:** Role Assignments, Audit Log
+  - **Customer Portal:** Client Portal Users (authentication), Client Portal Sessions (session management); Clients table extended with `portalEnabled`, `portalLastAccessed` fields
 - **Schema Patterns:** UUID primary keys, timestamps, enum types for statuses, decimal fields for monetary amounts, foreign key relationships.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for invoices, estimates, and recurring invoices, with daily serial counter reset.
 

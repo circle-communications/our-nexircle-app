@@ -47,6 +47,11 @@ import Register from "@/pages/Register";
 import AcceptInvitation from "@/pages/AcceptInvitation";
 import NotFound from "@/pages/not-found";
 
+import PortalLogin from "@/pages/portal/PortalLogin";
+import PortalDashboard from "@/pages/portal/PortalDashboard";
+import PortalInvoices from "@/pages/portal/PortalInvoices";
+import PortalEstimates from "@/pages/portal/PortalEstimates";
+
 function AuthenticatedLayoutContent({ children }: { children: React.ReactNode }) {
   const { toggleSidebar } = useSidebar();
 
@@ -91,6 +96,11 @@ function Router() {
       <Route path="/register" component={Register} />
       <Route path="/accept-invitation/:token" component={AcceptInvitation} />
       <Route path="/track/:token" component={PublicTracking} />
+      
+      <Route path="/client-portal/login" component={PortalLogin} />
+      <Route path="/client-portal/dashboard" component={PortalDashboard} />
+      <Route path="/client-portal/invoices" component={PortalInvoices} />
+      <Route path="/client-portal/estimates" component={PortalEstimates} />
       
       <Route path="/">
         {isAuthPage ? null : (

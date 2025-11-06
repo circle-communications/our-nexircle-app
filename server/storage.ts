@@ -960,7 +960,7 @@ export class DatabaseStorage implements IStorage {
       .slice(0, 5);
 
     const totalValue = allItems
-      .reduce((sum, item) => sum + parseFloat(item.price || "0"), 0);
+      .reduce((sum, item) => sum + parseFloat(item.unitCost || "0"), 0);
 
     const averagePrice = allItems.length > 0
       ? (totalValue / allItems.length)

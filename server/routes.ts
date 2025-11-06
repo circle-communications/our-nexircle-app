@@ -167,7 +167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const emailResult = await sendInvitationEmail(storage, invitation, {
         inviterName: "Admin", // TODO: Get actual inviter name from user context
-        companyName: companySettings?.companyName || "Your Company",
+        companyName: companySettings?.name || "Your Company",
         baseUrl,
       });
 
@@ -2398,7 +2398,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         creditNoteNumber: creditNote.creditNoteNumber,
         creditNoteDate: creditNote.creditNoteDate,
         status: creditNote.status,
-        client: client || {
+        client: client ? {
+          name: client.name,
+          email: client.email || undefined,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          billingAddress: client.billingAddress || undefined,
+          gstNumber: client.gstNumber || undefined,
+        } : {
           name: "Unknown Client",
           email: "",
           phone: "",
@@ -3357,6 +3364,332 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching payment links:", error);
       res.status(500).json({ error: "Failed to fetch payment links" });
+    }
+  });
+
+  // ===== CUSTOMER PORTAL ROUTES =====
+  
+  // Portal authentication middleware using JWT
+  function getPortalClientId(req: any): string | null {
+    try {
+      // Extract JWT from cookie
+      const token = req.cookies?.portalAuthToken;
+      
+      if (!token) {
+        return null;
+      }
+
+      // Verify and decode JWT
+      const jwt = require('jsonwebtoken');
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const decoded = jwt.verify(token, secret) as { clientId: string; portalUserId: string };
+      
+      return decoded.clientId;
+    } catch (error) {
+      console.error("Portal JWT verification error:", error);
+      return null;
+    }
+  }
+
+  // Portal: Logout
+  app.post("/api/portal/auth/logout", async (req, res) => {
+    try {
+      // Clear the JWT cookie
+      res.clearCookie('portalAuthToken');
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error during portal logout:", error);
+      res.status(500).json({ error: "Failed to logout" });
+    }
+  });
+
+  // Portal: Login with magic link
+  app.post("/api/portal/auth/verify-token", async (req, res) => {
+    try {
+      const { token } = req.body;
+      
+      if (!token) {
+        return res.status(400).json({ error: "Token required" });
+      }
+
+      const portalUser = await storage.getPortalUserByToken(token);
+      
+      if (!portalUser) {
+        return res.status(404).json({ error: "Invalid or expired token" });
+      }
+
+      // Check if token is expired
+      if (portalUser.inviteExpiresAt && new Date(portalUser.inviteExpiresAt) < new Date()) {
+        return res.status(401).json({ error: "Token has expired" });
+      }
+
+      // Update user status to active and clear token
+      await storage.updatePortalUser(portalUser.id, {
+        status: "active",
+        lastLoginAt: new Date(),
+        inviteToken: null,
+      });
+
+      // Update client portal access time
+      await storage.updateClient(portalUser.clientId, {
+        portalLastAccessed: new Date(),
+      });
+
+      // Generate JWT token for authenticated session
+      const jwt = require('jsonwebtoken');
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const authToken = jwt.sign(
+        { 
+          clientId: portalUser.clientId,
+          portalUserId: portalUser.id,
+          email: portalUser.email,
+        },
+        secret,
+        { expiresIn: '7d' }
+      );
+
+      // Set secure httpOnly cookie
+      res.cookie('portalAuthToken', authToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      res.json({
+        success: true,
+        clientId: portalUser.clientId,
+        name: portalUser.name,
+        email: portalUser.email,
+      });
+    } catch (error) {
+      console.error("Error verifying portal token:", error);
+      res.status(500).json({ error: "Failed to verify token" });
+    }
+  });
+
+  // Portal: Get dashboard summary
+  app.get("/api/portal/summary", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const [client, invoices, estimates, payments] = await Promise.all([
+        storage.getClient(clientId),
+        storage.getPortalInvoicesByClient(clientId),
+        storage.getPortalEstimatesByClient(clientId),
+        storage.getPortalPaymentsByClient(clientId),
+      ]);
+
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const totalInvoiced = invoices.reduce((sum, inv) => sum + parseFloat(inv.total), 0);
+      const totalPaid = invoices.reduce((sum, inv) => sum + parseFloat(inv.amountPaid || "0"), 0);
+      const outstandingBalance = invoices.reduce((sum, inv) => sum + parseFloat(inv.amountDue), 0);
+      const overdueCount = invoices.filter(inv => inv.status === "overdue").length;
+
+      res.json({
+        client: {
+          name: client.name,
+          email: client.email,
+          company: client.company,
+        },
+        stats: {
+          totalInvoices: invoices.length,
+          totalEstimates: estimates.length,
+          totalPayments: payments.length,
+          totalInvoiced: totalInvoiced.toFixed(2),
+          totalPaid: totalPaid.toFixed(2),
+          outstandingBalance: outstandingBalance.toFixed(2),
+          overdueInvoices: overdueCount,
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching portal summary:", error);
+      res.status(500).json({ error: "Failed to fetch summary" });
+    }
+  });
+
+  // Portal: Get invoices
+  app.get("/api/portal/invoices", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const invoices = await storage.getPortalInvoicesByClient(clientId);
+      res.json(invoices);
+    } catch (error) {
+      console.error("Error fetching portal invoices:", error);
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  // Portal: Get single invoice with items
+  app.get("/api/portal/invoices/:id", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const invoiceData = await storage.getInvoiceWithItems(req.params.id);
+      
+      if (!invoiceData || invoiceData.invoice.clientId !== clientId) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      res.json(invoiceData);
+    } catch (error) {
+      console.error("Error fetching portal invoice:", error);
+      res.status(500).json({ error: "Failed to fetch invoice" });
+    }
+  });
+
+  // Portal: Get estimates
+  app.get("/api/portal/estimates", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const estimates = await storage.getPortalEstimatesByClient(clientId);
+      res.json(estimates);
+    } catch (error) {
+      console.error("Error fetching portal estimates:", error);
+      res.status(500).json({ error: "Failed to fetch estimates" });
+    }
+  });
+
+  // Portal: Get single estimate with items
+  app.get("/api/portal/estimates/:id", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const estimateData = await storage.getEstimateWithItems(req.params.id);
+      
+      if (!estimateData || estimateData.estimate.clientId !== clientId) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+
+      res.json(estimateData);
+    } catch (error) {
+      console.error("Error fetching portal estimate:", error);
+      res.status(500).json({ error: "Failed to fetch estimate" });
+    }
+  });
+
+  // Portal: Approve estimate
+  app.post("/api/portal/estimates/:id/approve", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const estimate = await storage.approveEstimate(req.params.id, clientId);
+      
+      if (!estimate) {
+        return res.status(404).json({ error: "Estimate not found or already processed" });
+      }
+
+      res.json({ success: true, estimate });
+    } catch (error) {
+      console.error("Error approving estimate:", error);
+      res.status(500).json({ error: "Failed to approve estimate" });
+    }
+  });
+
+  // Portal: Decline estimate
+  app.post("/api/portal/estimates/:id/decline", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const estimate = await storage.declineEstimate(req.params.id, clientId);
+      
+      if (!estimate) {
+        return res.status(404).json({ error: "Estimate not found or already processed" });
+      }
+
+      res.json({ success: true, estimate });
+    } catch (error) {
+      console.error("Error declining estimate:", error);
+      res.status(500).json({ error: "Failed to decline estimate" });
+    }
+  });
+
+  // Portal: Get payments
+  app.get("/api/portal/payments", async (req, res) => {
+    try {
+      const clientId = getPortalClientId(req);
+      
+      if (!clientId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const payments = await storage.getPortalPaymentsByClient(clientId);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching portal payments:", error);
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  // Admin: Enable portal for client
+  app.post("/api/clients/:id/enable-portal", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { email } = req.body;
+
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      const portalUser = await storage.enableClientPortal(id, email);
+
+      // Send magic link email (simplified - just return the token for now)
+      const magicLink = `${req.protocol}://${req.get('host')}/client-portal/login?token=${portalUser.inviteToken}`;
+
+      res.json({
+        success: true,
+        portalUser,
+        magicLink, // In production, this would be sent via email
+      });
+    } catch (error) {
+      console.error("Error enabling portal:", error);
+      res.status(500).json({ error: "Failed to enable portal access" });
+    }
+  });
+
+  // Admin: Disable portal for client
+  app.post("/api/clients/:id/disable-portal", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.disableClientPortal(id);
+
+      res.json({ success });
+    } catch (error) {
+      console.error("Error disabling portal:", error);
+      res.status(500).json({ error: "Failed to disable portal access" });
     }
   });
 

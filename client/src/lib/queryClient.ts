@@ -28,9 +28,18 @@ export const getQueryFn: <T>(options: {
   on401: UnauthorizedBehavior;
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
-  async ({ queryKey }) => {
-    const res = await fetch(queryKey.join("/") as string, {
+  async ({ queryKey, meta }) => {
+    // Extract headers from meta if provided (used for portal authentication)
+    const headers = (meta as any)?.headers || {};
+    
+    // Handle query key: if it's a single string element, use it directly; otherwise join
+    const url = typeof queryKey[0] === 'string' && queryKey.length === 1 
+      ? queryKey[0] 
+      : queryKey.join("/");
+    
+    const res = await fetch(url, {
       credentials: "include",
+      headers,
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
