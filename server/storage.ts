@@ -13,6 +13,8 @@ import type {
   Expense, InsertExpense,
   RecurringInvoice, InsertRecurringInvoice,
   RecurringInvoiceItem, InsertRecurringInvoiceItem,
+  CreditNote, InsertCreditNote,
+  CreditNoteItem, InsertCreditNoteItem,
   Integration, InsertIntegration,
   IntegrationEvent, InsertIntegrationEvent,
   DeliveryNote, InsertDeliveryNote,
@@ -167,6 +169,22 @@ export interface IStorage {
   getDeliveryQrCode(deliveryNoteId: string): Promise<DeliveryQrCode | undefined>;
   getDeliveryQrCodeByToken(qrData: string): Promise<DeliveryQrCode | undefined>;
   validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }>;
+
+  getAllCreditNotes(): Promise<CreditNote[]>;
+  getCreditNote(id: string): Promise<CreditNote | undefined>;
+  getCreditNoteWithItems(id: string): Promise<{ creditNote: CreditNote; items: CreditNoteItem[]; client: Client | null } | undefined>;
+  createCreditNote(creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote>;
+  updateCreditNote(id: string, creditNote: Partial<InsertCreditNote>): Promise<CreditNote | undefined>;
+  deleteCreditNote(id: string): Promise<boolean>;
+  getCreditNotesByClient(clientId: string): Promise<CreditNote[]>;
+  getCreditNoteStats(): Promise<{
+    total: number;
+    draft: number;
+    issued: number;
+    applied: number;
+    cancelled: number;
+    totalValue: string;
+  }>;
 
   getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
   getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>>;
@@ -956,11 +974,122 @@ export class DatabaseStorage implements IStorage {
     const allDeliveries = await this.getAllDeliveryNotes();
     return {
       total: allDeliveries.length,
-      pending: allDeliveries.filter(d => d.status === 'pending').length,
-      inTransit: allDeliveries.filter(d => d.status === 'in_transit').length,
+      pending: allDeliveries.filter(d => d.status === 'draft').length,
+      inTransit: allDeliveries.filter(d => d.status === 'dispatched').length,
       delivered: allDeliveries.filter(d => d.status === 'delivered').length,
-      failed: allDeliveries.filter(d => d.status === 'failed').length
+      failed: allDeliveries.filter(d => d.status === 'cancelled').length
     };
+  }
+
+  async getAllCreditNotes(): Promise<CreditNote[]> {
+    return await db.select().from(schema.creditNotes).orderBy(desc(schema.creditNotes.createdAt));
+  }
+
+  async getCreditNote(id: string): Promise<CreditNote | undefined> {
+    const result = await db.select().from(schema.creditNotes).where(eq(schema.creditNotes.id, id));
+    return result[0];
+  }
+
+  async getCreditNoteWithItems(id: string): Promise<{ creditNote: CreditNote; items: CreditNoteItem[]; client: Client | null } | undefined> {
+    const creditNote = await this.getCreditNote(id);
+    if (!creditNote) return undefined;
+
+    const items = await db
+      .select()
+      .from(schema.creditNoteItems)
+      .where(eq(schema.creditNoteItems.creditNoteId, id));
+
+    const client = await this.getClient(creditNote.clientId);
+
+    return { creditNote, items, client };
+  }
+
+  async createCreditNote(creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote> {
+    const creditNoteNumber = await this.generateCreditNoteNumber();
+
+    const [newCreditNote] = await db
+      .insert(schema.creditNotes)
+      .values({
+        ...creditNote,
+        creditNoteNumber,
+      })
+      .returning();
+
+    if (items.length > 0) {
+      const itemsWithCreditNoteId = items.map(item => ({
+        ...item,
+        creditNoteId: newCreditNote.id,
+      }));
+
+      await db.insert(schema.creditNoteItems).values(itemsWithCreditNoteId);
+    }
+
+    return newCreditNote;
+  }
+
+  async updateCreditNote(id: string, creditNote: Partial<InsertCreditNote>): Promise<CreditNote | undefined> {
+    const [updated] = await db
+      .update(schema.creditNotes)
+      .set({
+        ...creditNote,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.creditNotes.id, id))
+      .returning();
+
+    return updated;
+  }
+
+  async deleteCreditNote(id: string): Promise<boolean> {
+    const result = await db.delete(schema.creditNotes).where(eq(schema.creditNotes.id, id));
+    return result.rowCount! > 0;
+  }
+
+  async getCreditNotesByClient(clientId: string): Promise<CreditNote[]> {
+    return await db
+      .select()
+      .from(schema.creditNotes)
+      .where(eq(schema.creditNotes.clientId, clientId))
+      .orderBy(desc(schema.creditNotes.createdAt));
+  }
+
+  async getCreditNoteStats(): Promise<{
+    total: number;
+    draft: number;
+    issued: number;
+    applied: number;
+    cancelled: number;
+    totalValue: string;
+  }> {
+    const allCreditNotes = await this.getAllCreditNotes();
+    const totalValue = allCreditNotes.reduce(
+      (sum, creditNote) => sum + parseFloat(creditNote.total),
+      0
+    );
+
+    return {
+      total: allCreditNotes.length,
+      draft: allCreditNotes.filter(cn => cn.status === 'draft').length,
+      issued: allCreditNotes.filter(cn => cn.status === 'issued').length,
+      applied: allCreditNotes.filter(cn => cn.status === 'applied').length,
+      cancelled: allCreditNotes.filter(cn => cn.status === 'cancelled').length,
+      totalValue: totalValue.toFixed(2),
+    };
+  }
+
+  private async generateCreditNoteNumber(): Promise<string> {
+    const today = new Date();
+    const datePrefix = today.toISOString().slice(0, 10).replace(/-/g, '');
+    
+    const existingCreditNotes = await db
+      .select()
+      .from(schema.creditNotes)
+      .where(sql`${schema.creditNotes.creditNoteNumber} LIKE ${datePrefix + '-%'}`);
+    
+    const dailySequence = existingCreditNotes.length + 1;
+    const sequenceNumber = dailySequence.toString().padStart(3, '0');
+    
+    return `${datePrefix}-${sequenceNumber}`;
   }
 
   async getAllRecurringInvoices(): Promise<RecurringInvoice[]> {
