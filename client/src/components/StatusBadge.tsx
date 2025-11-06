@@ -57,9 +57,9 @@ export default function StatusBadge({ status, type }: StatusBadgeProps) {
     } else if (type === "creditNote") {
       switch (status as CreditNoteStatus) {
         case "draft":
-          return "bg-invoice-draft/10 text-invoice-draft border-invoice-draft/20";
-        case "issued":
           return "bg-invoice-sent/10 text-invoice-sent border-invoice-sent/20";
+        case "issued":
+          return "bg-invoice-partial/10 text-invoice-partial border-invoice-partial/20";
         case "applied":
           return "bg-invoice-paid/10 text-invoice-paid border-invoice-paid/20";
         case "cancelled":
