@@ -188,6 +188,7 @@ export const creditNoteItems = pgTable("credit_note_items", {
 
 export const insertCreditNoteItemSchema = createInsertSchema(creditNoteItems).omit({
   id: true,
+  creditNoteId: true,
 });
 
 export type InsertCreditNoteItem = z.infer<typeof insertCreditNoteItemSchema>;
