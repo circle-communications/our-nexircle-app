@@ -12,6 +12,7 @@ import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
 import ClientForm from "@/pages/ClientForm";
 import ClientDetail from "@/pages/ClientDetail";
+import Deals from "@/pages/Deals";
 import Items from "@/pages/Items";
 import ItemForm from "@/pages/ItemForm";
 import ItemDetail from "@/pages/ItemDetail";
@@ -133,6 +134,12 @@ function Router() {
       <Route path="/clients/:id">
         <AuthenticatedLayout>
           <ClientDetail />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/deals">
+        <AuthenticatedLayout>
+          <Deals />
         </AuthenticatedLayout>
       </Route>
       
