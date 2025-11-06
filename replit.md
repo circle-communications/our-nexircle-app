@@ -85,9 +85,20 @@ Preferred communication style: Simple, everyday language.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for invoices, estimates, and recurring invoices, with daily serial counter reset.
 
 ### Authentication & Authorization
-- **Authentication:** Basic user authentication with username/password, bcrypt hashing readiness, session-based authentication.
-- **RBAC:** Fully implemented Role-Based Access Control with two-layer enforcement (API and storage layers). Supports roles: Admin, Manager, Accountant, Sales, Viewer, Driver, Client.
-- **Security:** HTTPS, credential-based fetches, webhook signature verification, two-layer RBAC.
+- **Authentication:** User authentication with username/password, bcrypt password hashing (10 rounds), session-based authentication.
+- **Three-Role System:** Simplified role-based access control with three roles:
+  - **Admin:** Full system access, can manage team members and send invitations
+  - **Manager:** Can manage business operations (clients, invoices, estimates, etc.)
+  - **User:** Limited access for basic operations
+- **Team Invitations:** 
+  - **Email-Based Invitations:** Admins can invite team members via email with role assignment
+  - **Secure Token System:** Cryptographically secure tokens (crypto.randomUUID()) with 7-day expiration
+  - **Single-Use Tokens:** Invitations can only be accepted once with automatic status tracking
+  - **Account Creation Flow:** Invited users create accounts via secure invitation link
+  - **Password Security:** All passwords hashed with bcrypt before storage
+  - **Admin-Only Access:** Only admin users can create, view, and delete invitations
+- **RBAC Enforcement:** Two-layer enforcement (API and storage layers) with database-level role enum validation
+- **Security:** HTTPS, credential-based fetches, webhook signature verification, bcrypt password hashing, admin-gated invitation system.
 
 ## External Dependencies
 
