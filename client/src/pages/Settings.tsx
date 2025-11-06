@@ -31,6 +31,318 @@ interface PaymentReminderRule {
   updatedAt: string;
 }
 
+interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  username: string;
+  status: string;
+  role?: string;
+}
+
+interface TeamInvitation {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  status: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+function TeamManagement() {
+  const { toast } = useToast();
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [inviteForm, setInviteForm] = useState({
+    name: "",
+    email: "",
+    role: "user"
+  });
+
+  // Fetch team members
+  const { data: users = [], isLoading: usersLoading } = useQuery<TeamMember[]>({
+    queryKey: ["/api/users"],
+  });
+
+  // Fetch pending invitations
+  const { data: invitations = [], isLoading: invitationsLoading } = useQuery<TeamInvitation[]>({
+    queryKey: ["/api/team-invitations"],
+  });
+
+  // Send invitation mutation
+  const sendInvitationMutation = useMutation({
+    mutationFn: async (data: { name: string; email: string; role: string }) => {
+      return await apiRequest("/api/team-invitations", "POST", data);
+    },
+    onSuccess: () => {
+      toast({
+        title: "Invitation Sent",
+        description: "Team member invitation has been sent successfully.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/team-invitations"] });
+      setInviteDialogOpen(false);
+      setInviteForm({ name: "", email: "", role: "user" });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send invitation",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete invitation mutation
+  const deleteInvitationMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest(`/api/team-invitations/${id}`, "DELETE");
+    },
+    onSuccess: () => {
+      toast({
+        title: "Invitation Cancelled",
+        description: "The invitation has been cancelled successfully.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/team-invitations"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to cancel invitation",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSendInvitation = (e: React.FormEvent) => {
+    e.preventDefault();
+    sendInvitationMutation.mutate(inviteForm);
+  };
+
+  const getRoleBadgeVariant = (role: string) => {
+    switch (role) {
+      case "admin":
+        return "default";
+      case "manager":
+        return "secondary";
+      default:
+        return "outline";
+    }
+  };
+
+  return (
+    <>
+      {/* Team Members Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Team Members</CardTitle>
+              <CardDescription>Manage your team and their roles</CardDescription>
+            </div>
+            <Dialog open={inviteDialogOpen} onOpenChange={setInviteDialogOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-invite-member">
+                  <Users className="w-4 h-4 mr-2" />
+                  Invite Member
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Invite Team Member</DialogTitle>
+                  <DialogDescription>
+                    Send an invitation to join your team
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSendInvitation} className="space-y-4">
+                  <div>
+                    <Label htmlFor="invite-name">Full Name</Label>
+                    <Input
+                      id="invite-name"
+                      value={inviteForm.name}
+                      onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })}
+                      placeholder="John Doe"
+                      required
+                      data-testid="input-invite-name"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="invite-email">Email</Label>
+                    <Input
+                      id="invite-email"
+                      type="email"
+                      value={inviteForm.email}
+                      onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+                      placeholder="john@example.com"
+                      required
+                      data-testid="input-invite-email"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="invite-role">Role</Label>
+                    <Select
+                      value={inviteForm.role}
+                      onValueChange={(value) => setInviteForm({ ...inviteForm, role: value })}
+                    >
+                      <SelectTrigger data-testid="select-invite-role">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="admin">Admin - Full access to all features</SelectItem>
+                        <SelectItem value="manager">Manager - Manage invoices and clients</SelectItem>
+                        <SelectItem value="user">User - View and create invoices</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setInviteDialogOpen(false)}
+                      data-testid="button-cancel-invite"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={sendInvitationMutation.isPending}
+                      data-testid="button-send-invite"
+                    >
+                      {sendInvitationMutation.isPending && (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      )}
+                      Send Invitation
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {usersLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : users.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">No team members yet</p>
+          ) : (
+            <div className="space-y-3">
+              {users.map((user) => (
+                <div
+                  key={user.id}
+                  className="flex items-center justify-between p-4 border rounded-lg"
+                  data-testid={`team-member-${user.id}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary font-semibold">
+                      {user.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <p className="font-medium" data-testid={`text-member-name-${user.id}`}>{user.name}</p>
+                      <p className="text-sm text-muted-foreground" data-testid={`text-member-email-${user.id}`}>{user.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={getRoleBadgeVariant(user.role || "user")} data-testid={`badge-member-role-${user.id}`}>
+                      {(user.role || "user").charAt(0).toUpperCase() + (user.role || "user").slice(1)}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pending Invitations Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Pending Invitations</CardTitle>
+          <CardDescription>Invitations waiting to be accepted</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {invitationsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : invitations.filter(inv => inv.status === "pending").length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">No pending invitations</p>
+          ) : (
+            <div className="space-y-3">
+              {invitations
+                .filter(inv => inv.status === "pending")
+                .map((invitation) => (
+                  <div
+                    key={invitation.id}
+                    className="flex items-center justify-between p-4 border rounded-lg"
+                    data-testid={`invitation-${invitation.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center justify-center w-10 h-10 rounded-full bg-muted text-muted-foreground font-semibold">
+                        <Mail className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="font-medium" data-testid={`text-invitation-name-${invitation.id}`}>{invitation.name}</p>
+                        <p className="text-sm text-muted-foreground" data-testid={`text-invitation-email-${invitation.id}`}>{invitation.email}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Expires {new Date(invitation.expiresAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={getRoleBadgeVariant(invitation.role)} data-testid={`badge-invitation-role-${invitation.id}`}>
+                        {invitation.role.charAt(0).toUpperCase() + invitation.role.slice(1)}
+                      </Badge>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteInvitationMutation.mutate(invitation.id)}
+                        disabled={deleteInvitationMutation.isPending}
+                        data-testid={`button-delete-invitation-${invitation.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Role Information Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Role Permissions</CardTitle>
+          <CardDescription>What each role can do</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            <div className="flex gap-3">
+              <Badge variant="default">Admin</Badge>
+              <p className="text-sm text-muted-foreground">
+                Full access to all features including team management, settings, and billing
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <Badge variant="secondary">Manager</Badge>
+              <p className="text-sm text-muted-foreground">
+                Manage invoices, estimates, clients, and view reports
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <Badge variant="outline">User</Badge>
+              <p className="text-sm text-muted-foreground">
+                Create and view invoices, manage assigned clients
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
+
 export default function Settings() {
   const { toast } = useToast();
   
@@ -950,38 +1262,7 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="team" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle>Team Members</CardTitle>
-                  <CardDescription>Manage your team and permissions</CardDescription>
-                </div>
-                <Button data-testid="button-invite-member">
-                  <Users className="w-4 h-4 mr-2" />
-                  Invite Member
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-4 border rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary font-semibold">
-                      JD
-                    </div>
-                    <div>
-                      <p className="font-medium">John Doe</p>
-                      <p className="text-sm text-muted-foreground">john@example.com</p>
-                    </div>
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary">
-                    Admin
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <TeamManagement />
         </TabsContent>
 
         <TabsContent value="payment-reminders" className="space-y-6">

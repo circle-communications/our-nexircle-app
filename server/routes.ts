@@ -4,11 +4,13 @@ import { storage } from "./storage";
 import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
+import { sendInvitationEmail } from "./services/emailService";
 import { paginationQuerySchema } from "./services/pagination";
 import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
 import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData, type ExpenseData, type DeliveryNoteData } from "./services/pdfGenerator";
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
+import bcrypt from "bcryptjs";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -31,8 +33,8 @@ function getUserContext(req: any): { userId: string; userRole: string } {
   const roleOverride = req.headers["x-user-role"];
   
   if (isDevelopment && roleOverride) {
-    // Validate role is one of the allowed values
-    const validRoles = ["admin", "manager", "accountant", "sales", "driver", "client", "viewer"];
+    // Validate role is one of the allowed values (updated to new three-role system)
+    const validRoles = ["admin", "manager", "user"];
     const role = String(roleOverride).toLowerCase();
     
     if (validRoles.includes(role)) {
@@ -82,6 +84,206 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(sanitizedUsers);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // Team Invitation Routes (Admin only)
+  app.get("/api/team-invitations", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Only admins can view invitations
+      if (userContext.userRole !== "admin") {
+        return res.status(403).json({ error: "Access denied. Admin role required." });
+      }
+
+      const invitations = await storage.getAllTeamInvitations();
+      res.json(invitations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invitations" });
+    }
+  });
+
+  app.post("/api/team-invitations", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Only admins can send invitations
+      if (userContext.userRole !== "admin") {
+        return res.status(403).json({ error: "Access denied. Admin role required." });
+      }
+
+      // Validate using Zod schema
+      const validRoles = ["admin", "manager", "user"];
+      const invitationSchema = z.object({
+        email: z.string().email(),
+        name: z.string().min(1),
+        role: z.enum(["admin", "manager", "user"]),
+      });
+
+      const validationResult = invitationSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const { email, name, role } = validationResult.data;
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ error: "User with this email already exists" });
+      }
+
+      // Check if there's already a pending invitation
+      const existingInvitation = await storage.getTeamInvitationByEmail(email);
+      if (existingInvitation) {
+        return res.status(400).json({ error: "Pending invitation already exists for this email" });
+      }
+
+      // Generate cryptographically secure token
+      const crypto = await import('crypto');
+      const token = crypto.randomUUID();
+      
+      // Set expiration to 7 days from now
+      const expiresAt = new Date();
+      expiresAt.setDate(expiresAt.getDate() + 7);
+
+      const invitation = await storage.createTeamInvitation({
+        email,
+        name,
+        role,
+        invitedBy: userContext.userId,
+        status: "pending",
+        token,
+        expiresAt,
+      });
+
+      // Send invitation email
+      const companySettings = await storage.getCompanySettings();
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      
+      const emailResult = await sendInvitationEmail(storage, invitation, {
+        inviterName: "Admin", // TODO: Get actual inviter name from user context
+        companyName: companySettings?.companyName || "Your Company",
+        baseUrl,
+      });
+
+      if (!emailResult.success) {
+        console.log(`Email not sent (${emailResult.error}). Invitation link: ${baseUrl}/accept-invitation/${token}`);
+      } else {
+        console.log(`Invitation email sent successfully to ${email}`);
+      }
+
+      res.json(invitation);
+    } catch (error) {
+      console.error("Error creating invitation:", error);
+      res.status(500).json({ error: "Failed to create invitation" });
+    }
+  });
+
+  app.delete("/api/team-invitations/:id", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Only admins can delete invitations
+      if (userContext.userRole !== "admin") {
+        return res.status(403).json({ error: "Access denied. Admin role required." });
+      }
+
+      const { id } = req.params;
+      const deleted = await storage.deleteTeamInvitation(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete invitation" });
+    }
+  });
+
+  app.get("/api/team-invitations/token/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const invitation = await storage.getTeamInvitationByToken(token);
+      
+      if (!invitation) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+
+      // Check if invitation is expired
+      if (new Date() > new Date(invitation.expiresAt)) {
+        return res.status(400).json({ error: "Invitation has expired" });
+      }
+
+      // Check if already accepted
+      if (invitation.status !== "pending") {
+        return res.status(400).json({ error: "Invitation has already been used" });
+      }
+
+      res.json(invitation);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invitation" });
+    }
+  });
+
+  app.post("/api/team-invitations/:token/accept", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const { username, password } = req.body;
+
+      if (!username || !password) {
+        return res.status(400).json({ error: "Username and password are required" });
+      }
+
+      // Get invitation
+      const invitation = await storage.getTeamInvitationByToken(token);
+      
+      if (!invitation) {
+        return res.status(404).json({ error: "Invitation not found" });
+      }
+
+      // Check if invitation is expired
+      if (new Date() > new Date(invitation.expiresAt)) {
+        return res.status(400).json({ error: "Invitation has expired" });
+      }
+
+      // Check if already accepted
+      if (invitation.status !== "pending") {
+        return res.status(400).json({ error: "Invitation has already been used" });
+      }
+
+      // Hash password before storing
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Create user account
+      const newUser = await storage.createUser({
+        username,
+        email: invitation.email,
+        name: invitation.name,
+        password: hashedPassword,
+        status: "active",
+      });
+
+      // Create role assignment
+      await storage.createRoleAssignment({
+        userId: newUser.id,
+        role: invitation.role as any, // Cast to role enum type
+      });
+
+      // Mark invitation as accepted
+      await storage.acceptTeamInvitation(token, newUser.id);
+
+      // Don't send password back
+      const { password: _, ...sanitizedUser } = newUser;
+      res.json({ user: sanitizedUser, success: true });
+    } catch (error) {
+      console.error("Error accepting invitation:", error);
+      res.status(500).json({ error: "Failed to accept invitation" });
     }
   });
 

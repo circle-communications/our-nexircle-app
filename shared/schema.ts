@@ -3,19 +3,67 @@ import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum } 
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export const userStatusEnum = pgEnum("user_status", [
+  "active",
+  "pending",
+  "inactive",
+  "suspended"
+]);
+
+export const userRoleEnum = pgEnum("user_role", [
+  "admin",
+  "manager",
+  "user"
+]);
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  password: text("password"),
+  status: userStatusEnum("status").default("active").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+export const invitationStatusEnum = pgEnum("invitation_status", [
+  "pending",
+  "accepted",
+  "expired",
+  "cancelled"
+]);
+
+export const teamInvitations = pgTable("team_invitations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  role: userRoleEnum("role").notNull(),
+  invitedBy: varchar("invited_by").references(() => users.id, { onDelete: "set null" }),
+  status: invitationStatusEnum("status").default("pending").notNull(),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  acceptedAt: timestamp("accepted_at"),
+});
+
+export const insertTeamInvitationSchema = createInsertSchema(teamInvitations).omit({
+  id: true,
+  createdAt: true,
+  acceptedAt: true,
+});
+
+export type InsertTeamInvitation = z.infer<typeof insertTeamInvitationSchema>;
+export type TeamInvitation = typeof teamInvitations.$inferSelect;
 
 export const clients = pgTable("clients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -599,16 +647,6 @@ export type InsertDeliveryQrCode = z.infer<typeof insertDeliveryQrCodeSchema>;
 export type DeliveryQrCode = typeof deliveryQrCodes.$inferSelect;
 
 // Advanced List Management System Tables
-
-export const userRoleEnum = pgEnum("user_role", [
-  "admin",
-  "manager",
-  "accountant",
-  "sales",
-  "driver",
-  "client",
-  "viewer"
-]);
 
 export const userPreferences = pgTable("user_preferences", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

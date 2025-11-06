@@ -129,3 +129,153 @@ export async function getActiveEmailIntegration(storage: any): Promise<Integrati
     int.isEnabled
   ) || null;
 }
+
+// Helper function to create invitation email HTML
+export function createInvitationEmailTemplate(options: {
+  inviteeName: string;
+  inviterName: string;
+  role: string;
+  invitationLink: string;
+  companyName: string;
+  expiresIn: string;
+}): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <style>
+        body {
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+          line-height: 1.6;
+          color: #333;
+          max-width: 600px;
+          margin: 0 auto;
+          padding: 20px;
+        }
+        .header {
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          color: white;
+          padding: 30px;
+          border-radius: 8px 8px 0 0;
+          text-align: center;
+        }
+        .content {
+          background: #f9fafb;
+          padding: 30px;
+          border: 1px solid #e5e7eb;
+          border-top: none;
+        }
+        .button {
+          display: inline-block;
+          background: #667eea;
+          color: white;
+          padding: 12px 30px;
+          text-decoration: none;
+          border-radius: 6px;
+          margin: 20px 0;
+        }
+        .footer {
+          background: #f9fafb;
+          padding: 20px 30px;
+          border: 1px solid #e5e7eb;
+          border-top: none;
+          border-radius: 0 0 8px 8px;
+          font-size: 14px;
+          color: #6b7280;
+          text-align: center;
+        }
+        .role-badge {
+          display: inline-block;
+          background: #e0e7ff;
+          color: #4338ca;
+          padding: 4px 12px;
+          border-radius: 12px;
+          font-weight: 600;
+          font-size: 14px;
+          margin: 10px 0;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <h1 style="margin: 0;">You're Invited!</h1>
+        <p style="margin: 10px 0 0;">Join ${options.companyName} on SmartInvoice</p>
+      </div>
+      <div class="content">
+        <p>Hi ${options.inviteeName},</p>
+        <p>${options.inviterName} has invited you to join <strong>${options.companyName}</strong> on SmartInvoice.</p>
+        <p>You've been assigned the role: <span class="role-badge">${options.role.charAt(0).toUpperCase() + options.role.slice(1)}</span></p>
+        <p>Click the button below to accept your invitation and create your account:</p>
+        <div style="text-align: center;">
+          <a href="${options.invitationLink}" class="button">Accept Invitation</a>
+        </div>
+        <p style="margin-top: 20px; font-size: 14px; color: #6b7280;">
+          This invitation will expire in ${options.expiresIn}. If you didn't expect this invitation, you can safely ignore this email.
+        </p>
+      </div>
+      <div class="footer">
+        <p>Powered by SmartInvoice</p>
+        <p style="margin: 5px 0 0; font-size: 12px;">
+          If the button doesn't work, copy and paste this link into your browser:<br>
+          <a href="${options.invitationLink}" style="color: #667eea;">${options.invitationLink}</a>
+        </p>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+// Helper function to send invitation email
+export async function sendInvitationEmail(
+  storage: any,
+  invitation: {
+    email: string;
+    name: string;
+    role: string;
+    token: string;
+  },
+  options: {
+    inviterName: string;
+    companyName: string;
+    baseUrl: string;
+  }
+): Promise<EmailResult> {
+  try {
+    const emailIntegration = await getActiveEmailIntegration(storage);
+    
+    if (!emailIntegration) {
+      console.log("No email integration configured. Invitation link:");
+      console.log(`${options.baseUrl}/accept-invitation/${invitation.token}`);
+      return {
+        success: false,
+        error: "No email provider configured",
+      };
+    }
+
+    const emailService = new EmailService(emailIntegration);
+    const invitationLink = `${options.baseUrl}/accept-invitation/${invitation.token}`;
+    
+    const html = createInvitationEmailTemplate({
+      inviteeName: invitation.name,
+      inviterName: options.inviterName,
+      role: invitation.role,
+      invitationLink,
+      companyName: options.companyName,
+      expiresIn: "7 days",
+    });
+
+    return await emailService.send({
+      to: invitation.email,
+      subject: `You're invited to join ${options.companyName} on SmartInvoice`,
+      html,
+    });
+  } catch (error) {
+    console.error("Error sending invitation email:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+}

@@ -44,6 +44,7 @@ import Settings from "@/pages/Settings";
 import ClientLedger from "@/pages/ClientLedger";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import AcceptInvitation from "@/pages/AcceptInvitation";
 import NotFound from "@/pages/not-found";
 
 function AuthenticatedLayoutContent({ children }: { children: React.ReactNode }) {
@@ -88,6 +89,7 @@ function Router() {
     <Switch>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/accept-invitation/:token" component={AcceptInvitation} />
       <Route path="/track/:token" component={PublicTracking} />
       
       <Route path="/">

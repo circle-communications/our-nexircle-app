@@ -230,6 +230,21 @@ export interface IStorage {
   createRoleAssignment(assignment: InsertRoleAssignment): Promise<RoleAssignment>;
   deleteRoleAssignment(id: string): Promise<boolean>;
   
+  // Team Invitations
+  getAllTeamInvitations(): Promise<schema.TeamInvitation[]>;
+  getTeamInvitation(id: string): Promise<schema.TeamInvitation | undefined>;
+  getTeamInvitationByToken(token: string): Promise<schema.TeamInvitation | undefined>;
+  getTeamInvitationByEmail(email: string): Promise<schema.TeamInvitation | undefined>;
+  createTeamInvitation(invitation: schema.InsertTeamInvitation): Promise<schema.TeamInvitation>;
+  updateTeamInvitation(id: string, invitation: Partial<schema.InsertTeamInvitation>): Promise<schema.TeamInvitation | undefined>;
+  deleteTeamInvitation(id: string): Promise<boolean>;
+  acceptTeamInvitation(token: string, userId: string): Promise<schema.TeamInvitation | undefined>;
+  
+  // User Management
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
+  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
+  
   // Audit Log
   logAudit(log: InsertAuditLog): Promise<AuditLog>;
   getAuditLogs(userId?: string, module?: string, limit?: number): Promise<AuditLog[]>;
@@ -2162,6 +2177,93 @@ export class DatabaseStorage implements IStorage {
   async deleteRoleAssignment(id: string): Promise<boolean> {
     const result = await db.delete(schema.roleAssignments).where(eq(schema.roleAssignments.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Team Invitations
+  async getAllTeamInvitations(): Promise<schema.TeamInvitation[]> {
+    return await db
+      .select()
+      .from(schema.teamInvitations)
+      .orderBy(desc(schema.teamInvitations.createdAt));
+  }
+
+  async getTeamInvitation(id: string): Promise<schema.TeamInvitation | undefined> {
+    const result = await db
+      .select()
+      .from(schema.teamInvitations)
+      .where(eq(schema.teamInvitations.id, id));
+    return result[0];
+  }
+
+  async getTeamInvitationByToken(token: string): Promise<schema.TeamInvitation | undefined> {
+    const result = await db
+      .select()
+      .from(schema.teamInvitations)
+      .where(eq(schema.teamInvitations.token, token));
+    return result[0];
+  }
+
+  async getTeamInvitationByEmail(email: string): Promise<schema.TeamInvitation | undefined> {
+    const result = await db
+      .select()
+      .from(schema.teamInvitations)
+      .where(and(
+        eq(schema.teamInvitations.email, email),
+        eq(schema.teamInvitations.status, "pending")
+      ));
+    return result[0];
+  }
+
+  async createTeamInvitation(invitation: schema.InsertTeamInvitation): Promise<schema.TeamInvitation> {
+    const result = await db.insert(schema.teamInvitations).values(invitation).returning();
+    return result[0];
+  }
+
+  async updateTeamInvitation(id: string, invitation: Partial<schema.InsertTeamInvitation>): Promise<schema.TeamInvitation | undefined> {
+    const result = await db
+      .update(schema.teamInvitations)
+      .set(invitation)
+      .where(eq(schema.teamInvitations.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteTeamInvitation(id: string): Promise<boolean> {
+    const result = await db
+      .delete(schema.teamInvitations)
+      .where(eq(schema.teamInvitations.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async acceptTeamInvitation(token: string, userId: string): Promise<schema.TeamInvitation | undefined> {
+    const result = await db
+      .update(schema.teamInvitations)
+      .set({
+        status: "accepted",
+        acceptedAt: new Date(),
+      })
+      .where(and(
+        eq(schema.teamInvitations.token, token),
+        eq(schema.teamInvitations.status, "pending")
+      ))
+      .returning();
+    return result[0];
+  }
+
+  // User Management
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.select().from(schema.users).where(eq(schema.users.email, email));
+    return result[0];
+  }
+
+  async updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined> {
+    const result = await db
+      .update(schema.users)
+      .set({ ...user, updatedAt: new Date() })
+      .where(eq(schema.users.id, id))
+      .returning();
+    return result[0];
   }
 
   // Audit Log
