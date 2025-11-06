@@ -134,6 +134,65 @@ export const insertInvoiceItemSchema = createInsertSchema(invoiceItems).omit({
 export type InsertInvoiceItem = z.infer<typeof insertInvoiceItemSchema>;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
 
+export const creditNoteStatusEnum = pgEnum("credit_note_status", [
+  "draft",
+  "issued",
+  "applied",
+  "cancelled"
+]);
+
+export const creditNotes = pgTable("credit_notes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  creditNoteNumber: text("credit_note_number").notNull().unique(),
+  clientId: varchar("client_id").references(() => clients.id).notNull(),
+  invoiceId: varchar("invoice_id").references(() => invoices.id),
+  creditNoteDate: timestamp("credit_note_date").notNull(),
+  status: creditNoteStatusEnum("status").default("draft").notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
+  taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default("0"),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("USD").notNull(),
+  reason: text("reason"),
+  reference: text("reference"),
+  notes: text("notes"),
+  attachments: text("attachments").array(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCreditNoteSchema = createInsertSchema(creditNotes).omit({
+  id: true,
+  creditNoteNumber: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  creditNoteDate: z.coerce.date(),
+});
+
+export type InsertCreditNote = z.infer<typeof insertCreditNoteSchema>;
+export type CreditNote = typeof creditNotes.$inferSelect;
+
+export const creditNoteItems = pgTable("credit_note_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  creditNoteId: varchar("credit_note_id").references(() => creditNotes.id, { onDelete: "cascade" }).notNull(),
+  itemId: varchar("item_id").references(() => items.id),
+  itemName: text("item_name").notNull(),
+  description: text("description"),
+  quantity: decimal("quantity", { precision: 10, scale: 2 }).notNull(),
+  rate: decimal("rate", { precision: 10, scale: 2 }).notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
+  taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("0"),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+});
+
+export const insertCreditNoteItemSchema = createInsertSchema(creditNoteItems).omit({
+  id: true,
+});
+
+export type InsertCreditNoteItem = z.infer<typeof insertCreditNoteItemSchema>;
+export type CreditNoteItem = typeof creditNoteItems.$inferSelect;
+
 export const estimateStatusEnum = pgEnum("estimate_status", [
   "draft",
   "sent",
