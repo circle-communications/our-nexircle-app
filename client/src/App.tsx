@@ -35,6 +35,7 @@ import DeliveryNotes from "@/pages/DeliveryNotes";
 import DeliveryNoteForm from "@/pages/DeliveryNoteForm";
 import DeliveryNoteDetail from "@/pages/DeliveryNoteDetail";
 import CreditNotes from "@/pages/CreditNotes";
+import CreditNoteForm from "@/pages/CreditNoteForm";
 import CreditNoteDetail from "@/pages/CreditNoteDetail";
 import PublicTracking from "@/pages/PublicTracking";
 import Documents from "@/pages/Documents";
@@ -310,6 +311,18 @@ function Router() {
       <Route path="/credit-notes">
         <AuthenticatedLayout>
           <CreditNotes />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/credit-notes/new">
+        <AuthenticatedLayout>
+          <CreditNoteForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/credit-notes/:id/edit">
+        <AuthenticatedLayout>
+          <CreditNoteForm />
         </AuthenticatedLayout>
       </Route>
       
