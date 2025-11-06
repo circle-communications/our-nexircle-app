@@ -2135,6 +2135,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { insertCreditNoteSchema, insertCreditNoteItemSchema } = await import("@shared/schema");
       const { items, ...creditNoteData } = req.body;
       
+      console.log("Credit note data received:", JSON.stringify(creditNoteData, null, 2));
+      console.log("Items received:", JSON.stringify(items, null, 2));
+      
       const validatedCreditNote = insertCreditNoteSchema.parse(creditNoteData);
       const validatedItems = items.map((item: any) => insertCreditNoteItemSchema.parse(item));
       
@@ -2142,8 +2145,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json(creditNote);
     } catch (error) {
       if (error instanceof z.ZodError) {
+        console.error("Validation error:", JSON.stringify(error.errors, null, 2));
         return res.status(400).json({ error: "Validation failed", details: error.errors });
       }
+      console.error("Credit note creation error:", error);
       res.status(500).json({ error: "Failed to create credit note" });
     }
   });
