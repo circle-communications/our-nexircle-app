@@ -167,7 +167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const emailResult = await sendInvitationEmail(storage, invitation, {
         inviterName: "Admin", // TODO: Get actual inviter name from user context
-        companyName: companySettings?.companyName || "Your Company",
+        companyName: companySettings?.name || "Your Company",
         baseUrl,
       });
 
@@ -2398,7 +2398,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         creditNoteNumber: creditNote.creditNoteNumber,
         creditNoteDate: creditNote.creditNoteDate,
         status: creditNote.status,
-        client: client || {
+        client: client ? {
+          name: client.name,
+          email: client.email || undefined,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          billingAddress: client.billingAddress || undefined,
+          gstNumber: client.gstNumber || undefined,
+        } : {
           name: "Unknown Client",
           email: "",
           phone: "",
