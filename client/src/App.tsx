@@ -40,7 +40,6 @@ import PublicTracking from "@/pages/PublicTracking";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
-import PaymentReminders from "@/pages/PaymentReminders";
 import ClientLedger from "@/pages/ClientLedger";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -329,12 +328,6 @@ function Router() {
       <Route path="/reports">
         <AuthenticatedLayout>
           <Reports />
-        </AuthenticatedLayout>
-      </Route>
-      
-      <Route path="/payment-reminders">
-        <AuthenticatedLayout>
-          <PaymentReminders />
         </AuthenticatedLayout>
       </Route>
       

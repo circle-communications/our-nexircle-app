@@ -83,11 +83,6 @@ const menuItems = [
     icon: TrendingUp,
   },
   {
-    title: "Payment Reminders",
-    url: "/payment-reminders",
-    icon: Bell,
-  },
-  {
     title: "Settings",
     url: "/settings",
     icon: Settings,

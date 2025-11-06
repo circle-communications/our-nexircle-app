@@ -61,7 +61,7 @@ Preferred communication style: Simple, everyday language.
     - **WhatsApp Integration:** Official Meta WhatsApp Cloud API for direct WhatsApp messaging, template support, and phone number normalization
     - **Custom Templates:** Define custom message templates with dynamic invoice data
     - **Tracking:** Full audit trail of sent reminders with status and delivery tracking
-    - **Frontend UI:** Dedicated settings page for managing reminder rules with setup instructions
+    - **Frontend UI:** Integrated into Settings page as "Payment Reminders" tab for managing reminder rules with setup instructions
     - **Note:** WhatsApp integration requires Meta Business App setup (free for most use cases)
 - **Partial Payments & Ledger:**
     - **Partial Payment Support:** Enhanced payment recording to handle partial invoice payments
