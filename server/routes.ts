@@ -11,6 +11,7 @@ import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptD
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -3380,7 +3381,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Verify and decode JWT
-      const jwt = require('jsonwebtoken');
       const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
       const decoded = jwt.verify(token, secret) as { clientId: string; portalUserId: string };
       
@@ -3436,7 +3436,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // Generate JWT token for authenticated session
-      const jwt = require('jsonwebtoken');
       const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
       const authToken = jwt.sign(
         { 
