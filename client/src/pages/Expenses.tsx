@@ -205,13 +205,15 @@ export default function Expenses() {
         exportEndpoint="/api/expenses/export"
       />
 
-      <div className="flex justify-between items-center">
-        <Link href="/recurring-expenses">
-          <Button variant="outline" data-testid="button-recurring-expenses">
-            <Repeat className="mr-2 h-4 w-4" />
-            Recurring Expenses
-          </Button>
-        </Link>
+      <div className="flex justify-between items-center gap-4">
+        <Button 
+          variant="outline" 
+          onClick={() => setLocation("/recurring-expenses")}
+          data-testid="button-recurring-expenses"
+        >
+          <Repeat className="mr-2 h-4 w-4" />
+          Recurring Expenses
+        </Button>
         <DateRangePicker
           dateRange={dateRange}
           onDateRangeChange={(range) => {
