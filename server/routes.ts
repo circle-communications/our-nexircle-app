@@ -2481,6 +2481,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           description: item.description || "",
           quantity: item.quantity,
           rate: item.rate,
+          discount: "0",
           amount: item.amount,
           taxRate: item.taxRate || "0",
         })),
