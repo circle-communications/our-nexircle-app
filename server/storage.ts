@@ -11,6 +11,7 @@ import type {
   EstimateItem, InsertEstimateItem,
   Payment, InsertPayment,
   Expense, InsertExpense,
+  RecurringExpense, InsertRecurringExpense,
   RecurringInvoice, InsertRecurringInvoice,
   RecurringInvoiceItem, InsertRecurringInvoiceItem,
   CreditNote, InsertCreditNote,
@@ -1235,6 +1236,65 @@ export class DatabaseStorage implements IStorage {
 
   async deleteRecurringInvoice(id: string): Promise<boolean> {
     const result = await db.delete(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllRecurringExpenses(): Promise<RecurringExpense[]> {
+    return await db.select().from(schema.recurringExpenses).orderBy(desc(schema.recurringExpenses.createdAt));
+  }
+
+  async getRecurringExpense(id: string): Promise<RecurringExpense | undefined> {
+    const result = await db.select().from(schema.recurringExpenses).where(eq(schema.recurringExpenses.id, id));
+    return result[0];
+  }
+
+  private async generateRecurringExpenseNumber(): Promise<string> {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const datePrefix = `${year}${month}${day}`;
+    
+    const todayRecurringExpenses = await db
+      .select({ recurringNumber: schema.recurringExpenses.recurringNumber })
+      .from(schema.recurringExpenses)
+      .where(sql`${schema.recurringExpenses.recurringNumber} LIKE ${`${datePrefix}-%`}`)
+      .orderBy(desc(schema.recurringExpenses.recurringNumber));
+    
+    let nextSerial = 1;
+    if (todayRecurringExpenses.length > 0) {
+      const lastRecurringNumber = todayRecurringExpenses[0].recurringNumber;
+      const serialPart = lastRecurringNumber.split('-')[1];
+      if (serialPart) {
+        nextSerial = parseInt(serialPart, 10) + 1;
+      }
+    }
+    
+    return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
+  }
+
+  async createRecurringExpense(recurringExpense: InsertRecurringExpense): Promise<RecurringExpense> {
+    const recurringNumber = recurringExpense.recurringNumber || await this.generateRecurringExpenseNumber();
+    
+    const result = await db.insert(schema.recurringExpenses).values({
+      ...recurringExpense,
+      recurringNumber,
+    }).returning();
+    
+    return result[0];
+  }
+
+  async updateRecurringExpense(id: string, recurringExpense: Partial<InsertRecurringExpense>): Promise<RecurringExpense | undefined> {
+    const result = await db
+      .update(schema.recurringExpenses)
+      .set({ ...recurringExpense, updatedAt: new Date() })
+      .where(eq(schema.recurringExpenses.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteRecurringExpense(id: string): Promise<boolean> {
+    const result = await db.delete(schema.recurringExpenses).where(eq(schema.recurringExpenses.id, id)).returning();
     return result.length > 0;
   }
 
