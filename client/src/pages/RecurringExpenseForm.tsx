@@ -32,7 +32,7 @@ export default function RecurringExpenseForm() {
     amount: "0.00",
     frequency: "monthly",
     startDate: new Date(),
-    endDate: null,
+    endDate: undefined,
     nextExpenseDate: new Date(),
     isActive: true,
     description: "",
@@ -52,7 +52,7 @@ export default function RecurringExpenseForm() {
         amount: existingRecurringExpense.amount,
         frequency: existingRecurringExpense.frequency,
         startDate: new Date(existingRecurringExpense.startDate),
-        endDate: existingRecurringExpense.endDate ? new Date(existingRecurringExpense.endDate) : null,
+        endDate: existingRecurringExpense.endDate ? new Date(existingRecurringExpense.endDate) : undefined,
         nextExpenseDate: new Date(existingRecurringExpense.nextExpenseDate),
         isActive: existingRecurringExpense.isActive,
         description: existingRecurringExpense.description || "",
@@ -229,7 +229,7 @@ export default function RecurringExpenseForm() {
                   name="endDate"
                   type="date"
                   value={formData.endDate instanceof Date ? formData.endDate.toISOString().split("T")[0] : ""}
-                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value ? new Date(e.target.value) : null })}
+                  onChange={(e) => setFormData({ ...formData, endDate: e.target.value ? new Date(e.target.value) : undefined })}
                   data-testid="input-end-date"
                 />
               </div>
