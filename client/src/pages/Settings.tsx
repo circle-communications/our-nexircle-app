@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CompanySettings, Integration } from "@shared/schema";
+import type { CompanySettings, Integration, DocumentTemplate } from "@shared/schema";
 
 interface PaymentReminderRule {
   id: string;
@@ -339,6 +339,381 @@ function TeamManagement() {
           </div>
         </CardContent>
       </Card>
+    </>
+  );
+}
+
+function TemplatesManagement() {
+  const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<DocumentTemplate | null>(null);
+  const [templateType, setTemplateType] = useState<"invoice" | "estimate">("invoice");
+
+  const { data: templates, isLoading } = useQuery<DocumentTemplate[]>({
+    queryKey: ["/api/document-templates"],
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (data: Partial<DocumentTemplate>) => {
+      return await apiRequest("/api/document-templates", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({ description: "Template created successfully" });
+      setDialogOpen(false);
+      setEditingTemplate(null);
+    },
+    onError: () => {
+      toast({ description: "Failed to create template", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<DocumentTemplate> }) => {
+      return await apiRequest(`/api/document-templates/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(data),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({ description: "Template updated successfully" });
+      setDialogOpen(false);
+      setEditingTemplate(null);
+    },
+    onError: () => {
+      toast({ description: "Failed to update template", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest(`/api/document-templates/${id}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({ description: "Template deleted successfully" });
+    },
+    onError: () => {
+      toast({ description: "Failed to delete template", variant: "destructive" });
+    },
+  });
+
+  const setDefaultMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest(`/api/document-templates/${id}/set-default`, {
+        method: "POST",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
+      toast({ description: "Default template updated" });
+    },
+    onError: () => {
+      toast({ description: "Failed to set default template", variant: "destructive" });
+    },
+  });
+
+  const invoiceTemplates = templates?.filter(t => t.type === "invoice") || [];
+  const estimateTemplates = templates?.filter(t => t.type === "estimate") || [];
+
+  const handleCreate = (type: "invoice" | "estimate") => {
+    setTemplateType(type);
+    setEditingTemplate(null);
+    setDialogOpen(true);
+  };
+
+  const handleEdit = (template: DocumentTemplate) => {
+    setEditingTemplate(template);
+    setTemplateType(template.type);
+    setDialogOpen(true);
+  };
+
+  const handleSubmit = () => {
+    const templateData = {
+      name: `${templateType === "invoice" ? "Invoice" : "Estimate"} Template`,
+      type: templateType,
+      primaryColor: "#3b82f6",
+      secondaryColor: "#64748b",
+      accentColor: "#10b981",
+      fontFamily: "Arial",
+      fontSize: 12,
+      logoPosition: "left" as const,
+      showQrCode: true,
+      showCompanyInfo: true,
+      headerText: "",
+      footerText: "",
+      pageMargins: { top: 40, right: 40, bottom: 40, left: 40 },
+      isDefault: false,
+    };
+
+    if (editingTemplate) {
+      updateMutation.mutate({ id: editingTemplate.id, data: templateData });
+    } else {
+      createMutation.mutate(templateData);
+    }
+  };
+
+  return (
+    <>
+      <Alert>
+        <Info className="h-4 w-4" />
+        <AlertDescription>
+          Templates allow you to customize colors, fonts, and layout of your PDF documents.
+          Create multiple templates and set one as default for each document type.
+        </AlertDescription>
+      </Alert>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Invoice Templates</CardTitle>
+            <CardDescription>Customize your invoice PDF appearance</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => handleCreate("invoice")}
+              data-testid="button-create-invoice-template"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Create Invoice Template
+            </Button>
+            {isLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : invoiceTemplates.length === 0 ? (
+              <div className="text-sm text-muted-foreground text-center py-4">
+                No custom templates yet. Using default template.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {invoiceTemplates.map((template) => (
+                  <div
+                    key={template.id}
+                    className="flex items-center justify-between p-3 border rounded-lg hover-elevate"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">{template.name}</p>
+                        {template.isDefault && (
+                          <Badge variant="outline" className="text-xs">Default</Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {template.fontFamily} • {template.fontSize}pt
+                      </p>
+                    </div>
+                    <div className="flex gap-1">
+                      {!template.isDefault && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setDefaultMutation.mutate(template.id)}
+                          data-testid={`button-set-default-${template.id}`}
+                        >
+                          Set Default
+                        </Button>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => handleEdit(template)}
+                        data-testid={`button-edit-${template.id}`}
+                      >
+                        <FileText className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => deleteMutation.mutate(template.id)}
+                        disabled={template.isDefault}
+                        data-testid={`button-delete-${template.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Estimate Templates</CardTitle>
+            <CardDescription>Customize your estimate PDF appearance</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => handleCreate("estimate")}
+              data-testid="button-create-estimate-template"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Create Estimate Template
+            </Button>
+            {isLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : estimateTemplates.length === 0 ? (
+              <div className="text-sm text-muted-foreground text-center py-4">
+                No custom templates yet. Using default template.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {estimateTemplates.map((template) => (
+                  <div
+                    key={template.id}
+                    className="flex items-center justify-between p-3 border rounded-lg hover-elevate"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">{template.name}</p>
+                        {template.isDefault && (
+                          <Badge variant="outline" className="text-xs">Default</Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {template.fontFamily} • {template.fontSize}pt
+                      </p>
+                    </div>
+                    <div className="flex gap-1">
+                      {!template.isDefault && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setDefaultMutation.mutate(template.id)}
+                          data-testid={`button-set-default-${template.id}`}
+                        >
+                          Set Default
+                        </Button>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => handleEdit(template)}
+                        data-testid={`button-edit-${template.id}`}
+                      >
+                        <FileText className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => deleteMutation.mutate(template.id)}
+                        disabled={template.isDefault}
+                        data-testid={`button-delete-${template.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Template Customization Options</CardTitle>
+          <CardDescription>Available customization features</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex items-start gap-3">
+              <Palette className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-medium text-sm">Brand Colors</p>
+                <p className="text-xs text-muted-foreground">Primary, secondary, and accent colors</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <FileText className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-medium text-sm">Typography</p>
+                <p className="text-xs text-muted-foreground">Font family and size options</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Building2 className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-medium text-sm">Logo Position</p>
+                <p className="text-xs text-muted-foreground">Left, center, or right alignment</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-medium text-sm">QR Codes</p>
+                <p className="text-xs text-muted-foreground">Show/hide verification QR codes</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <FileText className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-medium text-sm">Header & Footer</p>
+                <p className="text-xs text-muted-foreground">Custom text for headers and footers</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <FileText className="w-5 h-5 text-primary mt-0.5" />
+              <div>
+                <p className="font-medium text-sm">Page Margins</p>
+                <p className="text-xs text-muted-foreground">Adjust spacing around content</p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingTemplate ? "Edit Template" : `Create ${templateType === "invoice" ? "Invoice" : "Estimate"} Template`}
+            </DialogTitle>
+            <DialogDescription>
+              Customize the appearance of your PDF documents
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Alert>
+              <Info className="h-4 w-4" />
+              <AlertDescription>
+                Template customization with color pickers, font selectors, and layout options will be available in the next update.
+                For now, templates use default professional styling.
+              </AlertDescription>
+            </Alert>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={createMutation.isPending || updateMutation.isPending}
+              data-testid="button-save-template"
+            >
+              {(createMutation.isPending || updateMutation.isPending) && (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              )}
+              {editingTemplate ? "Update Template" : "Create Template"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -1226,110 +1601,7 @@ export default function Settings() {
         </TabsContent>
 
         <TabsContent value="templates" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Document Templates</CardTitle>
-              <CardDescription>
-                Customize the appearance of your invoice and estimate PDFs
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <Alert>
-                <Info className="h-4 w-4" />
-                <AlertDescription>
-                  Templates allow you to customize colors, fonts, and layout of your PDF documents.
-                  Create multiple templates and set one as default for each document type.
-                </AlertDescription>
-              </Alert>
-
-              <div className="grid gap-6 md:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Invoice Templates</CardTitle>
-                    <CardDescription>Customize your invoice PDF appearance</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <Button className="w-full" variant="outline" data-testid="button-create-invoice-template">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create Invoice Template
-                    </Button>
-                    <div className="text-sm text-muted-foreground text-center py-4">
-                      No custom templates yet. Using default template.
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Estimate Templates</CardTitle>
-                    <CardDescription>Customize your estimate PDF appearance</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <Button className="w-full" variant="outline" data-testid="button-create-estimate-template">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create Estimate Template
-                    </Button>
-                    <div className="text-sm text-muted-foreground text-center py-4">
-                      No custom templates yet. Using default template.
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Template Customization Options</CardTitle>
-                  <CardDescription>Available customization features</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <div className="flex items-start gap-3">
-                      <Palette className="w-5 h-5 text-primary mt-0.5" />
-                      <div>
-                        <p className="font-medium text-sm">Brand Colors</p>
-                        <p className="text-xs text-muted-foreground">Primary, secondary, and accent colors</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <FileText className="w-5 h-5 text-primary mt-0.5" />
-                      <div>
-                        <p className="font-medium text-sm">Typography</p>
-                        <p className="text-xs text-muted-foreground">Font family and size options</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <Building2 className="w-5 h-5 text-primary mt-0.5" />
-                      <div>
-                        <p className="font-medium text-sm">Logo Position</p>
-                        <p className="text-xs text-muted-foreground">Left, center, or right alignment</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <CheckCircle2 className="w-5 h-5 text-primary mt-0.5" />
-                      <div>
-                        <p className="font-medium text-sm">QR Codes</p>
-                        <p className="text-xs text-muted-foreground">Show/hide verification QR codes</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <FileText className="w-5 h-5 text-primary mt-0.5" />
-                      <div>
-                        <p className="font-medium text-sm">Header & Footer</p>
-                        <p className="text-xs text-muted-foreground">Custom text for headers and footers</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-3">
-                      <FileText className="w-5 h-5 text-primary mt-0.5" />
-                      <div>
-                        <p className="font-medium text-sm">Page Margins</p>
-                        <p className="text-xs text-muted-foreground">Adjust spacing around content</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </CardContent>
-          </Card>
+          <TemplatesManagement />
         </TabsContent>
 
         <TabsContent value="notifications" className="space-y-4">
