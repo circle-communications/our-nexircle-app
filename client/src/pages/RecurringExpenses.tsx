@@ -192,7 +192,7 @@ export default function RecurringExpenses() {
     page,
     perPage,
     totalPages,
-    totalItems: sortedData.length,
+    total: sortedData.length,
   };
 
   return (

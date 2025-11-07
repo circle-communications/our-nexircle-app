@@ -67,12 +67,7 @@ export default function RecurringExpenseForm() {
         const response = await apiRequest("PUT", `/api/recurring-expenses/${recurringExpenseId}`, data);
         return response.json();
       } else {
-        const response = await fetch("/api/recurring-expenses", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (!response.ok) throw new Error("Failed to create recurring expense");
+        const response = await apiRequest("POST", "/api/recurring-expenses", data);
         return response.json();
       }
     },
