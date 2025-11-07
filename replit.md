@@ -35,11 +35,20 @@ Preferred communication style: Simple, everyday language.
     - **Core Service:** Puppeteer for HTML-to-PDF conversion, professional HTML templates with **dynamic company branding** from database settings, QR codes, currency/date formatting. Supports Invoice, Estimate, Payment Receipt, Expense Report, and Delivery Note types with distinct themes.
     - **Company Branding:** PDFs automatically use company information (name, address, email, phone, website, tax ID, **logo**) from `company_settings` table. Settings managed via Settings → Company tab. Falls back to default values if not configured.
     - **Logo Upload:** Fully implemented using Replit Object Storage with Multer. Supports image file upload (JPEG, PNG, GIF, WebP, SVG) with 5MB limit. Files stored in public GCS bucket, accessible via `/public-objects/` routes.
+    - **Document Templates:** Customizable PDF template system for branding and styling
+        - **Template Management:** Create, edit, and manage custom templates for invoices and estimates
+        - **Customization Options:** Primary/secondary/accent colors, font family & size, logo position, header/footer text, page margins, QR code display, company info visibility
+        - **Default Templates:** Set default template per document type (invoice/estimate) with fallback to system defaults
+        - **Database Schema:** `document_templates` table stores template configurations with type enum (invoice/estimate)
+        - **API Endpoints:** Full CRUD operations via `/api/document-templates/*` routes with type filtering and default template management
+        - **Frontend UI:** Templates tab in Settings page displays customization options, template creation interface, and feature overview
+        - **Future Integration:** Template settings will be applied to PDF generation service for customized document appearance
     - **API Endpoints:** 
         - PDF Generation: `POST /api/invoices/:id/generate-pdf`, `POST /api/estimates/:id/generate-pdf`, `POST /api/payments/:id/generate-receipt-pdf`, `POST /api/expenses/:id/generate-pdf`, `POST /api/delivery-notes/:id/generate-pdf`
         - Logo Upload: `POST /api/upload-logo` (multipart/form-data)
         - Public Assets: `GET /public-objects/:filePath(*)` for serving uploaded logos
-    - **Frontend:** "Download PDF" buttons with loading states and toast notifications on Invoice, Estimate, Payment, Expense, and Delivery Note detail pages. Company settings page includes logo upload with preview.
+        - Document Templates: `GET /api/document-templates`, `POST /api/document-templates`, `PUT /api/document-templates/:id`, `DELETE /api/document-templates/:id`, `POST /api/document-templates/:id/set-default`
+    - **Frontend:** "Download PDF" buttons with loading states and toast notifications on Invoice, Estimate, Payment, Expense, and Delivery Note detail pages. Company settings page includes logo upload with preview. Templates management UI in Settings → Templates tab.
 - **Email Delivery System:**
     - **Service Layer:** Multi-provider email service with PDF attachment support (SendGrid, Resend, Mailgun, SMTP)
     - **Configuration:** Set `SENDGRID_API_KEY` and `SENDGRID_FROM_EMAIL`, or `RESEND_API_KEY` and `RESEND_FROM_EMAIL`, or `MAILGUN_API_KEY` and `MAILGUN_DOMAIN` to enable email sending
