@@ -30,6 +30,7 @@ import type {
   RoleAssignment, InsertRoleAssignment,
   AuditLog, InsertAuditLog,
   CompanySettings, UpdateCompanySettings,
+  DocumentTemplate, InsertDocumentTemplate, UpdateDocumentTemplate,
   PaymentReminderRule, InsertPaymentReminderRule,
   PaymentReminderLog, InsertPaymentReminderLog
 } from "@shared/schema";
@@ -253,6 +254,15 @@ export interface IStorage {
   // Company Settings
   getCompanySettings(): Promise<CompanySettings | undefined>;
   updateCompanySettings(settings: UpdateCompanySettings): Promise<CompanySettings>;
+
+  // Document Templates
+  getAllDocumentTemplates(type?: "invoice" | "estimate"): Promise<DocumentTemplate[]>;
+  getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined>;
+  getDefaultDocumentTemplate(type: "invoice" | "estimate"): Promise<DocumentTemplate | undefined>;
+  createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate>;
+  updateDocumentTemplate(id: string, template: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined>;
+  deleteDocumentTemplate(id: string): Promise<boolean>;
+  setDefaultDocumentTemplate(id: string, type: "invoice" | "estimate"): Promise<void>;
 
   // Payment Reminder Rules
   getAllPaymentReminderRules(): Promise<PaymentReminderRule[]>;
@@ -2474,6 +2484,67 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result[0];
     }
+  }
+
+  // Document Templates Methods
+  async getAllDocumentTemplates(type?: "invoice" | "estimate"): Promise<DocumentTemplate[]> {
+    if (type) {
+      return await db.select().from(schema.documentTemplates)
+        .where(eq(schema.documentTemplates.type, type))
+        .orderBy(desc(schema.documentTemplates.isDefault), asc(schema.documentTemplates.name));
+    }
+    return await db.select().from(schema.documentTemplates)
+      .orderBy(desc(schema.documentTemplates.isDefault), asc(schema.documentTemplates.type), asc(schema.documentTemplates.name));
+  }
+
+  async getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined> {
+    const result = await db.select().from(schema.documentTemplates)
+      .where(eq(schema.documentTemplates.id, id));
+    return result[0];
+  }
+
+  async getDefaultDocumentTemplate(type: "invoice" | "estimate"): Promise<DocumentTemplate | undefined> {
+    const result = await db.select().from(schema.documentTemplates)
+      .where(and(
+        eq(schema.documentTemplates.type, type),
+        eq(schema.documentTemplates.isDefault, true)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate> {
+    const result = await db.insert(schema.documentTemplates).values(template).returning();
+    return result[0];
+  }
+
+  async updateDocumentTemplate(id: string, template: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined> {
+    const result = await db.update(schema.documentTemplates)
+      .set({ ...template, updatedAt: new Date() })
+      .where(eq(schema.documentTemplates.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteDocumentTemplate(id: string): Promise<boolean> {
+    const result = await db.delete(schema.documentTemplates)
+      .where(eq(schema.documentTemplates.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async setDefaultDocumentTemplate(id: string, type: "invoice" | "estimate"): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx.update(schema.documentTemplates)
+        .set({ isDefault: false, updatedAt: new Date() })
+        .where(and(
+          eq(schema.documentTemplates.type, type),
+          eq(schema.documentTemplates.isDefault, true)
+        ));
+      
+      await tx.update(schema.documentTemplates)
+        .set({ isDefault: true, updatedAt: new Date() })
+        .where(eq(schema.documentTemplates.id, id));
+    });
   }
 
   // Payment Reminder Rules Methods

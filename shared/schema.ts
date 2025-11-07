@@ -911,6 +911,49 @@ export type InsertCompanySettings = z.infer<typeof insertCompanySettingsSchema>;
 export type UpdateCompanySettings = z.infer<typeof updateCompanySettingsSchema>;
 export type CompanySettings = typeof companySettings.$inferSelect;
 
+// Document Templates for PDF Customization
+export const documentTemplateTypeEnum = pgEnum("document_template_type", [
+  "invoice",
+  "estimate",
+]);
+
+export const documentTemplates = pgTable("document_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  type: documentTemplateTypeEnum("type").notNull(),
+  isDefault: boolean("is_default").default(false).notNull(),
+  primaryColor: varchar("primary_color", { length: 7 }).default("#7c3aed").notNull(),
+  secondaryColor: varchar("secondary_color", { length: 7 }).default("#333333"),
+  accentColor: varchar("accent_color", { length: 7 }).default("#666666"),
+  fontFamily: varchar("font_family", { length: 100 }).default("Segoe UI, sans-serif").notNull(),
+  fontSize: integer("font_size").default(12).notNull(),
+  showLogo: boolean("show_logo").default(true).notNull(),
+  logoPosition: varchar("logo_position", { length: 20 }).default("left"),
+  showCompanyInfo: boolean("show_company_info").default(true).notNull(),
+  showQrCode: boolean("show_qr_code").default(true).notNull(),
+  headerText: text("header_text"),
+  footerText: text("footer_text"),
+  termsAndConditions: text("terms_and_conditions"),
+  pageMarginTop: integer("page_margin_top").default(20),
+  pageMarginBottom: integer("page_margin_bottom").default(20),
+  pageMarginLeft: integer("page_margin_left").default(20),
+  pageMarginRight: integer("page_margin_right").default(20),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateDocumentTemplateSchema = insertDocumentTemplateSchema.partial();
+
+export type InsertDocumentTemplate = z.infer<typeof insertDocumentTemplateSchema>;
+export type UpdateDocumentTemplate = z.infer<typeof updateDocumentTemplateSchema>;
+export type DocumentTemplate = typeof documentTemplates.$inferSelect;
+
 // Webhook System
 export const webhookEventEnum = pgEnum("webhook_event", [
   "document.created",
