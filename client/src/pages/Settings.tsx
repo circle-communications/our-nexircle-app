@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -1047,8 +1048,8 @@ export default function Settings() {
       </div>
 
       <Tabs defaultValue="company" className="space-y-6">
-        <div className="w-full overflow-x-auto">
-          <TabsList className="w-max">
+        <ScrollArea className="w-full">
+          <TabsList className="w-max min-w-full">
             <TabsTrigger value="company" data-testid="tab-company">
               <Building2 className="w-4 h-4 mr-2" />
               Company
@@ -1078,7 +1079,8 @@ export default function Settings() {
               Payment Reminders
             </TabsTrigger>
           </TabsList>
-        </div>
+          <ScrollBar orientation="horizontal" />
+        </ScrollArea>
 
         <TabsContent value="company" className="space-y-6">
           <form onSubmit={handleSaveCompany}>
