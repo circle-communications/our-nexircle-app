@@ -368,6 +368,38 @@ export const recurringFrequencyEnum = pgEnum("recurring_frequency", [
   "yearly"
 ]);
 
+export const recurringExpenses = pgTable("recurring_expenses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  recurringNumber: text("recurring_number").notNull().unique(),
+  category: text("category").notNull(),
+  vendor: text("vendor").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  frequency: recurringFrequencyEnum("frequency").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date"),
+  nextExpenseDate: timestamp("next_expense_date").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  description: text("description"),
+  billNumber: text("bill_number"),
+  attachment: text("attachment"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertRecurringExpenseSchema = createInsertSchema(recurringExpenses).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  recurringNumber: z.string().optional(),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date().optional(),
+  nextExpenseDate: z.coerce.date(),
+});
+
+export type InsertRecurringExpense = z.infer<typeof insertRecurringExpenseSchema>;
+export type RecurringExpense = typeof recurringExpenses.$inferSelect;
+
 export const recurringInvoices = pgTable("recurring_invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
