@@ -39,10 +39,20 @@ Preferred communication style: Simple, everyday language.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for key documents.
 
 ### Authentication & Authorization
-- **Authentication:** Username/password, bcrypt hashing, session-based.
+- **Authentication System (Completed Nov 2025):**
+    - JWT-based authentication with 7-day token expiry stored in httpOnly cookies
+    - Bcrypt password hashing with 10 rounds for security
+    - Signup endpoint with automatic 15-day trial period assignment
+    - Login/logout/current user endpoints fully functional
+    - Frontend AuthProvider context managing global auth state via TanStack Query
+    - ProtectedRoute component guarding all internal routes
+    - Public routes: login, register, tracking (/track/:token), client portal
+    - Session cookie name: "authToken", httpOnly, 7-day expiry
+    - **Production requirement:** Strong SESSION_SECRET environment variable (currently using default "supersecretkey" in dev)
 - **Three-Role System:** Admin, Manager, User roles with RBAC enforced at API and storage layers.
 - **Team Invitations:** Email-based, secure single-use tokens with 7-day expiration for new team member onboarding.
-- **Security:** HTTPS, credential-based fetches, webhook signature verification, bcrypt.
+- **Security:** HTTPS, httpOnly cookies prevent XSS attacks, credential-based fetches, webhook signature verification, bcrypt password hashing.
+- **Testing Notes:** Automated e2e tests currently blocked by Stripe initialization. Manual verification recommended until SKIP_STRIPE flag is implemented.
 
 ## External Dependencies
 - **Email Providers:** SendGrid, Resend.
