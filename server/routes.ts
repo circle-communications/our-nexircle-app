@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema } from "@shared/schema";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { sendInvitationEmail } from "./services/emailService";
@@ -1467,6 +1467,69 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete expense" });
+    }
+  });
+
+  // Recurring Expenses Routes
+  app.get("/api/recurring-expenses", async (req, res) => {
+    try {
+      const recurringExpenses = await storage.getAllRecurringExpenses();
+      res.json(recurringExpenses);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recurring expenses" });
+    }
+  });
+
+  app.get("/api/recurring-expenses/:id", async (req, res) => {
+    try {
+      const recurringExpense = await storage.getRecurringExpense(req.params.id);
+      if (!recurringExpense) {
+        return res.status(404).json({ error: "Recurring expense not found" });
+      }
+      res.json(recurringExpense);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recurring expense" });
+    }
+  });
+
+  app.post("/api/recurring-expenses", async (req, res) => {
+    try {
+      const validatedData = insertRecurringExpenseSchema.parse(req.body);
+      const recurringExpense = await storage.createRecurringExpense(validatedData);
+      res.status(201).json(recurringExpense);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create recurring expense" });
+    }
+  });
+
+  app.put("/api/recurring-expenses/:id", async (req, res) => {
+    try {
+      const validatedData = insertRecurringExpenseSchema.partial().parse(req.body);
+      const recurringExpense = await storage.updateRecurringExpense(req.params.id, validatedData);
+      if (!recurringExpense) {
+        return res.status(404).json({ error: "Recurring expense not found" });
+      }
+      res.json(recurringExpense);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update recurring expense" });
+    }
+  });
+
+  app.delete("/api/recurring-expenses/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteRecurringExpense(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Recurring expense not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete recurring expense" });
     }
   });
 
