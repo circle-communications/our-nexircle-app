@@ -2650,6 +2650,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Document Templates Routes
+  app.get("/api/document-templates", async (req, res) => {
+    try {
+      const type = req.query.type as "invoice" | "estimate" | undefined;
+      const templates = await storage.getAllDocumentTemplates(type);
+      res.json(templates);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document templates" });
+    }
+  });
+
+  app.get("/api/document-templates/:id", async (req, res) => {
+    try {
+      const template = await storage.getDocumentTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch document template" });
+    }
+  });
+
+  app.get("/api/document-templates/default/:type", async (req, res) => {
+    try {
+      const type = req.params.type as "invoice" | "estimate";
+      const template = await storage.getDefaultDocumentTemplate(type);
+      if (!template) {
+        return res.status(404).json({ error: "No default template found" });
+      }
+      res.json(template);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch default template" });
+    }
+  });
+
+  app.post("/api/document-templates", async (req, res) => {
+    try {
+      const { insertDocumentTemplateSchema } = await import("@shared/schema");
+      const validatedData = insertDocumentTemplateSchema.parse(req.body);
+      const template = await storage.createDocumentTemplate(validatedData);
+      res.status(201).json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create document template" });
+    }
+  });
+
+  app.put("/api/document-templates/:id", async (req, res) => {
+    try {
+      const { updateDocumentTemplateSchema } = await import("@shared/schema");
+      const validatedData = updateDocumentTemplateSchema.parse(req.body);
+      const template = await storage.updateDocumentTemplate(req.params.id, validatedData);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update document template" });
+    }
+  });
+
+  app.delete("/api/document-templates/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteDocumentTemplate(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete document template" });
+    }
+  });
+
+  app.post("/api/document-templates/:id/set-default", async (req, res) => {
+    try {
+      const template = await storage.getDocumentTemplate(req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      await storage.setDefaultDocumentTemplate(req.params.id, template.type);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to set default template" });
+    }
+  });
+
   // Logo Upload Endpoint
   const upload = multer({ 
     storage: multer.memoryStorage(),
