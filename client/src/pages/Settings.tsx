@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationSettings } from "@/components/NotificationSettings";
@@ -695,6 +695,10 @@ export default function Settings() {
             <FileText className="w-4 h-4 mr-2" />
             PDF Documents
           </TabsTrigger>
+          <TabsTrigger value="templates" data-testid="tab-templates">
+            <Palette className="w-4 h-4 mr-2" />
+            Templates
+          </TabsTrigger>
           <TabsTrigger value="notifications" data-testid="tab-notifications">
             <Bell className="w-4 h-4 mr-2" />
             Notifications
@@ -1217,6 +1221,113 @@ export default function Settings() {
                   </div>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="templates" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Document Templates</CardTitle>
+              <CardDescription>
+                Customize the appearance of your invoice and estimate PDFs
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <Alert>
+                <Info className="h-4 w-4" />
+                <AlertDescription>
+                  Templates allow you to customize colors, fonts, and layout of your PDF documents.
+                  Create multiple templates and set one as default for each document type.
+                </AlertDescription>
+              </Alert>
+
+              <div className="grid gap-6 md:grid-cols-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Invoice Templates</CardTitle>
+                    <CardDescription>Customize your invoice PDF appearance</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <Button className="w-full" variant="outline" data-testid="button-create-invoice-template">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Create Invoice Template
+                    </Button>
+                    <div className="text-sm text-muted-foreground text-center py-4">
+                      No custom templates yet. Using default template.
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base">Estimate Templates</CardTitle>
+                    <CardDescription>Customize your estimate PDF appearance</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <Button className="w-full" variant="outline" data-testid="button-create-estimate-template">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Create Estimate Template
+                    </Button>
+                    <div className="text-sm text-muted-foreground text-center py-4">
+                      No custom templates yet. Using default template.
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Template Customization Options</CardTitle>
+                  <CardDescription>Available customization features</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="flex items-start gap-3">
+                      <Palette className="w-5 h-5 text-primary mt-0.5" />
+                      <div>
+                        <p className="font-medium text-sm">Brand Colors</p>
+                        <p className="text-xs text-muted-foreground">Primary, secondary, and accent colors</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <FileText className="w-5 h-5 text-primary mt-0.5" />
+                      <div>
+                        <p className="font-medium text-sm">Typography</p>
+                        <p className="text-xs text-muted-foreground">Font family and size options</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <Building2 className="w-5 h-5 text-primary mt-0.5" />
+                      <div>
+                        <p className="font-medium text-sm">Logo Position</p>
+                        <p className="text-xs text-muted-foreground">Left, center, or right alignment</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="w-5 h-5 text-primary mt-0.5" />
+                      <div>
+                        <p className="font-medium text-sm">QR Codes</p>
+                        <p className="text-xs text-muted-foreground">Show/hide verification QR codes</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <FileText className="w-5 h-5 text-primary mt-0.5" />
+                      <div>
+                        <p className="font-medium text-sm">Header & Footer</p>
+                        <p className="text-xs text-muted-foreground">Custom text for headers and footers</p>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-3">
+                      <FileText className="w-5 h-5 text-primary mt-0.5" />
+                      <div>
+                        <p className="font-medium text-sm">Page Margins</p>
+                        <p className="text-xs text-muted-foreground">Adjust spacing around content</p>
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </CardContent>
           </Card>
         </TabsContent>
