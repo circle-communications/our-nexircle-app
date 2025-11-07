@@ -12,6 +12,8 @@ import {
   Truck,
   Bell,
   FileX,
+  Briefcase,
+  Clock,
 } from "lucide-react";
 import {
   Sidebar,
@@ -76,6 +78,16 @@ const menuItems = [
     title: "Expenses",
     url: "/expenses",
     icon: DollarSign,
+  },
+  {
+    title: "Projects",
+    url: "/projects",
+    icon: Briefcase,
+  },
+  {
+    title: "Timesheets",
+    url: "/timesheets",
+    icon: Clock,
   },
   {
     title: "Reports",

@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema } from "@shared/schema";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { sendInvitationEmail } from "./services/emailService";
@@ -3738,6 +3738,222 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error regenerating magic link:", error);
       res.status(500).json({ error: "Failed to regenerate magic link" });
+    }
+  });
+
+  // ===== PROJECTS & TIME TRACKING ROUTES =====
+
+  // Projects CRUD
+  app.get("/api/projects", async (req, res) => {
+    try {
+      const projects = await storage.getAllProjects();
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ error: "Failed to fetch projects" });
+    }
+  });
+
+  app.get("/api/projects/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const result = await storage.getProjectWithClient(id);
+      
+      if (!result) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching project:", error);
+      res.status(500).json({ error: "Failed to fetch project" });
+    }
+  });
+
+  app.post("/api/projects", async (req, res) => {
+    try {
+      const projectData = insertProjectSchema.parse(req.body);
+      const project = await storage.createProject(projectData);
+      res.status(201).json(project);
+    } catch (error: any) {
+      console.error("Error creating project:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid project data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create project" });
+    }
+  });
+
+  app.patch("/api/projects/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const projectData = insertProjectSchema.partial().parse(req.body);
+      const project = await storage.updateProject(id, projectData);
+      
+      if (!project) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      res.json(project);
+    } catch (error: any) {
+      console.error("Error updating project:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid project data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update project" });
+    }
+  });
+
+  app.delete("/api/projects/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteProject(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Project not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting project:", error);
+      res.status(500).json({ error: "Failed to delete project" });
+    }
+  });
+
+  app.get("/api/projects/:id/stats", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const stats = await storage.getProjectStats(id);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching project stats:", error);
+      res.status(500).json({ error: "Failed to fetch project stats" });
+    }
+  });
+
+  app.get("/api/clients/:id/projects", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const projects = await storage.getProjectsByClient(id);
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching client projects:", error);
+      res.status(500).json({ error: "Failed to fetch client projects" });
+    }
+  });
+
+  // Time Entries CRUD
+  app.get("/api/time-entries", async (req, res) => {
+    try {
+      const timeEntries = await storage.getAllTimeEntries();
+      res.json(timeEntries);
+    } catch (error) {
+      console.error("Error fetching time entries:", error);
+      res.status(500).json({ error: "Failed to fetch time entries" });
+    }
+  });
+
+  app.get("/api/time-entries/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const timeEntry = await storage.getTimeEntry(id);
+      
+      if (!timeEntry) {
+        return res.status(404).json({ error: "Time entry not found" });
+      }
+
+      res.json(timeEntry);
+    } catch (error) {
+      console.error("Error fetching time entry:", error);
+      res.status(500).json({ error: "Failed to fetch time entry" });
+    }
+  });
+
+  app.post("/api/time-entries", async (req, res) => {
+    try {
+      const timeEntryData = insertTimeEntrySchema.parse(req.body);
+      const timeEntry = await storage.createTimeEntry(timeEntryData);
+      res.status(201).json(timeEntry);
+    } catch (error: any) {
+      console.error("Error creating time entry:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid time entry data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create time entry" });
+    }
+  });
+
+  app.patch("/api/time-entries/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const timeEntryData = insertTimeEntrySchema.partial().parse(req.body);
+      const timeEntry = await storage.updateTimeEntry(id, timeEntryData);
+      
+      if (!timeEntry) {
+        return res.status(404).json({ error: "Time entry not found" });
+      }
+
+      res.json(timeEntry);
+    } catch (error: any) {
+      console.error("Error updating time entry:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid time entry data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update time entry" });
+    }
+  });
+
+  app.delete("/api/time-entries/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteTimeEntry(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Time entry not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting time entry:", error);
+      res.status(500).json({ error: "Failed to delete time entry" });
+    }
+  });
+
+  app.get("/api/projects/:id/time-entries", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const timeEntries = await storage.getTimeEntriesByProject(id);
+      res.json(timeEntries);
+    } catch (error) {
+      console.error("Error fetching project time entries:", error);
+      res.status(500).json({ error: "Failed to fetch project time entries" });
+    }
+  });
+
+  app.get("/api/time-entries/unbilled", async (req, res) => {
+    try {
+      const { projectId } = req.query;
+      const timeEntries = await storage.getUnbilledTimeEntries(projectId as string | undefined);
+      res.json(timeEntries);
+    } catch (error) {
+      console.error("Error fetching unbilled time entries:", error);
+      res.status(500).json({ error: "Failed to fetch unbilled time entries" });
+    }
+  });
+
+  app.post("/api/time-entries/mark-billed", async (req, res) => {
+    try {
+      const { timeEntryIds, invoiceId } = req.body;
+      
+      if (!Array.isArray(timeEntryIds) || !invoiceId) {
+        return res.status(400).json({ error: "Invalid request data" });
+      }
+
+      await storage.markTimeEntriesAsBilled(timeEntryIds, invoiceId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking time entries as billed:", error);
+      res.status(500).json({ error: "Failed to mark time entries as billed" });
     }
   });
 

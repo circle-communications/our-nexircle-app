@@ -42,6 +42,10 @@ import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import ClientLedger from "@/pages/ClientLedger";
+import Projects from "@/pages/Projects";
+import ProjectForm from "@/pages/ProjectForm";
+import ProjectDetail from "@/pages/ProjectDetail";
+import Timesheets from "@/pages/Timesheets";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import AcceptInvitation from "@/pages/AcceptInvitation";
@@ -269,6 +273,36 @@ function Router() {
       <Route path="/expenses/:id">
         <AuthenticatedLayout>
           <ExpenseDetail />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/projects">
+        <AuthenticatedLayout>
+          <Projects />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/projects/new">
+        <AuthenticatedLayout>
+          <ProjectForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/projects/:id/edit">
+        <AuthenticatedLayout>
+          <ProjectForm />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/projects/:id">
+        <AuthenticatedLayout>
+          <ProjectDetail />
+        </AuthenticatedLayout>
+      </Route>
+      
+      <Route path="/timesheets">
+        <AuthenticatedLayout>
+          <Timesheets />
         </AuthenticatedLayout>
       </Route>
       

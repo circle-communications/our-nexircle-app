@@ -1169,6 +1169,61 @@ export const insertClientPortalSessionSchema = createInsertSchema(clientPortalSe
 export type InsertClientPortalSession = z.infer<typeof insertClientPortalSessionSchema>;
 export type ClientPortalSession = typeof clientPortalSessions.$inferSelect;
 
+// ===== PROJECTS & TIME TRACKING =====
+
+export const projectStatusEnum = pgEnum("project_status", [
+  "active",
+  "on_hold",
+  "completed",
+  "cancelled"
+]);
+
+export const projects = pgTable("projects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  description: text("description"),
+  hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
+  budget: decimal("budget", { precision: 10, scale: 2 }),
+  status: projectStatusEnum("status").default("active").notNull(),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertProjectSchema = createInsertSchema(projects).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertProject = z.infer<typeof insertProjectSchema>;
+export type Project = typeof projects.$inferSelect;
+
+export const timeEntries = pgTable("time_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  taskDescription: text("task_description").notNull(),
+  hours: decimal("hours", { precision: 10, scale: 2 }).notNull(),
+  date: timestamp("date").notNull(),
+  billable: boolean("billable").default(true).notNull(),
+  invoiceId: varchar("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;
+export type TimeEntry = typeof timeEntries.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;

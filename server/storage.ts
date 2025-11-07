@@ -315,6 +315,31 @@ export interface IStorage {
   getPortalPaymentsByClient(clientId: string): Promise<Payment[]>;
   approveEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
   declineEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
+
+  // Projects & Time Tracking
+  getAllProjects(): Promise<schema.Project[]>;
+  getProject(id: string): Promise<schema.Project | undefined>;
+  getProjectWithClient(id: string): Promise<{ project: schema.Project; client: Client | null } | undefined>;
+  createProject(project: schema.InsertProject): Promise<schema.Project>;
+  updateProject(id: string, project: Partial<schema.InsertProject>): Promise<schema.Project | undefined>;
+  deleteProject(id: string): Promise<boolean>;
+  getProjectsByClient(clientId: string): Promise<schema.Project[]>;
+  getProjectStats(projectId: string): Promise<{
+    totalHours: string;
+    billableHours: string;
+    unbilledHours: string;
+    totalCost: string;
+  }>;
+
+  getAllTimeEntries(): Promise<schema.TimeEntry[]>;
+  getTimeEntry(id: string): Promise<schema.TimeEntry | undefined>;
+  getTimeEntriesByProject(projectId: string): Promise<schema.TimeEntry[]>;
+  getTimeEntriesByUser(userId: string): Promise<schema.TimeEntry[]>;
+  getUnbilledTimeEntries(projectId?: string): Promise<schema.TimeEntry[]>;
+  createTimeEntry(timeEntry: schema.InsertTimeEntry): Promise<schema.TimeEntry>;
+  updateTimeEntry(id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined>;
+  deleteTimeEntry(id: string): Promise<boolean>;
+  markTimeEntriesAsBilled(timeEntryIds: string[], invoiceId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2783,6 +2808,150 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return result[0];
+  }
+
+  // ===== PROJECTS & TIME TRACKING IMPLEMENTATION =====
+
+  async getAllProjects(): Promise<schema.Project[]> {
+    return await db.select().from(schema.projects).orderBy(desc(schema.projects.createdAt));
+  }
+
+  async getProject(id: string): Promise<schema.Project | undefined> {
+    const result = await db.select().from(schema.projects).where(eq(schema.projects.id, id));
+    return result[0];
+  }
+
+  async getProjectWithClient(id: string): Promise<{ project: schema.Project; client: Client | null } | undefined> {
+    const project = await this.getProject(id);
+    if (!project) return undefined;
+
+    const client = await this.getClient(project.clientId);
+    return { project, client: client || null };
+  }
+
+  async createProject(project: schema.InsertProject): Promise<schema.Project> {
+    const result = await db.insert(schema.projects).values(project).returning();
+    return result[0];
+  }
+
+  async updateProject(id: string, project: Partial<schema.InsertProject>): Promise<schema.Project | undefined> {
+    const result = await db
+      .update(schema.projects)
+      .set({ ...project, updatedAt: new Date() })
+      .where(eq(schema.projects.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteProject(id: string): Promise<boolean> {
+    const result = await db.delete(schema.projects).where(eq(schema.projects.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  async getProjectsByClient(clientId: string): Promise<schema.Project[]> {
+    return await db.select().from(schema.projects)
+      .where(eq(schema.projects.clientId, clientId))
+      .orderBy(desc(schema.projects.createdAt));
+  }
+
+  async getProjectStats(projectId: string): Promise<{
+    totalHours: string;
+    billableHours: string;
+    unbilledHours: string;
+    totalCost: string;
+  }> {
+    const project = await this.getProject(projectId);
+    if (!project) {
+      return {
+        totalHours: "0",
+        billableHours: "0",
+        unbilledHours: "0",
+        totalCost: "0"
+      };
+    }
+
+    const timeEntries = await this.getTimeEntriesByProject(projectId);
+    
+    const totalHours = timeEntries.reduce((sum, entry) => sum + parseFloat(entry.hours), 0);
+    const billableHours = timeEntries
+      .filter(entry => entry.billable)
+      .reduce((sum, entry) => sum + parseFloat(entry.hours), 0);
+    const unbilledHours = timeEntries
+      .filter(entry => entry.billable && !entry.invoiceId)
+      .reduce((sum, entry) => sum + parseFloat(entry.hours), 0);
+    
+    const hourlyRate = parseFloat(project.hourlyRate || "0");
+    const totalCost = billableHours * hourlyRate;
+
+    return {
+      totalHours: totalHours.toFixed(2),
+      billableHours: billableHours.toFixed(2),
+      unbilledHours: unbilledHours.toFixed(2),
+      totalCost: totalCost.toFixed(2)
+    };
+  }
+
+  async getAllTimeEntries(): Promise<schema.TimeEntry[]> {
+    return await db.select().from(schema.timeEntries).orderBy(desc(schema.timeEntries.date));
+  }
+
+  async getTimeEntry(id: string): Promise<schema.TimeEntry | undefined> {
+    const result = await db.select().from(schema.timeEntries).where(eq(schema.timeEntries.id, id));
+    return result[0];
+  }
+
+  async getTimeEntriesByProject(projectId: string): Promise<schema.TimeEntry[]> {
+    return await db.select().from(schema.timeEntries)
+      .where(eq(schema.timeEntries.projectId, projectId))
+      .orderBy(desc(schema.timeEntries.date));
+  }
+
+  async getTimeEntriesByUser(userId: string): Promise<schema.TimeEntry[]> {
+    return await db.select().from(schema.timeEntries)
+      .where(eq(schema.timeEntries.userId, userId))
+      .orderBy(desc(schema.timeEntries.date));
+  }
+
+  async getUnbilledTimeEntries(projectId?: string): Promise<schema.TimeEntry[]> {
+    const conditions = [
+      eq(schema.timeEntries.billable, true),
+      sql`${schema.timeEntries.invoiceId} IS NULL`
+    ];
+    
+    if (projectId) {
+      conditions.push(eq(schema.timeEntries.projectId, projectId));
+    }
+
+    return await db.select().from(schema.timeEntries)
+      .where(and(...conditions))
+      .orderBy(desc(schema.timeEntries.date));
+  }
+
+  async createTimeEntry(timeEntry: schema.InsertTimeEntry): Promise<schema.TimeEntry> {
+    const result = await db.insert(schema.timeEntries).values(timeEntry).returning();
+    return result[0];
+  }
+
+  async updateTimeEntry(id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined> {
+    const result = await db
+      .update(schema.timeEntries)
+      .set({ ...timeEntry, updatedAt: new Date() })
+      .where(eq(schema.timeEntries.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteTimeEntry(id: string): Promise<boolean> {
+    const result = await db.delete(schema.timeEntries).where(eq(schema.timeEntries.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  async markTimeEntriesAsBilled(timeEntryIds: string[], invoiceId: string): Promise<boolean> {
+    await db
+      .update(schema.timeEntries)
+      .set({ invoiceId, updatedAt: new Date() })
+      .where(inArray(schema.timeEntries.id, timeEntryIds));
+    return true;
   }
 }
 
