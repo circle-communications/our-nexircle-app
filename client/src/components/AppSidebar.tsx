@@ -14,6 +14,7 @@ import {
   FileX,
   Briefcase,
   Clock,
+  Repeat,
 } from "lucide-react";
 import {
   Sidebar,
@@ -78,6 +79,11 @@ const menuItems = [
     title: "Expenses",
     url: "/expenses",
     icon: DollarSign,
+  },
+  {
+    title: "Recurring Expenses",
+    url: "/recurring-expenses",
+    icon: Repeat,
   },
   {
     title: "Projects",
