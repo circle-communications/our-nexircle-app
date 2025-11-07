@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Repeat } from "lucide-react";
+import { Repeat, DollarSign } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef, PaginationState } from "@/components/AdvancedDataTable";
@@ -8,6 +8,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/comp
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 interface RecurringExpenseRow {
   id: string;
@@ -204,7 +205,16 @@ export default function RecurringExpenses() {
         createButtonLink="/recurring-expenses/new"
       />
 
-      <div className="flex-1 overflow-hidden px-6 pb-6">
+      <div className="flex-1 overflow-hidden px-6 pb-6 space-y-4">
+        <div className="flex justify-start">
+          <Link href="/expenses">
+            <Button variant="outline" data-testid="button-expenses">
+              <DollarSign className="mr-2 h-4 w-4" />
+              View All Expenses
+            </Button>
+          </Link>
+        </div>
+        
         <AdvancedDataTable
           data={paginatedData}
           columns={columns}

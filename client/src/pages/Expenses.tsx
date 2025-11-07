@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
-import { DollarSign } from "lucide-react";
+import { DollarSign, Repeat } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
@@ -10,6 +10,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/comp
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { expenseStatsMapper } from "@/lib/statsMappers";
+import { Button } from "@/components/ui/button";
 
 interface ExpenseRow {
   id: string;
@@ -204,7 +205,13 @@ export default function Expenses() {
         exportEndpoint="/api/expenses/export"
       />
 
-      <div className="flex justify-end">
+      <div className="flex justify-between items-center">
+        <Link href="/recurring-expenses">
+          <Button variant="outline" data-testid="button-recurring-expenses">
+            <Repeat className="mr-2 h-4 w-4" />
+            Recurring Expenses
+          </Button>
+        </Link>
         <DateRangePicker
           dateRange={dateRange}
           onDateRangeChange={(range) => {
