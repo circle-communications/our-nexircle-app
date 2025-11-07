@@ -16,6 +16,14 @@ export const userRoleEnum = pgEnum("user_role", [
   "user"
 ]);
 
+export const subscriptionStatusEnum = pgEnum("subscription_status", [
+  "trial",
+  "active",
+  "cancelled",
+  "expired",
+  "past_due"
+]);
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
@@ -23,6 +31,12 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   password: text("password"),
   status: userStatusEnum("status").default("active").notNull(),
+  role: userRoleEnum("role").default("admin").notNull(),
+  subscriptionStatus: subscriptionStatusEnum("subscription_status").default("trial").notNull(),
+  trialEndsAt: timestamp("trial_ends_at"),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  subscriptionEndsAt: timestamp("subscription_ends_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -1298,6 +1312,38 @@ export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
 
 export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;
 export type TimeEntry = typeof timeEntries.$inferSelect;
+
+// Subscription Plans
+export const planIntervalEnum = pgEnum("plan_interval", [
+  "month",
+  "year"
+]);
+
+export const subscriptionPlans = pgTable("subscription_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  stripePriceId: text("stripe_price_id").notNull().unique(),
+  stripeProductId: text("stripe_product_id").notNull(),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("USD").notNull(),
+  interval: planIntervalEnum("interval").notNull(),
+  trialDays: integer("trial_days").default(15).notNull(),
+  features: text("features"), // JSON array of features
+  isActive: boolean("is_active").default(true).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
+export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
 
 // Pagination and Filtering Types
 export interface PaginationParams {
