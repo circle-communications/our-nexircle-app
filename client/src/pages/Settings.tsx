@@ -1047,36 +1047,38 @@ export default function Settings() {
       </div>
 
       <Tabs defaultValue="company" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="company" data-testid="tab-company">
-            <Building2 className="w-4 h-4 mr-2" />
-            Company
-          </TabsTrigger>
-          <TabsTrigger value="integrations" data-testid="tab-integrations">
-            <CreditCard className="w-4 h-4 mr-2" />
-            Integrations
-          </TabsTrigger>
-          <TabsTrigger value="pdf-documents" data-testid="tab-pdf-documents">
-            <FileText className="w-4 h-4 mr-2" />
-            PDF Documents
-          </TabsTrigger>
-          <TabsTrigger value="templates" data-testid="tab-templates">
-            <Palette className="w-4 h-4 mr-2" />
-            Templates
-          </TabsTrigger>
-          <TabsTrigger value="notifications" data-testid="tab-notifications">
-            <Bell className="w-4 h-4 mr-2" />
-            Notifications
-          </TabsTrigger>
-          <TabsTrigger value="team" data-testid="tab-team">
-            <Users className="w-4 h-4 mr-2" />
-            Team
-          </TabsTrigger>
-          <TabsTrigger value="payment-reminders" data-testid="tab-payment-reminders">
-            <Clock className="w-4 h-4 mr-2" />
-            Payment Reminders
-          </TabsTrigger>
-        </TabsList>
+        <div className="w-full overflow-x-auto">
+          <TabsList className="w-max">
+            <TabsTrigger value="company" data-testid="tab-company">
+              <Building2 className="w-4 h-4 mr-2" />
+              Company
+            </TabsTrigger>
+            <TabsTrigger value="integrations" data-testid="tab-integrations">
+              <CreditCard className="w-4 h-4 mr-2" />
+              Integrations
+            </TabsTrigger>
+            <TabsTrigger value="pdf-documents" data-testid="tab-pdf-documents">
+              <FileText className="w-4 h-4 mr-2" />
+              PDF Documents
+            </TabsTrigger>
+            <TabsTrigger value="templates" data-testid="tab-templates">
+              <Palette className="w-4 h-4 mr-2" />
+              Templates
+            </TabsTrigger>
+            <TabsTrigger value="notifications" data-testid="tab-notifications">
+              <Bell className="w-4 h-4 mr-2" />
+              Notifications
+            </TabsTrigger>
+            <TabsTrigger value="team" data-testid="tab-team">
+              <Users className="w-4 h-4 mr-2" />
+              Team
+            </TabsTrigger>
+            <TabsTrigger value="payment-reminders" data-testid="tab-payment-reminders">
+              <Clock className="w-4 h-4 mr-2" />
+              Payment Reminders
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="company" className="space-y-6">
           <form onSubmit={handleSaveCompany}>
