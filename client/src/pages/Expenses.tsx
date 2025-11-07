@@ -22,6 +22,7 @@ interface ExpenseRow {
 }
 
 export default function Expenses() {
+  console.log("🔍 REAL Expenses.tsx loaded - button should render!");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
@@ -194,6 +195,19 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
+      <div className="mb-4">
+        <Button 
+          variant="default" 
+          size="lg"
+          onClick={() => setLocation("/recurring-expenses")}
+          data-testid="button-recurring-expenses"
+          className="w-full bg-primary text-primary-foreground"
+        >
+          <Repeat className="mr-2 h-4 w-4" />
+          🔴 TEST: Go to Recurring Expenses
+        </Button>
+      </div>
+
       <ModuleHeader
         title="Expenses"
         description="Track your business expenses"
@@ -205,23 +219,13 @@ export default function Expenses() {
         exportEndpoint="/api/expenses/export"
       />
 
-      <div className="flex justify-between items-center gap-4">
-        <Button 
-          variant="outline" 
-          onClick={() => setLocation("/recurring-expenses")}
-          data-testid="button-recurring-expenses"
-        >
-          <Repeat className="mr-2 h-4 w-4" />
-          Recurring Expenses
-        </Button>
-        <DateRangePicker
-          dateRange={dateRange}
-          onDateRangeChange={(range) => {
-            setDateRange(range);
-            setPage(1);
-          }}
-        />
-      </div>
+      <DateRangePicker
+        dateRange={dateRange}
+        onDateRangeChange={(range) => {
+          setDateRange(range);
+          setPage(1);
+        }}
+      />
 
       <AdvancedDataTable
         columns={columns}
