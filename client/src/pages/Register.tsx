@@ -2,23 +2,37 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FileText } from "lucide-react";
-import { Link } from "wouter";
-import { useState } from "react";
+import { FileText, Loader2, CheckCircle2 } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function Register() {
   const { toast } = useToast();
+  const { signup, isAuthenticated, isLoading: authLoading } = useAuth();
+  const [, setLocation] = useLocation();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    username: "",
     company: "",
     password: "",
     confirmPassword: "",
   });
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      setLocation('/');
+    }
+  }, [isAuthenticated, authLoading, setLocation]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate passwords match
     if (formData.password !== formData.confirmPassword) {
       toast({
         title: "Error",
@@ -27,11 +41,42 @@ export default function Register() {
       });
       return;
     }
-    console.log("Register:", formData);
-    toast({
-      title: "Account created",
-      description: "Welcome to SmartInvoice!",
-    });
+
+    // Validate password length
+    if (formData.password.length < 8) {
+      toast({
+        title: "Error",
+        description: "Password must be at least 8 characters long",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await signup({
+        name: formData.name,
+        email: formData.email,
+        username: formData.username,
+        password: formData.password,
+        company: formData.company || undefined,
+      });
+      
+      toast({
+        title: "Account created successfully!",
+        description: "Your 15-day free trial has started. Welcome to SmartInvoice!",
+      });
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      toast({
+        title: "Registration failed",
+        description: error.message || "Failed to create account. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -47,7 +92,7 @@ export default function Register() {
         <Card>
           <CardHeader>
             <CardTitle>Create an account</CardTitle>
-            <CardDescription>Get started with SmartInvoice today</CardDescription>
+            <CardDescription>Start your 15-day free trial today - no credit card required</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -75,13 +120,24 @@ export default function Register() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="company">Company Name</Label>
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  placeholder="johndoe"
+                  value={formData.username}
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                  required
+                  minLength={3}
+                  data-testid="input-username"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="company">Company Name (Optional)</Label>
                 <Input
                   id="company"
                   placeholder="Your Company Inc"
                   value={formData.company}
                   onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                  required
                   data-testid="input-company"
                 />
               </div>
@@ -94,8 +150,10 @@ export default function Register() {
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   required
+                  minLength={8}
                   data-testid="input-password"
                 />
+                <p className="text-xs text-muted-foreground">At least 8 characters</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">Confirm Password</Label>
@@ -109,8 +167,31 @@ export default function Register() {
                   data-testid="input-confirm-password"
                 />
               </div>
-              <Button type="submit" className="w-full" data-testid="button-register">
-                Create Account
+              
+              <div className="bg-muted/50 rounded-md p-3 space-y-2">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <span className="text-xs text-muted-foreground">15-day free trial included</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <span className="text-xs text-muted-foreground">No credit card required</span>
+                </div>
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                  <span className="text-xs text-muted-foreground">Full access to all features</span>
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-register">
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Creating account...
+                  </>
+                ) : (
+                  "Create Account & Start Free Trial"
+                )}
               </Button>
             </form>
 

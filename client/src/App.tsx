@@ -1,4 +1,4 @@
-import { Switch, Route, useLocation } from "wouter";
+import { Switch, Route, useLocation, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -7,6 +7,8 @@ import { SidebarProvider, SidebarTrigger, SidebarInset, useSidebar } from "@/com
 import AppSidebar from "@/components/AppSidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileNav from "@/components/MobileNav";
+import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { Loader2 } from "lucide-react";
 
 import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
@@ -59,6 +61,26 @@ import PortalDashboard from "@/pages/portal/PortalDashboard";
 import PortalInvoices from "@/pages/portal/PortalInvoices";
 import PortalEstimates from "@/pages/portal/PortalEstimates";
 
+// Protected route wrapper - redirects to login if not authenticated
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const [location] = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" data-testid="loader-auth" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Redirect to="/login" />;
+  }
+
+  return <>{children}</>;
+}
+
 function AuthenticatedLayoutContent({ children }: { children: React.ReactNode }) {
   const { toggleSidebar } = useSidebar();
 
@@ -94,333 +116,435 @@ function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
 }
 
 function Router() {
-  const [location] = useLocation();
-  const isAuthPage = location === "/login" || location === "/register";
-
   return (
     <Switch>
+      {/* Public routes */}
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/accept-invitation/:token" component={AcceptInvitation} />
       <Route path="/track/:token" component={PublicTracking} />
       
+      {/* Client portal routes (separate auth system) */}
       <Route path="/client-portal/login" component={PortalLogin} />
       <Route path="/client-portal/dashboard" component={PortalDashboard} />
       <Route path="/client-portal/invoices" component={PortalInvoices} />
       <Route path="/client-portal/estimates" component={PortalEstimates} />
       
+      {/* Protected routes */}
       <Route path="/">
-        {isAuthPage ? null : (
+        <ProtectedRoute>
           <AuthenticatedLayout>
             <Dashboard />
           </AuthenticatedLayout>
-        )}
+        </ProtectedRoute>
       </Route>
       
       <Route path="/dashboard">
-        <AuthenticatedLayout>
-          <Dashboard />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Dashboard />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/clients">
-        <AuthenticatedLayout>
-          <Clients />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Clients />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/clients/new">
-        <AuthenticatedLayout>
-          <ClientForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ClientForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/clients/:id/edit">
-        <AuthenticatedLayout>
-          <ClientForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ClientForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/clients/:id/ledger">
-        <AuthenticatedLayout>
-          <ClientLedger />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ClientLedger />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/clients/:id">
-        <AuthenticatedLayout>
-          <ClientDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ClientDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/items">
-        <AuthenticatedLayout>
-          <Items />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Items />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/items/new">
-        <AuthenticatedLayout>
-          <ItemForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ItemForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/items/:id/edit">
-        <AuthenticatedLayout>
-          <ItemForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ItemForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/items/:id">
-        <AuthenticatedLayout>
-          <ItemDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ItemDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/invoices">
-        <AuthenticatedLayout>
-          <Invoices />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Invoices />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/invoices-table">
-        <AuthenticatedLayout>
-          <InvoicesTable />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <InvoicesTable />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/invoices/new">
-        <AuthenticatedLayout>
-          <InvoiceForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <InvoiceForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/invoices/:id/edit">
-        <AuthenticatedLayout>
-          <InvoiceForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <InvoiceForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/invoices/:id">
-        <AuthenticatedLayout>
-          <InvoiceDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <InvoiceDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/estimates">
-        <AuthenticatedLayout>
-          <Estimates />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Estimates />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/estimates/new">
-        <AuthenticatedLayout>
-          <EstimateForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <EstimateForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/estimates/:id/edit">
-        <AuthenticatedLayout>
-          <EstimateForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <EstimateForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/estimates/:id">
-        <AuthenticatedLayout>
-          <EstimateDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <EstimateDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/payments">
-        <AuthenticatedLayout>
-          <Payments />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Payments />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/payments/new">
-        <AuthenticatedLayout>
-          <PaymentForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <PaymentForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/payments/:id/edit">
-        <AuthenticatedLayout>
-          <PaymentForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <PaymentForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/payments/:id">
-        <AuthenticatedLayout>
-          <PaymentDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <PaymentDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/expenses">
-        <AuthenticatedLayout>
-          <Expenses />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Expenses />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/expenses/new">
-        <AuthenticatedLayout>
-          <ExpenseForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ExpenseForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/expenses/:id/edit">
-        <AuthenticatedLayout>
-          <ExpenseForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ExpenseForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/expenses/:id">
-        <AuthenticatedLayout>
-          <ExpenseDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ExpenseDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-expenses">
-        <AuthenticatedLayout>
-          <RecurringExpenses />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringExpenses />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-expenses/new">
-        <AuthenticatedLayout>
-          <RecurringExpenseForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringExpenseForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-expenses/:id/edit">
-        <AuthenticatedLayout>
-          <RecurringExpenseForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringExpenseForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-expenses/:id">
-        <AuthenticatedLayout>
-          <RecurringExpenseDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringExpenseDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/projects">
-        <AuthenticatedLayout>
-          <Projects />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Projects />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/projects/new">
-        <AuthenticatedLayout>
-          <ProjectForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ProjectForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/projects/:id/edit">
-        <AuthenticatedLayout>
-          <ProjectForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ProjectForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/projects/:id">
-        <AuthenticatedLayout>
-          <ProjectDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ProjectDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/timesheets">
-        <AuthenticatedLayout>
-          <Timesheets />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Timesheets />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-invoices">
-        <AuthenticatedLayout>
-          <RecurringInvoices />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringInvoices />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-invoices/new">
-        <AuthenticatedLayout>
-          <RecurringInvoiceForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringInvoiceForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-invoices/:id/edit">
-        <AuthenticatedLayout>
-          <RecurringInvoiceForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringInvoiceForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/recurring-invoices/:id">
-        <AuthenticatedLayout>
-          <RecurringInvoiceDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <RecurringInvoiceDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/delivery-notes">
-        <AuthenticatedLayout>
-          <DeliveryNotes />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <DeliveryNotes />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/delivery-notes/new">
-        <AuthenticatedLayout>
-          <DeliveryNoteForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <DeliveryNoteForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/delivery-notes/:id/edit">
-        <AuthenticatedLayout>
-          <DeliveryNoteForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <DeliveryNoteForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/delivery-notes/:id">
-        <AuthenticatedLayout>
-          <DeliveryNoteDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <DeliveryNoteDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/credit-notes">
-        <AuthenticatedLayout>
-          <CreditNotes />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CreditNotes />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/credit-notes/new">
-        <AuthenticatedLayout>
-          <CreditNoteForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CreditNoteForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/credit-notes/:id/edit">
-        <AuthenticatedLayout>
-          <CreditNoteForm />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CreditNoteForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/credit-notes/:id">
-        <AuthenticatedLayout>
-          <CreditNoteDetail />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CreditNoteDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/documents">
-        <AuthenticatedLayout>
-          <Documents />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Documents />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/reports">
-        <AuthenticatedLayout>
-          <Reports />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Reports />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route path="/settings">
-        <AuthenticatedLayout>
-          <Settings />
-        </AuthenticatedLayout>
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <Settings />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
       </Route>
       
       <Route component={NotFound} />
@@ -431,10 +555,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
