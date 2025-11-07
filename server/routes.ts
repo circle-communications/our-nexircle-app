@@ -78,6 +78,257 @@ function hasModuleAccess(userRole: string, module: string): boolean {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  // ===== AUTHENTICATION MIDDLEWARE =====
+  
+  // Middleware to check if user is authenticated
+  function requireAuth(req: any, res: any, next: any) {
+    try {
+      const token = req.cookies?.authToken;
+      
+      if (!token) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const decoded = jwt.verify(token, secret) as { userId: string; email: string; role: string };
+      
+      // Attach user info to request
+      req.user = decoded;
+      next();
+    } catch (error) {
+      console.error("Auth middleware error:", error);
+      return res.status(401).json({ error: "Invalid or expired session" });
+    }
+  }
+
+  // Update getUserContext to use real authentication
+  function getUserContext(req: any): { userId: string; userRole: string } {
+    // If user is authenticated via middleware, use that
+    if (req.user) {
+      return {
+        userId: req.user.userId,
+        userRole: req.user.role,
+      };
+    }
+    
+    // DEVELOPMENT ONLY: Allow role override via X-User-Role header for testing RBAC
+    const isDevelopment = process.env.NODE_ENV === "development";
+    const roleOverride = req.headers["x-user-role"];
+    
+    if (isDevelopment && roleOverride) {
+      const validRoles = ["admin", "manager", "user"];
+      const role = String(roleOverride).toLowerCase();
+      
+      if (validRoles.includes(role)) {
+        return {
+          userId: `mock-${role}-user`,
+          userRole: role,
+        };
+      }
+    }
+    
+    // Default for development
+    return {
+      userId: "mock-admin-user",
+      userRole: "admin",
+    };
+  }
+
+  // ===== AUTHENTICATION ROUTES =====
+
+  // Get current user
+  app.get("/api/auth/me", requireAuth, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.user.userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Don't send password hash
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  // Register new user
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const signupSchema = z.object({
+        name: z.string().min(1, "Name is required"),
+        email: z.string().email("Invalid email address"),
+        username: z.string().min(3, "Username must be at least 3 characters"),
+        password: z.string().min(8, "Password must be at least 8 characters"),
+        company: z.string().optional(),
+      });
+
+      const validationResult = signupSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const { name, email, username, password, company } = validationResult.data;
+
+      // Check if user already exists
+      const existingUserByEmail = await storage.getUserByEmail(email);
+      if (existingUserByEmail) {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+
+      const existingUserByUsername = await storage.getUserByUsername(username);
+      if (existingUserByUsername) {
+        return res.status(400).json({ error: "Username already taken" });
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Calculate trial end date (15 days from now)
+      const trialEndsAt = new Date();
+      trialEndsAt.setDate(trialEndsAt.getDate() + 15);
+
+      // Create user with trial subscription
+      const newUser = await storage.createUser({
+        name,
+        email,
+        username,
+        password: hashedPassword,
+        role: "admin", // First user is admin, subsequent users via invites
+        status: "active",
+        subscriptionStatus: "trial",
+        trialEndsAt,
+      });
+
+      // If company name provided, update company settings
+      if (company) {
+        const settings = await storage.getCompanySettings();
+        if (settings) {
+          await storage.updateCompanySettings({
+            companyName: company,
+          });
+        }
+      }
+
+      // Generate JWT token
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const authToken = jwt.sign(
+        { 
+          userId: newUser.id,
+          email: newUser.email,
+          role: newUser.role,
+        },
+        secret,
+        { expiresIn: '7d' }
+      );
+
+      // Set secure httpOnly cookie
+      res.cookie('authToken', authToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      // Don't send password hash
+      const { password: _, ...userWithoutPassword } = newUser;
+      res.status(201).json({
+        user: userWithoutPassword,
+        message: "Account created successfully. Your 15-day free trial has started!",
+      });
+    } catch (error) {
+      console.error("Signup error:", error);
+      res.status(500).json({ error: "Failed to create account" });
+    }
+  });
+
+  // Login
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const loginSchema = z.object({
+        email: z.string().email("Invalid email address"),
+        password: z.string().min(1, "Password is required"),
+      });
+
+      const validationResult = loginSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const { email, password } = validationResult.data;
+
+      // Find user by email
+      const user = await storage.getUserByEmail(email);
+      
+      if (!user || !user.password) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      // Check password
+      const isPasswordValid = await bcrypt.compare(password, user.password);
+      
+      if (!isPasswordValid) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      // Check if account is suspended
+      if (user.status === "suspended" || user.status === "inactive") {
+        return res.status(403).json({ error: "Account is suspended or inactive" });
+      }
+
+      // Generate JWT token
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const authToken = jwt.sign(
+        { 
+          userId: user.id,
+          email: user.email,
+          role: user.role,
+        },
+        secret,
+        { expiresIn: '7d' }
+      );
+
+      // Set secure httpOnly cookie
+      res.cookie('authToken', authToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      // Don't send password hash
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({
+        user: userWithoutPassword,
+        message: "Login successful",
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Failed to login" });
+    }
+  });
+
+  // Logout
+  app.post("/api/auth/logout", async (req, res) => {
+    try {
+      res.clearCookie('authToken');
+      res.json({ success: true, message: "Logged out successfully" });
+    } catch (error) {
+      console.error("Logout error:", error);
+      res.status(500).json({ error: "Failed to logout" });
+    }
+  });
+
+  // ===== EXISTING ROUTES =====
+  
   app.get("/api/users", async (req, res) => {
     try {
       const users = await storage.getAllUsers();
