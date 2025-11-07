@@ -355,10 +355,7 @@ function TemplatesManagement() {
 
   const createMutation = useMutation({
     mutationFn: async (data: Partial<DocumentTemplate>) => {
-      return await apiRequest("/api/document-templates", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
+      return await apiRequest("POST", "/api/document-templates", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
@@ -373,10 +370,7 @@ function TemplatesManagement() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<DocumentTemplate> }) => {
-      return await apiRequest(`/api/document-templates/${id}`, {
-        method: "PUT",
-        body: JSON.stringify(data),
-      });
+      return await apiRequest("PUT", `/api/document-templates/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
@@ -391,9 +385,7 @@ function TemplatesManagement() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/document-templates/${id}`, {
-        method: "DELETE",
-      });
+      return await apiRequest("DELETE", `/api/document-templates/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
@@ -406,9 +398,7 @@ function TemplatesManagement() {
 
   const setDefaultMutation = useMutation({
     mutationFn: async (id: string) => {
-      return await apiRequest(`/api/document-templates/${id}/set-default`, {
-        method: "POST",
-      });
+      return await apiRequest("POST", `/api/document-templates/${id}/set-default`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/document-templates"] });
