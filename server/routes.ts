@@ -2487,7 +2487,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })),
         subtotal: creditNote.subtotal,
         taxAmount: creditNote.taxAmount,
-        discount: creditNote.discount,
+        discount: creditNote.discount || "0",
         total: creditNote.total,
         notes: creditNote.notes || "",
         reason: creditNote.reason || "",
