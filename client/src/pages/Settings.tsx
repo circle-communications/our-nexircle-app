@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -349,6 +350,26 @@ function TemplatesManagement() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<DocumentTemplate | null>(null);
   const [templateType, setTemplateType] = useState<"invoice" | "estimate">("invoice");
+  
+  const [formData, setFormData] = useState({
+    name: "",
+    primaryColor: "#7c3aed",
+    secondaryColor: "#333333",
+    accentColor: "#666666",
+    fontFamily: "Segoe UI, sans-serif",
+    fontSize: 12,
+    showLogo: true,
+    logoPosition: "left",
+    showCompanyInfo: true,
+    showQrCode: true,
+    headerText: "",
+    footerText: "",
+    termsAndConditions: "",
+    pageMarginTop: 20,
+    pageMarginBottom: 20,
+    pageMarginLeft: 20,
+    pageMarginRight: 20,
+  });
 
   const { data: templates, isLoading } = useQuery<DocumentTemplate[]>({
     queryKey: ["/api/document-templates"],
@@ -416,31 +437,80 @@ function TemplatesManagement() {
   const handleCreate = (type: "invoice" | "estimate") => {
     setTemplateType(type);
     setEditingTemplate(null);
+    setFormData({
+      name: `${type === "invoice" ? "Invoice" : "Estimate"} Template`,
+      primaryColor: "#7c3aed",
+      secondaryColor: "#333333",
+      accentColor: "#666666",
+      fontFamily: "Segoe UI, sans-serif",
+      fontSize: 12,
+      showLogo: true,
+      logoPosition: "left",
+      showCompanyInfo: true,
+      showQrCode: true,
+      headerText: "",
+      footerText: "",
+      termsAndConditions: "",
+      pageMarginTop: 20,
+      pageMarginBottom: 20,
+      pageMarginLeft: 20,
+      pageMarginRight: 20,
+    });
     setDialogOpen(true);
   };
 
   const handleEdit = (template: DocumentTemplate) => {
     setEditingTemplate(template);
     setTemplateType(template.type);
+    setFormData({
+      name: template.name,
+      primaryColor: template.primaryColor || "#7c3aed",
+      secondaryColor: template.secondaryColor || "#333333",
+      accentColor: template.accentColor || "#666666",
+      fontFamily: template.fontFamily || "Segoe UI, sans-serif",
+      fontSize: template.fontSize ?? 12,
+      showLogo: template.showLogo ?? true,
+      logoPosition: template.logoPosition || "left",
+      showCompanyInfo: template.showCompanyInfo ?? true,
+      showQrCode: template.showQrCode ?? true,
+      headerText: template.headerText || "",
+      footerText: template.footerText || "",
+      termsAndConditions: template.termsAndConditions || "",
+      pageMarginTop: template.pageMarginTop ?? 20,
+      pageMarginBottom: template.pageMarginBottom ?? 20,
+      pageMarginLeft: template.pageMarginLeft ?? 20,
+      pageMarginRight: template.pageMarginRight ?? 20,
+    });
     setDialogOpen(true);
   };
 
   const handleSubmit = () => {
+    const parsedFontSize = Number(formData.fontSize);
+    const parsedMarginTop = Number(formData.pageMarginTop);
+    const parsedMarginBottom = Number(formData.pageMarginBottom);
+    const parsedMarginLeft = Number(formData.pageMarginLeft);
+    const parsedMarginRight = Number(formData.pageMarginRight);
+
     const templateData = {
-      name: `${templateType === "invoice" ? "Invoice" : "Estimate"} Template`,
+      name: formData.name,
       type: templateType,
-      primaryColor: "#3b82f6",
-      secondaryColor: "#64748b",
-      accentColor: "#10b981",
-      fontFamily: "Arial",
-      fontSize: 12,
-      logoPosition: "left" as const,
-      showQrCode: true,
-      showCompanyInfo: true,
-      headerText: "",
-      footerText: "",
-      pageMargins: { top: 40, right: 40, bottom: 40, left: 40 },
-      isDefault: false,
+      primaryColor: formData.primaryColor,
+      secondaryColor: formData.secondaryColor,
+      accentColor: formData.accentColor,
+      fontFamily: formData.fontFamily,
+      fontSize: Number.isNaN(parsedFontSize) ? 12 : parsedFontSize,
+      showLogo: formData.showLogo,
+      logoPosition: formData.logoPosition,
+      showCompanyInfo: formData.showCompanyInfo,
+      showQrCode: formData.showQrCode,
+      headerText: formData.headerText,
+      footerText: formData.footerText,
+      termsAndConditions: formData.termsAndConditions,
+      pageMarginTop: Number.isNaN(parsedMarginTop) ? 20 : parsedMarginTop,
+      pageMarginBottom: Number.isNaN(parsedMarginBottom) ? 20 : parsedMarginBottom,
+      pageMarginLeft: Number.isNaN(parsedMarginLeft) ? 20 : parsedMarginLeft,
+      pageMarginRight: Number.isNaN(parsedMarginRight) ? 20 : parsedMarginRight,
+      isDefault: editingTemplate ? editingTemplate.isDefault : false,
     };
 
     if (editingTemplate) {
@@ -670,26 +740,310 @@ function TemplatesManagement() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-3xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle>
               {editingTemplate ? "Edit Template" : `Create ${templateType === "invoice" ? "Invoice" : "Estimate"} Template`}
             </DialogTitle>
             <DialogDescription>
-              Customize the appearance of your PDF documents
+              Customize colors, fonts, layout and more for your PDF documents
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <Alert>
-              <Info className="h-4 w-4" />
-              <AlertDescription>
-                Template customization with color pickers, font selectors, and layout options will be available in the next update.
-                For now, templates use default professional styling.
-              </AlertDescription>
-            </Alert>
-          </div>
+          <ScrollArea className="max-h-[60vh] pr-4">
+            <div className="space-y-6">
+              {/* Template Name */}
+              <div className="space-y-2">
+                <Label htmlFor="template-name">Template Name</Label>
+                <Input
+                  id="template-name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Professional Invoice"
+                  data-testid="input-template-name"
+                />
+              </div>
+
+              {/* Brand Colors Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Palette className="w-4 h-4" />
+                  <h4 className="font-semibold text-sm">Brand Colors</h4>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="primary-color">Primary Color</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="primary-color"
+                        type="color"
+                        value={formData.primaryColor}
+                        onChange={(e) => setFormData({ ...formData, primaryColor: e.target.value })}
+                        className="w-16 h-9 p-1 cursor-pointer"
+                        data-testid="input-primary-color"
+                      />
+                      <Input
+                        value={formData.primaryColor}
+                        onChange={(e) => setFormData({ ...formData, primaryColor: e.target.value })}
+                        placeholder="#7c3aed"
+                        className="flex-1"
+                        data-testid="input-primary-color-text"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="secondary-color">Secondary Color</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="secondary-color"
+                        type="color"
+                        value={formData.secondaryColor}
+                        onChange={(e) => setFormData({ ...formData, secondaryColor: e.target.value })}
+                        className="w-16 h-9 p-1 cursor-pointer"
+                        data-testid="input-secondary-color"
+                      />
+                      <Input
+                        value={formData.secondaryColor}
+                        onChange={(e) => setFormData({ ...formData, secondaryColor: e.target.value })}
+                        placeholder="#333333"
+                        className="flex-1"
+                        data-testid="input-secondary-color-text"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="accent-color">Accent Color</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="accent-color"
+                        type="color"
+                        value={formData.accentColor}
+                        onChange={(e) => setFormData({ ...formData, accentColor: e.target.value })}
+                        className="w-16 h-9 p-1 cursor-pointer"
+                        data-testid="input-accent-color"
+                      />
+                      <Input
+                        value={formData.accentColor}
+                        onChange={(e) => setFormData({ ...formData, accentColor: e.target.value })}
+                        placeholder="#666666"
+                        className="flex-1"
+                        data-testid="input-accent-color-text"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Typography Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4" />
+                  <h4 className="font-semibold text-sm">Typography</h4>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="font-family">Font Family</Label>
+                    <Select
+                      value={formData.fontFamily}
+                      onValueChange={(value) => setFormData({ ...formData, fontFamily: value })}
+                    >
+                      <SelectTrigger data-testid="select-font-family">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Segoe UI, sans-serif">Segoe UI</SelectItem>
+                        <SelectItem value="Arial, sans-serif">Arial</SelectItem>
+                        <SelectItem value="Helvetica, sans-serif">Helvetica</SelectItem>
+                        <SelectItem value="Times New Roman, serif">Times New Roman</SelectItem>
+                        <SelectItem value="Georgia, serif">Georgia</SelectItem>
+                        <SelectItem value="Courier New, monospace">Courier New</SelectItem>
+                        <SelectItem value="Verdana, sans-serif">Verdana</SelectItem>
+                        <SelectItem value="Tahoma, sans-serif">Tahoma</SelectItem>
+                        <SelectItem value="Trebuchet MS, sans-serif">Trebuchet MS</SelectItem>
+                        <SelectItem value="Palatino, serif">Palatino</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="font-size">Font Size (pt)</Label>
+                    <Input
+                      id="font-size"
+                      type="number"
+                      min="8"
+                      max="24"
+                      value={formData.fontSize}
+                      onChange={(e) => setFormData({ ...formData, fontSize: parseInt(e.target.value) || 12 })}
+                      data-testid="input-font-size"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Layout Options Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4" />
+                  <h4 className="font-semibold text-sm">Layout Options</h4>
+                </div>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="logo-position">Logo Position</Label>
+                    <Select
+                      value={formData.logoPosition}
+                      onValueChange={(value) => setFormData({ ...formData, logoPosition: value })}
+                    >
+                      <SelectTrigger data-testid="select-logo-position">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="left">Left</SelectItem>
+                        <SelectItem value="center">Center</SelectItem>
+                        <SelectItem value="right">Right</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="show-logo">Show Company Logo</Label>
+                      <p className="text-xs text-muted-foreground">Display logo on documents</p>
+                    </div>
+                    <Switch
+                      id="show-logo"
+                      checked={formData.showLogo}
+                      onCheckedChange={(checked) => setFormData({ ...formData, showLogo: checked })}
+                      data-testid="switch-show-logo"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="show-company-info">Show Company Information</Label>
+                      <p className="text-xs text-muted-foreground">Display address and contact details</p>
+                    </div>
+                    <Switch
+                      id="show-company-info"
+                      checked={formData.showCompanyInfo}
+                      onCheckedChange={(checked) => setFormData({ ...formData, showCompanyInfo: checked })}
+                      data-testid="switch-show-company-info"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label htmlFor="show-qr-code">Show QR Code</Label>
+                      <p className="text-xs text-muted-foreground">Display verification QR code</p>
+                    </div>
+                    <Switch
+                      id="show-qr-code"
+                      checked={formData.showQrCode}
+                      onCheckedChange={(checked) => setFormData({ ...formData, showQrCode: checked })}
+                      data-testid="switch-show-qr-code"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Page Margins Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4" />
+                  <h4 className="font-semibold text-sm">Page Margins (mm)</h4>
+                </div>
+                <div className="grid gap-4 grid-cols-2 sm:grid-cols-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="margin-top">Top</Label>
+                    <Input
+                      id="margin-top"
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={formData.pageMarginTop}
+                      onChange={(e) => setFormData({ ...formData, pageMarginTop: parseInt(e.target.value) || 0 })}
+                      data-testid="input-margin-top"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="margin-right">Right</Label>
+                    <Input
+                      id="margin-right"
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={formData.pageMarginRight}
+                      onChange={(e) => setFormData({ ...formData, pageMarginRight: parseInt(e.target.value) || 0 })}
+                      data-testid="input-margin-right"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="margin-bottom">Bottom</Label>
+                    <Input
+                      id="margin-bottom"
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={formData.pageMarginBottom}
+                      onChange={(e) => setFormData({ ...formData, pageMarginBottom: parseInt(e.target.value) || 0 })}
+                      data-testid="input-margin-bottom"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="margin-left">Left</Label>
+                    <Input
+                      id="margin-left"
+                      type="number"
+                      min="0"
+                      max="50"
+                      value={formData.pageMarginLeft}
+                      onChange={(e) => setFormData({ ...formData, pageMarginLeft: parseInt(e.target.value) || 0 })}
+                      data-testid="input-margin-left"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Custom Text Section */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4" />
+                  <h4 className="font-semibold text-sm">Custom Text</h4>
+                </div>
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="header-text">Header Text</Label>
+                    <Textarea
+                      id="header-text"
+                      value={formData.headerText}
+                      onChange={(e) => setFormData({ ...formData, headerText: e.target.value })}
+                      placeholder="Optional header text for top of document"
+                      rows={2}
+                      data-testid="input-header-text"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="footer-text">Footer Text</Label>
+                    <Textarea
+                      id="footer-text"
+                      value={formData.footerText}
+                      onChange={(e) => setFormData({ ...formData, footerText: e.target.value })}
+                      placeholder="Optional footer text for bottom of document"
+                      rows={2}
+                      data-testid="input-footer-text"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="terms">Terms and Conditions</Label>
+                    <Textarea
+                      id="terms"
+                      value={formData.termsAndConditions}
+                      onChange={(e) => setFormData({ ...formData, termsAndConditions: e.target.value })}
+                      placeholder="Enter terms and conditions"
+                      rows={3}
+                      data-testid="input-terms"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollArea>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} data-testid="button-cancel-template">
               Cancel
             </Button>
             <Button
