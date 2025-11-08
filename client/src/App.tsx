@@ -70,9 +70,10 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
   const { isAuthenticated, isLoading } = useAuth();
   const [location] = useLocation();
 
-  const { data: companySettings, isLoading: isLoadingSettings } = useQuery<CompanySettings>({
+  const { data: companySettings, isLoading: isLoadingSettings, isError } = useQuery<CompanySettings>({
     queryKey: ["/api/company-settings"],
     enabled: isAuthenticated && !skipOnboardingCheck,
+    retry: 1,
   });
 
   if (isLoading || (!skipOnboardingCheck && isLoadingSettings)) {
@@ -87,8 +88,14 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
     return <Redirect to="/login" />;
   }
 
-  if (!skipOnboardingCheck && companySettings && !companySettings.name && location !== "/onboarding") {
-    return <Redirect to="/onboarding" />;
+  if (!skipOnboardingCheck && isError) {
+    return <Redirect to="/login" />;
+  }
+
+  if (!skipOnboardingCheck && location !== "/onboarding") {
+    if (!companySettings || !companySettings.name || companySettings.name === "My Company") {
+      return <Redirect to="/onboarding" />;
+    }
   }
 
   return <>{children}</>;
