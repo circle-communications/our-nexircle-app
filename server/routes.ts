@@ -282,7 +282,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Find user by email
       const user = await storage.getUserByEmail(email);
       
-      if (!user || !user.password) {
+      if (!user) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      // Check if user has a password (users who signed up with Google won't have one)
+      if (!user.password || (typeof user.password === 'string' && user.password.trim() === "")) {
+        // Check if user has Google ID to provide helpful error message
+        if (user.googleId) {
+          return res.status(400).json({ 
+            error: "This account uses Google sign-in. Please click 'Continue with Google' to log in." 
+          });
+        }
         return res.status(401).json({ error: "Invalid email or password" });
       }
 
@@ -341,54 +352,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Google OAuth routes
-  app.get("/api/auth/google", 
-    passport.authenticate("google", { 
-      scope: ["profile", "email"] 
-    })
-  );
+  // Check if Google OAuth is configured
+  app.get("/api/auth/google/status", (req, res) => {
+    const isConfigured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+    res.json({ enabled: isConfigured });
+  });
 
-  app.get("/api/auth/google/callback",
-    passport.authenticate("google", { 
-      failureRedirect: "/login",
-      session: false,
-    }),
-    async (req, res) => {
-      try {
-        const user = req.user as any;
-        
-        if (!user) {
-          return res.redirect("/login?error=authentication_failed");
+  // Google OAuth routes - only if credentials are configured
+  const googleOAuthEnabled = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  
+  if (googleOAuthEnabled) {
+    app.get("/api/auth/google", 
+      passport.authenticate("google", { 
+        scope: ["profile", "email"] 
+      })
+    );
+
+    app.get("/api/auth/google/callback",
+      passport.authenticate("google", { 
+        failureRedirect: "/login",
+        session: false,
+      }),
+      async (req, res) => {
+        try {
+          const user = req.user as any;
+          
+          if (!user) {
+            return res.redirect("/login?error=authentication_failed");
+          }
+
+          // Generate JWT token
+          const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+          const authToken = jwt.sign(
+            { 
+              userId: user.id,
+              email: user.email,
+              role: user.role,
+            },
+            secret,
+            { expiresIn: '7d' }
+          );
+
+          // Set secure httpOnly cookie
+          res.cookie('authToken', authToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+          });
+
+          // Redirect to dashboard
+          res.redirect("/");
+        } catch (error) {
+          console.error("Google OAuth callback error:", error);
+          res.redirect("/login?error=authentication_failed");
         }
-
-        // Generate JWT token
-        const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-        const authToken = jwt.sign(
-          { 
-            userId: user.id,
-            email: user.email,
-            role: user.role,
-          },
-          secret,
-          { expiresIn: '7d' }
-        );
-
-        // Set secure httpOnly cookie
-        res.cookie('authToken', authToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        });
-
-        // Redirect to dashboard
-        res.redirect("/");
-      } catch (error) {
-        console.error("Google OAuth callback error:", error);
-        res.redirect("/login?error=authentication_failed");
       }
-    }
-  );
+    );
+  } else {
+    // Provide helpful error if Google OAuth is not configured
+    app.get("/api/auth/google", (req, res) => {
+      res.status(503).json({ 
+        error: "Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET environment variables." 
+      });
+    });
+  }
 
   // ===== EXISTING ROUTES =====
   

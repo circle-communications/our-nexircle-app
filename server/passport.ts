@@ -57,7 +57,7 @@ export function setupPassport() {
                   username: email?.split('@')[0] || `google_${profile.id}`,
                   name: profile.displayName || "Google User",
                   googleId: profile.id,
-                  password: "", // No password for OAuth users
+                  // No password for OAuth users - will be null by default
                   role: "admin" as const, // First user is admin
                   status: "active" as const,
                   subscriptionStatus: "trial" as const,
