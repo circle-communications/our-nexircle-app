@@ -27,10 +27,19 @@ Preferred communication style: Simple, everyday language.
 - **Currency Management:** Global company setting for currency, historical preservation for existing documents, dynamic symbol display.
 - **Auto Payment Reminders:** Configurable rules (before/on/after due date), multi-channel (email, WhatsApp via Meta Cloud API), custom templates, and tracking.
 - **Partial Payments & Ledger:** Support for partial payments, automatic invoice status updates, and comprehensive payment history.
-- **Customer Portal (Simplified):**
-    - Self-service for clients to view invoices/estimates and approve estimates.
-    - Magic link authentication with JWT, strict client-scoped data access.
-    - Admin management to enable/disable portal access per client.
+- **Customer Portal (Fully Implemented Nov 2025):**
+    - **Authentication:** Magic link system with JWT tokens, 7-day session expiry in httpOnly cookies
+    - **Dashboard:** Financial summary showing total invoices, estimates, payments, outstanding balance, and overdue items
+    - **Invoice Viewing:** Clients can view all their invoices with details (number, dates, status, amounts)
+    - **Estimate Management:** View estimates and approve/decline directly from the portal
+    - **Security:** Strict client-scoped data access - clients only see their own data
+    - **Session Management:** Portal session stored separately from admin sessions
+    - **Admin Control:** Enable/disable portal access per client, generate magic links
+    - **Routes:**
+        - `/client-portal/login?token=XXX` - Magic link login
+        - `/client-portal/dashboard` - Client dashboard
+        - `/client-portal/invoices` - View all invoices
+        - `/client-portal/estimates` - View and manage estimates
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless) via Drizzle ORM for type-safe queries and migrations.
