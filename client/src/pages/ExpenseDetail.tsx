@@ -92,7 +92,7 @@ export default function ExpenseDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
           <Link href="/expenses">
             <Button variant="outline" size="icon" data-testid="button-back">
