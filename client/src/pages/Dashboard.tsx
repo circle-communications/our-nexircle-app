@@ -10,7 +10,7 @@ import type { Invoice, DeliveryNote } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import DashboardSettings, { defaultPreferences, type DashboardPreferences } from "@/components/DashboardSettings";
 import { getCurrencySymbol } from "@/lib/currency";
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -102,6 +102,21 @@ export default function Dashboard() {
     queryKey: ["/api/analytics/client-analytics"],
   });
 
+  // Fetch expense breakdown
+  const { data: reportAnalytics } = useQuery<{
+    summary: {
+      totalRevenue: string;
+      totalExpenses: string;
+      netProfit: string;
+    };
+    expenseBreakdown: Array<{
+      category: string;
+      totalAmount: string;
+    }>;
+  }>({
+    queryKey: ["/api/reports/analytics"],
+  });
+
   // Get currency symbol from company settings
   const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
@@ -134,6 +149,31 @@ export default function Dashboard() {
   const visibleWidgets = Object.values(preferences.widgets).filter(Boolean).length;
   const visibleActions = Object.values(preferences.quickActions).filter(Boolean).length;
   const visibleSections = Object.values(preferences.recentSections).filter(Boolean).length;
+
+  // Calculate invoice status distribution
+  const invoiceStatusData = [
+    { name: "Paid", value: invoiceStats.paid, color: "hsl(var(--chart-1))" },
+    { name: "Pending", value: invoices.filter(inv => inv.status === 'pending').length, color: "hsl(var(--chart-2))" },
+    { name: "Overdue", value: invoiceStats.overdue, color: "hsl(var(--chart-3))" },
+    { name: "Draft", value: invoiceStats.draft, color: "hsl(var(--chart-4))" },
+    { name: "Cancelled", value: invoices.filter(inv => inv.status === 'cancelled').length, color: "hsl(var(--chart-5))" },
+  ].filter(item => item.value > 0);
+
+  // Prepare expense breakdown for pie chart
+  const expenseBreakdownData = reportAnalytics?.expenseBreakdown.map((item, index) => ({
+    name: item.category,
+    value: parseFloat(item.totalAmount),
+    color: `hsl(var(--chart-${(index % 5) + 1}))`
+  })) || [];
+
+  // Payment methods breakdown from payment trends
+  const paymentMethodsData = paymentTrends.length > 0 
+    ? Object.entries(paymentTrends[paymentTrends.length - 1].methods || {}).map(([method, amount], index) => ({
+        name: method.charAt(0).toUpperCase() + method.slice(1),
+        value: amount,
+        color: `hsl(var(--chart-${(index % 5) + 1}))`
+      }))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -282,9 +322,12 @@ export default function Dashboard() {
       <div className="space-y-6">
         <h2 className="text-2xl font-semibold">Financial Analytics</h2>
         <Tabs defaultValue="revenue" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 max-w-md">
+          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5 max-w-4xl">
             <TabsTrigger value="revenue" data-testid="tab-revenue-trends">Revenue & Profit</TabsTrigger>
-            <TabsTrigger value="payments" data-testid="tab-payment-trends">Payment Trends</TabsTrigger>
+            <TabsTrigger value="payments" data-testid="tab-payment-trends">Payments</TabsTrigger>
+            <TabsTrigger value="invoices" data-testid="tab-invoice-status">Invoices</TabsTrigger>
+            <TabsTrigger value="expenses" data-testid="tab-expense-breakdown">Expenses</TabsTrigger>
+            <TabsTrigger value="methods" data-testid="tab-payment-methods">Methods</TabsTrigger>
           </TabsList>
           
           <TabsContent value="revenue" className="space-y-4">
@@ -390,6 +433,171 @@ export default function Dashboard() {
                     />
                   </BarChart>
                 </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="invoices" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Invoice Status Distribution</CardTitle>
+                <CardDescription>Breakdown of invoices by current status</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {invoiceStatusData.length > 0 ? (
+                  <div className="flex flex-col lg:flex-row items-center gap-6">
+                    <ResponsiveContainer width="100%" height={300}>
+                      <PieChart>
+                        <Pie
+                          data={invoiceStatusData}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                          outerRadius={100}
+                          fill="#8884d8"
+                          dataKey="value"
+                        >
+                          {invoiceStatusData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--card))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "8px"
+                          }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="space-y-2 w-full lg:w-auto">
+                      {invoiceStatusData.map((item) => (
+                        <div key={item.name} className="flex items-center gap-3 justify-between lg:justify-start min-w-[200px]">
+                          <div className="flex items-center gap-2">
+                            <div className="w-4 h-4 rounded" style={{ backgroundColor: item.color }}></div>
+                            <span className="text-sm font-medium">{item.name}</span>
+                          </div>
+                          <span className="text-sm text-muted-foreground font-semibold">{item.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-center text-muted-foreground py-12">No invoice data available</p>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="expenses" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Expense Breakdown by Category</CardTitle>
+                <CardDescription>Distribution of your business expenses</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {expenseBreakdownData.length > 0 ? (
+                  <div className="flex flex-col lg:flex-row items-center gap-6">
+                    <ResponsiveContainer width="100%" height={300}>
+                      <PieChart>
+                        <Pie
+                          data={expenseBreakdownData}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                          outerRadius={100}
+                          fill="#8884d8"
+                          dataKey="value"
+                        >
+                          {expenseBreakdownData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--card))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "8px"
+                          }}
+                          formatter={(value: any) => `${currencySymbol}${value.toLocaleString()}`}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="space-y-2 w-full lg:w-auto">
+                      {expenseBreakdownData.map((item) => (
+                        <div key={item.name} className="flex items-center gap-3 justify-between lg:justify-start min-w-[200px]">
+                          <div className="flex items-center gap-2">
+                            <div className="w-4 h-4 rounded" style={{ backgroundColor: item.color }}></div>
+                            <span className="text-sm font-medium">{item.name}</span>
+                          </div>
+                          <span className="text-sm text-muted-foreground font-semibold">
+                            {currencySymbol}{item.value.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-center text-muted-foreground py-12">No expense data available</p>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="methods" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment Methods Distribution</CardTitle>
+                <CardDescription>How your clients are paying you</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {paymentMethodsData.length > 0 ? (
+                  <div className="flex flex-col lg:flex-row items-center gap-6">
+                    <ResponsiveContainer width="100%" height={300}>
+                      <PieChart>
+                        <Pie
+                          data={paymentMethodsData}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+                          outerRadius={100}
+                          fill="#8884d8"
+                          dataKey="value"
+                        >
+                          {paymentMethodsData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          contentStyle={{
+                            backgroundColor: "hsl(var(--card))",
+                            border: "1px solid hsl(var(--border))",
+                            borderRadius: "8px"
+                          }}
+                          formatter={(value: any) => `${currencySymbol}${value.toLocaleString()}`}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                    <div className="space-y-2 w-full lg:w-auto">
+                      {paymentMethodsData.map((item) => (
+                        <div key={item.name} className="flex items-center gap-3 justify-between lg:justify-start min-w-[200px]">
+                          <div className="flex items-center gap-2">
+                            <div className="w-4 h-4 rounded" style={{ backgroundColor: item.color }}></div>
+                            <span className="text-sm font-medium">{item.name}</span>
+                          </div>
+                          <span className="text-sm text-muted-foreground font-semibold">
+                            {currencySymbol}{item.value.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-center text-muted-foreground py-12">No payment method data available</p>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
