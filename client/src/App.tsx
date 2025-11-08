@@ -54,19 +54,28 @@ import Timesheets from "@/pages/Timesheets";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import AcceptInvitation from "@/pages/AcceptInvitation";
+import Onboarding from "@/pages/Onboarding";
 import NotFound from "@/pages/not-found";
 
 import PortalLogin from "@/pages/portal/PortalLogin";
 import PortalDashboard from "@/pages/portal/PortalDashboard";
 import PortalInvoices from "@/pages/portal/PortalInvoices";
 import PortalEstimates from "@/pages/portal/PortalEstimates";
+import { useQuery } from "@tanstack/react-query";
+import type { CompanySettings } from "@shared/schema";
 
 // Protected route wrapper - redirects to login if not authenticated
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+// Also checks if onboarding is complete and redirects to /onboarding if not
+function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.ReactNode; skipOnboardingCheck?: boolean }) {
   const { isAuthenticated, isLoading } = useAuth();
   const [location] = useLocation();
 
-  if (isLoading) {
+  const { data: companySettings, isLoading: isLoadingSettings } = useQuery<CompanySettings>({
+    queryKey: ["/api/company-settings"],
+    enabled: isAuthenticated && !skipOnboardingCheck,
+  });
+
+  if (isLoading || (!skipOnboardingCheck && isLoadingSettings)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-primary" data-testid="loader-auth" />
@@ -76,6 +85,10 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (!isAuthenticated) {
     return <Redirect to="/login" />;
+  }
+
+  if (!skipOnboardingCheck && companySettings && !companySettings.name && location !== "/onboarding") {
+    return <Redirect to="/onboarding" />;
   }
 
   return <>{children}</>;
@@ -129,6 +142,13 @@ function Router() {
       <Route path="/client-portal/dashboard" component={PortalDashboard} />
       <Route path="/client-portal/invoices" component={PortalInvoices} />
       <Route path="/client-portal/estimates" component={PortalEstimates} />
+      
+      {/* Onboarding route (protected, no sidebar) */}
+      <Route path="/onboarding">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <Onboarding />
+        </ProtectedRoute>
+      </Route>
       
       {/* Protected routes */}
       <Route path="/">
