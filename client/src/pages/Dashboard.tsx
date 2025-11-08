@@ -1,14 +1,16 @@
 import { useState, useEffect } from "react";
 import KPICard from "@/components/KPICard";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp, Award, Zap, Heart } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { Invoice, DeliveryNote } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import DashboardSettings, { defaultPreferences, type DashboardPreferences } from "@/components/DashboardSettings";
 import { getCurrencySymbol } from "@/lib/currency";
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -40,6 +42,64 @@ export default function Dashboard() {
   // Fetch company settings for currency
   const { data: companySettings } = useQuery({
     queryKey: ["/api/company-settings"],
+  });
+
+  // Fetch analytics data
+  const { data: revenueTrends = [] } = useQuery<Array<{
+    period: string;
+    revenue: number;
+    expenses: number;
+    profit: number;
+  }>>({
+    queryKey: ["/api/analytics/revenue-trends", { period: "monthly" }],
+  });
+
+  const { data: paymentTrends = [] } = useQuery<Array<{
+    period: string;
+    total: number;
+    count: number;
+    averagePayment: number;
+    methods: { [key: string]: number };
+  }>>({
+    queryKey: ["/api/analytics/payment-trends"],
+  });
+
+  const { data: clientAnalytics } = useQuery<{
+    topClients: Array<{
+      clientId: string;
+      clientName: string;
+      totalRevenue: number;
+      invoiceCount: number;
+      paidInvoices: number;
+      overdueInvoices: number;
+      averageInvoice: number;
+      paymentCount: number;
+      averagePaymentTime: number;
+      retentionDays: number;
+      paymentRate: number;
+    }>;
+    fastestPayers: Array<{
+      clientId: string;
+      clientName: string;
+      averagePaymentTime: number;
+      paymentCount: number;
+      totalRevenue: number;
+    }>;
+    loyalClients: Array<{
+      clientId: string;
+      clientName: string;
+      retentionDays: number;
+      invoiceCount: number;
+      totalRevenue: number;
+    }>;
+    summary: {
+      totalClients: number;
+      activeClients: number;
+      averageRevenue: number;
+      averagePaymentTime: number;
+    };
+  }>({
+    queryKey: ["/api/analytics/client-analytics"],
   });
 
   // Get currency symbol from company settings
@@ -215,6 +275,241 @@ export default function Dashboard() {
               </Card>
             </Link>
           )}
+        </div>
+      )}
+
+      {/* Financial Analytics Charts */}
+      <div className="space-y-6">
+        <h2 className="text-2xl font-semibold">Financial Analytics</h2>
+        <Tabs defaultValue="revenue" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 max-w-md">
+            <TabsTrigger value="revenue" data-testid="tab-revenue-trends">Revenue & Profit</TabsTrigger>
+            <TabsTrigger value="payments" data-testid="tab-payment-trends">Payment Trends</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="revenue" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Revenue vs Expenses vs Profit (Last 12 Months)</CardTitle>
+                <CardDescription>Track your financial performance over time</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={350}>
+                  <LineChart data={revenueTrends}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="period" 
+                      className="text-xs"
+                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                    />
+                    <YAxis 
+                      className="text-xs"
+                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                    />
+                    <Tooltip 
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }}
+                      formatter={(value: any) => `${currencySymbol}${value.toLocaleString()}`}
+                    />
+                    <Legend />
+                    <Line 
+                      type="monotone" 
+                      dataKey="revenue" 
+                      stroke="hsl(var(--chart-1))" 
+                      strokeWidth={2}
+                      name="Revenue"
+                      dot={{ fill: "hsl(var(--chart-1))" }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="expenses" 
+                      stroke="hsl(var(--chart-2))" 
+                      strokeWidth={2}
+                      name="Expenses"
+                      dot={{ fill: "hsl(var(--chart-2))" }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="profit" 
+                      stroke="hsl(var(--chart-3))" 
+                      strokeWidth={2}
+                      name="Profit"
+                      dot={{ fill: "hsl(var(--chart-3))" }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          <TabsContent value="payments" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Payment Volume (Last 12 Months)</CardTitle>
+                <CardDescription>Monitor payment collection trends</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={350}>
+                  <BarChart data={paymentTrends}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis 
+                      dataKey="period" 
+                      className="text-xs"
+                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                    />
+                    <YAxis 
+                      className="text-xs"
+                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                    />
+                    <Tooltip 
+                      contentStyle={{
+                        backgroundColor: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "8px"
+                      }}
+                      formatter={(value: any, name: string) => {
+                        if (name === "total") return `${currencySymbol}${value.toLocaleString()}`;
+                        return value;
+                      }}
+                    />
+                    <Legend />
+                    <Bar 
+                      dataKey="total" 
+                      fill="hsl(var(--chart-1))" 
+                      name="Total Payments"
+                      radius={[8, 8, 0, 0]}
+                    />
+                    <Bar 
+                      dataKey="count" 
+                      fill="hsl(var(--chart-4))" 
+                      name="Payment Count"
+                      radius={[8, 8, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Client Analytics */}
+      {clientAnalytics && (
+        <div className="space-y-6">
+          <h2 className="text-2xl font-semibold">Client Insights</h2>
+          
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <KPICard
+              title="Total Clients"
+              value={clientAnalytics.summary.totalClients.toString()}
+              icon={Users}
+              trend={{ value: `${clientAnalytics.summary.activeClients} active`, positive: true }}
+            />
+            <KPICard
+              title="Average Revenue"
+              value={`${currencySymbol}${clientAnalytics.summary.averageRevenue.toLocaleString()}`}
+              icon={DollarSign}
+            />
+            <KPICard
+              title="Avg Payment Time"
+              value={`${clientAnalytics.summary.averagePaymentTime} days`}
+              icon={Clock}
+            />
+            <KPICard
+              title="Active Clients"
+              value={clientAnalytics.summary.activeClients.toString()}
+              icon={TrendingUp}
+              trend={{ 
+                value: `${((clientAnalytics.summary.activeClients / clientAnalytics.summary.totalClients) * 100).toFixed(0)}% active`, 
+                positive: true 
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Top Clients by Revenue */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Award className="w-5 h-5 text-primary" />
+                  <CardTitle className="text-base">Top Clients</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {clientAnalytics.topClients.slice(0, 5).map((client, index) => (
+                    <div key={client.clientId} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-semibold">
+                          {index + 1}
+                        </div>
+                        <div>
+                          <p className="font-medium text-sm">{client.clientName}</p>
+                          <p className="text-xs text-muted-foreground">{client.invoiceCount} invoices</p>
+                        </div>
+                      </div>
+                      <p className="font-semibold text-sm">{currencySymbol}{client.totalRevenue.toLocaleString()}</p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Fastest Payers */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-5 h-5 text-chart-3" />
+                  <CardTitle className="text-base">Fastest Payers</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {clientAnalytics.fastestPayers.slice(0, 5).map((client) => (
+                    <div key={client.clientId} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div>
+                        <p className="font-medium text-sm">{client.clientName}</p>
+                        <p className="text-xs text-muted-foreground">{client.paymentCount} payments</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-sm text-chart-3">{client.averagePaymentTime} days</p>
+                        <p className="text-xs text-muted-foreground">{currencySymbol}{client.totalRevenue.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Loyal Clients */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-5 h-5 text-chart-5" />
+                  <CardTitle className="text-base">Loyal Clients</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {clientAnalytics.loyalClients.slice(0, 5).map((client) => (
+                    <div key={client.clientId} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div>
+                        <p className="font-medium text-sm">{client.clientName}</p>
+                        <p className="text-xs text-muted-foreground">{client.invoiceCount} invoices</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold text-sm text-chart-5">{Math.floor(client.retentionDays / 30)} months</p>
+                        <p className="text-xs text-muted-foreground">{currencySymbol}{client.totalRevenue.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       )}
 
