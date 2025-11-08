@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const mainMenuItems = [
   {
@@ -153,6 +153,16 @@ export default function AppSidebar() {
   const isProjectsActive = projectMenuItems.some(item => location === item.url);
   const isExpensesActive = expenseMenuItems.some(item => location === item.url);
 
+  // Auto-open dropdown when navigating to a child route
+  useEffect(() => {
+    if (isProjectsActive) {
+      setProjectsOpen(true);
+    }
+    if (isExpensesActive) {
+      setExpensesOpen(true);
+    }
+  }, [isProjectsActive, isExpensesActive]);
+
   return (
     <Sidebar>
       <SidebarHeader className="p-6 border-b border-sidebar-border">
@@ -191,7 +201,7 @@ export default function AppSidebar() {
               <Collapsible open={projectsOpen} onOpenChange={setProjectsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
-                    <SidebarMenuButton data-testid="button-projects-dropdown">
+                    <SidebarMenuButton isActive={isProjectsActive} data-testid="button-projects-dropdown">
                       <Briefcase className="w-5 h-5" />
                       <span>Projects & Time</span>
                       <ChevronDown className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
@@ -222,7 +232,7 @@ export default function AppSidebar() {
               <Collapsible open={expensesOpen} onOpenChange={setExpensesOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
-                    <SidebarMenuButton data-testid="button-expenses-dropdown">
+                    <SidebarMenuButton isActive={isExpensesActive} data-testid="button-expenses-dropdown">
                       <DollarSign className="w-5 h-5" />
                       <span>Expenses</span>
                       <ChevronDown className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
