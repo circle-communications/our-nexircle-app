@@ -153,10 +153,11 @@ export default function Dashboard() {
   // Calculate invoice status distribution
   const invoiceStatusData = [
     { name: "Paid", value: invoiceStats.paid, color: "hsl(var(--chart-1))" },
-    { name: "Pending", value: invoices.filter(inv => inv.status === 'pending').length, color: "hsl(var(--chart-2))" },
-    { name: "Overdue", value: invoiceStats.overdue, color: "hsl(var(--chart-3))" },
-    { name: "Draft", value: invoiceStats.draft, color: "hsl(var(--chart-4))" },
-    { name: "Cancelled", value: invoices.filter(inv => inv.status === 'cancelled').length, color: "hsl(var(--chart-5))" },
+    { name: "Sent", value: invoices.filter(inv => inv.status === 'sent' || inv.status === 'viewed').length, color: "hsl(var(--chart-2))" },
+    { name: "Partially Paid", value: invoices.filter(inv => inv.status === 'partially_paid').length, color: "hsl(var(--chart-3))" },
+    { name: "Overdue", value: invoiceStats.overdue, color: "hsl(var(--chart-4))" },
+    { name: "Draft", value: invoiceStats.draft, color: "hsl(var(--chart-5))" },
+    { name: "Cancelled", value: invoices.filter(inv => inv.status === 'cancelled').length, color: "hsl(var(--chart-1))" },
   ].filter(item => item.value > 0);
 
   // Prepare expense breakdown for pie chart
