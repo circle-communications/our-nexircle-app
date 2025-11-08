@@ -68,6 +68,13 @@ Preferred communication style: Simple, everyday language.
     - Login endpoint protection: Prevents crashes for passwordless Google accounts, returns helpful error directing users to Google sign-in
     - Fallback handlers: Returns 503 with clear error message when OAuth credentials missing
     - Routes: /api/auth/google (initiate), /api/auth/google/callback (return), /api/auth/google/status (check config)
+- **User Profile Management (Completed Nov 2025):**
+    - **Header UserMenu Component:** Avatar dropdown in top-right header showing user name, email, with Edit Profile and Logout options
+    - **Profile Settings Tab:** First tab in Settings page allowing users to edit their profile information
+    - **Editable Fields:** Full name, username, email address, password change (with current password verification)
+    - **Security Features:** Current password required for password changes, prevents Google OAuth users from changing passwords, email/username uniqueness validation
+    - **API Endpoint:** PUT /api/profile with requireAuth middleware, bcrypt password hashing (10 rounds)
+    - **Real-time Updates:** Uses TanStack Query to refetch user data after profile updates, success toasts for user feedback
 - **Three-Role System:** Admin, Manager, User roles with RBAC enforced at API and storage layers.
 - **Team Invitations:** Email-based, secure single-use tokens with 7-day expiration for new team member onboarding.
 - **Security:** HTTPS, httpOnly cookies prevent XSS attacks, credential-based fetches, webhook signature verification, bcrypt password hashing.
