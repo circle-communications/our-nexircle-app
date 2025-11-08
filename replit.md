@@ -58,6 +58,16 @@ Preferred communication style: Simple, everyday language.
     - Public routes: login, register, tracking (/track/:token), client portal
     - Session cookie name: "authToken", httpOnly, 7-day expiry
     - **Production requirement:** Strong SESSION_SECRET environment variable (currently using default "supersecretkey" in dev)
+- **Google OAuth Integration (Completed Nov 2025):**
+    - Passport.js Google OAuth 2.0 strategy with passport-google-oauth20
+    - Conditional feature: Only enabled when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are configured
+    - Google users created without passwords (password field null), identified by googleId
+    - Account linking: Existing email accounts automatically linked to Google ID upon first Google login
+    - New Google users receive 15-day trial period
+    - Frontend: "Continue with Google" button conditionally shown via /api/auth/google/status endpoint
+    - Login endpoint protection: Prevents crashes for passwordless Google accounts, returns helpful error directing users to Google sign-in
+    - Fallback handlers: Returns 503 with clear error message when OAuth credentials missing
+    - Routes: /api/auth/google (initiate), /api/auth/google/callback (return), /api/auth/google/status (check config)
 - **Three-Role System:** Admin, Manager, User roles with RBAC enforced at API and storage layers.
 - **Team Invitations:** Email-based, secure single-use tokens with 7-day expiration for new team member onboarding.
 - **Security:** HTTPS, httpOnly cookies prevent XSS attacks, credential-based fetches, webhook signature verification, bcrypt password hashing.
