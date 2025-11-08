@@ -2117,6 +2117,357 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Financial Dashboard Analytics - Revenue trends over time
+  app.get("/api/analytics/revenue-trends", async (req, res) => {
+    try {
+      const period = (req.query.period as 'monthly' | 'quarterly' | 'yearly') || 'monthly';
+      const months = period === 'monthly' ? 12 : period === 'quarterly' ? 12 : 24;
+      
+      const invoices = await storage.getAllInvoices();
+      const payments = await storage.getAllPayments();
+      const expenses = await storage.getAllExpenses();
+      
+      // Group data by period
+      const revenueData: { [key: string]: { revenue: number; expenses: number; profit: number } } = {};
+      
+      // Process invoices
+      invoices.forEach(invoice => {
+        const date = new Date(invoice.invoiceDate);
+        let key: string;
+        if (period === 'monthly') {
+          key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        } else if (period === 'quarterly') {
+          const quarter = Math.floor(date.getMonth() / 3) + 1;
+          key = `${date.getFullYear()}-Q${quarter}`;
+        } else {
+          key = `${date.getFullYear()}`;
+        }
+        
+        if (!revenueData[key]) {
+          revenueData[key] = { revenue: 0, expenses: 0, profit: 0 };
+        }
+        
+        if (invoice.status === 'paid' || invoice.status === 'partially_paid') {
+          revenueData[key].revenue += parseFloat(invoice.amountPaid || '0');
+        }
+      });
+      
+      // Process expenses
+      expenses.forEach(expense => {
+        const date = new Date(expense.expenseDate);
+        let key: string;
+        if (period === 'monthly') {
+          key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        } else if (period === 'quarterly') {
+          const quarter = Math.floor(date.getMonth() / 3) + 1;
+          key = `${date.getFullYear()}-Q${quarter}`;
+        } else {
+          key = `${date.getFullYear()}`;
+        }
+        
+        if (!revenueData[key]) {
+          revenueData[key] = { revenue: 0, expenses: 0, profit: 0 };
+        }
+        
+        revenueData[key].expenses += parseFloat(expense.amount);
+      });
+      
+      // Calculate profit
+      Object.keys(revenueData).forEach(key => {
+        revenueData[key].profit = revenueData[key].revenue - revenueData[key].expenses;
+      });
+      
+      // Convert to array and sort
+      const trends = Object.entries(revenueData)
+        .map(([period, data]) => ({
+          period,
+          revenue: Number(data.revenue.toFixed(2)),
+          expenses: Number(data.expenses.toFixed(2)),
+          profit: Number(data.profit.toFixed(2))
+        }))
+        .sort((a, b) => a.period.localeCompare(b.period))
+        .slice(-months);
+      
+      res.json(trends);
+    } catch (error) {
+      console.error("Revenue trends error:", error);
+      res.status(500).json({ error: "Failed to fetch revenue trends" });
+    }
+  });
+
+  // Payment Trends Analytics
+  app.get("/api/analytics/payment-trends", async (req, res) => {
+    try {
+      const months = 12;
+      const payments = await storage.getAllPayments();
+      const invoices = await storage.getAllInvoices();
+      
+      // Create invoice map for quick lookup
+      const invoiceMap = new Map(invoices.map(inv => [inv.id, inv]));
+      
+      // Group payments by month
+      const paymentData: { [key: string]: { total: number; count: number; methods: { [key: string]: number } } } = {};
+      
+      payments.forEach(payment => {
+        const date = new Date(payment.paymentDate);
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        
+        if (!paymentData[key]) {
+          paymentData[key] = { total: 0, count: 0, methods: {} };
+        }
+        
+        paymentData[key].total += parseFloat(payment.amount);
+        paymentData[key].count += 1;
+        paymentData[key].methods[payment.paymentMethod] = (paymentData[key].methods[payment.paymentMethod] || 0) + 1;
+      });
+      
+      const trends = Object.entries(paymentData)
+        .map(([period, data]) => ({
+          period,
+          total: Number(data.total.toFixed(2)),
+          count: data.count,
+          averagePayment: Number((data.total / data.count).toFixed(2)),
+          methods: data.methods
+        }))
+        .sort((a, b) => a.period.localeCompare(b.period))
+        .slice(-months);
+      
+      res.json(trends);
+    } catch (error) {
+      console.error("Payment trends error:", error);
+      res.status(500).json({ error: "Failed to fetch payment trends" });
+    }
+  });
+
+  // Client Analytics
+  app.get("/api/analytics/client-analytics", async (req, res) => {
+    try {
+      const invoices = await storage.getAllInvoices();
+      const payments = await storage.getAllPayments();
+      const clients = await storage.getAllClients();
+      
+      // Create client map
+      const clientMap = new Map(clients.map(c => [c.id, c]));
+      
+      // Aggregate data by client
+      const clientData: { [key: string]: {
+        clientId: string;
+        clientName: string;
+        totalRevenue: number;
+        invoiceCount: number;
+        paidInvoices: number;
+        overdueInvoices: number;
+        averageInvoice: number;
+        lastInvoiceDate: Date | null;
+        firstInvoiceDate: Date | null;
+        paymentCount: number;
+        averagePaymentTime: number;
+      } } = {};
+      
+      invoices.forEach(invoice => {
+        const client = clientMap.get(invoice.clientId);
+        if (!client) return;
+        
+        if (!clientData[invoice.clientId]) {
+          clientData[invoice.clientId] = {
+            clientId: invoice.clientId,
+            clientName: client.name,
+            totalRevenue: 0,
+            invoiceCount: 0,
+            paidInvoices: 0,
+            overdueInvoices: 0,
+            averageInvoice: 0,
+            lastInvoiceDate: null,
+            firstInvoiceDate: null,
+            paymentCount: 0,
+            averagePaymentTime: 0
+          };
+        }
+        
+        const data = clientData[invoice.clientId];
+        data.invoiceCount += 1;
+        data.totalRevenue += parseFloat(invoice.total);
+        
+        if (invoice.status === 'paid') data.paidInvoices += 1;
+        if (invoice.status === 'overdue') data.overdueInvoices += 1;
+        
+        const invoiceDate = new Date(invoice.invoiceDate);
+        if (!data.lastInvoiceDate || invoiceDate > data.lastInvoiceDate) {
+          data.lastInvoiceDate = invoiceDate;
+        }
+        if (!data.firstInvoiceDate || invoiceDate < data.firstInvoiceDate) {
+          data.firstInvoiceDate = invoiceDate;
+        }
+      });
+      
+      // Calculate payment behavior
+      const invoicePaymentTimes: { [key: string]: number[] } = {};
+      payments.forEach(payment => {
+        const invoice = invoices.find(inv => inv.id === payment.invoiceId);
+        if (!invoice) return;
+        
+        if (!invoicePaymentTimes[invoice.clientId]) {
+          invoicePaymentTimes[invoice.clientId] = [];
+        }
+        
+        const invoiceDate = new Date(invoice.invoiceDate);
+        const paymentDate = new Date(payment.paymentDate);
+        const daysDiff = Math.floor((paymentDate.getTime() - invoiceDate.getTime()) / (1000 * 60 * 60 * 24));
+        invoicePaymentTimes[invoice.clientId].push(daysDiff);
+        
+        if (clientData[invoice.clientId]) {
+          clientData[invoice.clientId].paymentCount += 1;
+        }
+      });
+      
+      // Calculate averages and retention metrics
+      const analytics = Object.values(clientData).map(data => {
+        data.averageInvoice = data.totalRevenue / data.invoiceCount;
+        
+        if (invoicePaymentTimes[data.clientId] && invoicePaymentTimes[data.clientId].length > 0) {
+          const times = invoicePaymentTimes[data.clientId];
+          data.averagePaymentTime = times.reduce((a, b) => a + b, 0) / times.length;
+        }
+        
+        // Calculate retention (days since first invoice)
+        const retentionDays = data.firstInvoiceDate && data.lastInvoiceDate 
+          ? Math.floor((data.lastInvoiceDate.getTime() - data.firstInvoiceDate.getTime()) / (1000 * 60 * 60 * 24))
+          : 0;
+        
+        return {
+          clientId: data.clientId,
+          clientName: data.clientName,
+          totalRevenue: Number(data.totalRevenue.toFixed(2)),
+          invoiceCount: data.invoiceCount,
+          paidInvoices: data.paidInvoices,
+          overdueInvoices: data.overdueInvoices,
+          averageInvoice: Number(data.averageInvoice.toFixed(2)),
+          paymentCount: data.paymentCount,
+          averagePaymentTime: Number(data.averagePaymentTime.toFixed(1)),
+          retentionDays,
+          paymentRate: data.invoiceCount > 0 ? Number(((data.paidInvoices / data.invoiceCount) * 100).toFixed(1)) : 0,
+          lastInvoiceDate: data.lastInvoiceDate?.toISOString(),
+          firstInvoiceDate: data.firstInvoiceDate?.toISOString()
+        };
+      });
+      
+      // Sort by revenue and get top clients
+      const topClients = [...analytics].sort((a, b) => b.totalRevenue - a.totalRevenue).slice(0, 10);
+      
+      // Sort by payment behavior (fastest payers)
+      const fastestPayers = [...analytics]
+        .filter(c => c.paymentCount > 0)
+        .sort((a, b) => a.averagePaymentTime - b.averagePaymentTime)
+        .slice(0, 10);
+      
+      // Sort by retention (longest relationships)
+      const loyalClients = [...analytics]
+        .sort((a, b) => b.retentionDays - a.retentionDays)
+        .slice(0, 10);
+      
+      res.json({
+        topClients,
+        fastestPayers,
+        loyalClients,
+        summary: {
+          totalClients: clients.length,
+          activeClients: analytics.filter(c => {
+            const lastInvoice = c.lastInvoiceDate ? new Date(c.lastInvoiceDate) : null;
+            if (!lastInvoice) return false;
+            const daysSince = Math.floor((new Date().getTime() - lastInvoice.getTime()) / (1000 * 60 * 60 * 24));
+            return daysSince <= 90; // Active within last 90 days
+          }).length,
+          averageRevenue: Number((analytics.reduce((sum, c) => sum + c.totalRevenue, 0) / analytics.length).toFixed(2)) || 0,
+          averagePaymentTime: Number((analytics.reduce((sum, c) => sum + c.averagePaymentTime, 0) / analytics.filter(c => c.paymentCount > 0).length).toFixed(1)) || 0
+        }
+      });
+    } catch (error) {
+      console.error("Client analytics error:", error);
+      res.status(500).json({ error: "Failed to fetch client analytics" });
+    }
+  });
+
+  // Tax Reports
+  app.get("/api/reports/tax-summary", async (req, res) => {
+    try {
+      const year = req.query.year ? parseInt(req.query.year as string) : new Date().getFullYear();
+      const quarter = req.query.quarter ? parseInt(req.query.quarter as string) : undefined;
+      
+      const invoices = await storage.getAllInvoices();
+      
+      // Filter by date range
+      const startDate = quarter 
+        ? new Date(year, (quarter - 1) * 3, 1)
+        : new Date(year, 0, 1);
+      const endDate = quarter
+        ? new Date(year, quarter * 3, 0, 23, 59, 59)
+        : new Date(year, 11, 31, 23, 59, 59);
+      
+      const filteredInvoices = invoices.filter(inv => {
+        const date = new Date(inv.invoiceDate);
+        return date >= startDate && date <= endDate;
+      });
+      
+      // Calculate tax summary
+      let totalSales = 0;
+      let totalTax = 0;
+      let taxableAmount = 0;
+      let nonTaxableAmount = 0;
+      
+      const byMonth: { [key: string]: { sales: number; tax: number; invoices: number } } = {};
+      
+      filteredInvoices.forEach(invoice => {
+        const date = new Date(invoice.invoiceDate);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        
+        if (!byMonth[monthKey]) {
+          byMonth[monthKey] = { sales: 0, tax: 0, invoices: 0 };
+        }
+        
+        const invoiceTotal = parseFloat(invoice.total);
+        const invoiceTax = parseFloat(invoice.taxAmount || '0');
+        
+        totalSales += invoiceTotal;
+        totalTax += invoiceTax;
+        
+        if (invoiceTax > 0) {
+          taxableAmount += invoiceTotal;
+        } else {
+          nonTaxableAmount += invoiceTotal;
+        }
+        
+        byMonth[monthKey].sales += invoiceTotal;
+        byMonth[monthKey].tax += invoiceTax;
+        byMonth[monthKey].invoices += 1;
+      });
+      
+      const monthlyData = Object.entries(byMonth)
+        .map(([month, data]) => ({
+          month,
+          sales: Number(data.sales.toFixed(2)),
+          tax: Number(data.tax.toFixed(2)),
+          invoices: data.invoices
+        }))
+        .sort((a, b) => a.month.localeCompare(b.month));
+      
+      res.json({
+        period: quarter ? `Q${quarter} ${year}` : `${year}`,
+        summary: {
+          totalSales: Number(totalSales.toFixed(2)),
+          totalTax: Number(totalTax.toFixed(2)),
+          taxableAmount: Number(taxableAmount.toFixed(2)),
+          nonTaxableAmount: Number(nonTaxableAmount.toFixed(2)),
+          invoiceCount: filteredInvoices.length,
+          averageTaxRate: totalSales > 0 ? Number(((totalTax / totalSales) * 100).toFixed(2)) : 0
+        },
+        monthlyBreakdown: monthlyData
+      });
+    } catch (error) {
+      console.error("Tax summary error:", error);
+      res.status(500).json({ error: "Failed to fetch tax summary" });
+    }
+  });
+
   app.get("/api/recurring-invoices", async (req, res) => {
     try {
       const recurringInvoices = await storage.getAllRecurringInvoices();
