@@ -50,7 +50,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
-import { useState, useEffect } from "react";
+import React from "react";
 
 const mainMenuItems = [
   {
@@ -142,8 +142,8 @@ const bottomMenuItems = [
 export default function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const [projectsOpen, setProjectsOpen] = useState(true);
-  const [expensesOpen, setExpensesOpen] = useState(true);
+  const [projectsOpen, setProjectsOpen] = React.useState(true);
+  const [expensesOpen, setExpensesOpen] = React.useState(true);
 
   const handleLogout = async () => {
     await logout();
@@ -154,7 +154,7 @@ export default function AppSidebar() {
   const isExpensesActive = expenseMenuItems.some(item => location === item.url);
 
   // Auto-open dropdown when navigating to a child route
-  useEffect(() => {
+  React.useEffect(() => {
     if (isProjectsActive) {
       setProjectsOpen(true);
     }
