@@ -178,7 +178,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold mb-2">Dashboard</h1>
           <p className="text-muted-foreground">Welcome back! Here's your business overview.</p>
@@ -726,7 +726,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {preferences.recentSections.recentInvoices && (
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <CardTitle>Recent Invoices</CardTitle>
                 <Link href="/invoices">
                   <Button variant="ghost" size="sm" data-testid="link-view-all-invoices">
@@ -775,7 +775,7 @@ export default function Dashboard() {
 
           {preferences.recentSections.activeDeliveries && (
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <CardTitle>Active Deliveries</CardTitle>
                 <Link href="/delivery-notes">
                   <Button variant="ghost" size="sm" data-testid="link-view-all-deliveries">
