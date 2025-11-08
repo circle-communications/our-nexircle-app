@@ -30,6 +30,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
   password: text("password"),
+  googleId: text("google_id").unique(),
   status: userStatusEnum("status").default("active").notNull(),
   role: userRoleEnum("role").default("admin").notNull(),
   subscriptionStatus: subscriptionStatusEnum("subscription_status").default("trial").notNull(),

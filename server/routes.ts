@@ -1,5 +1,6 @@
 import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
+import passport from "passport";
 import { storage } from "./storage";
 import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema } from "@shared/schema";
 import { z } from "zod";
@@ -339,6 +340,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to logout" });
     }
   });
+
+  // Google OAuth routes
+  app.get("/api/auth/google", 
+    passport.authenticate("google", { 
+      scope: ["profile", "email"] 
+    })
+  );
+
+  app.get("/api/auth/google/callback",
+    passport.authenticate("google", { 
+      failureRedirect: "/login",
+      session: false,
+    }),
+    async (req, res) => {
+      try {
+        const user = req.user as any;
+        
+        if (!user) {
+          return res.redirect("/login?error=authentication_failed");
+        }
+
+        // Generate JWT token
+        const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+        const authToken = jwt.sign(
+          { 
+            userId: user.id,
+            email: user.email,
+            role: user.role,
+          },
+          secret,
+          { expiresIn: '7d' }
+        );
+
+        // Set secure httpOnly cookie
+        res.cookie('authToken', authToken, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === 'production',
+          sameSite: 'lax',
+          maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        });
+
+        // Redirect to dashboard
+        res.redirect("/");
+      } catch (error) {
+        console.error("Google OAuth callback error:", error);
+        res.redirect("/login?error=authentication_failed");
+      }
+    }
+  );
 
   // ===== EXISTING ROUTES =====
   
