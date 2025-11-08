@@ -15,6 +15,9 @@ import {
   Briefcase,
   Clock,
   Repeat,
+  LogOut,
+  User,
+  ChevronUp,
 } from "lucide-react";
 import {
   Sidebar,
@@ -26,8 +29,18 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  SidebarFooter,
 } from "@/components/ui/sidebar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Link, useLocation } from "wouter";
+import { useAuth } from "@/hooks/use-auth";
 
 const menuItems = [
   {
@@ -109,6 +122,11 @@ const menuItems = [
 
 export default function AppSidebar() {
   const [location] = useLocation();
+  const { user, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+  };
 
   return (
     <Sidebar>
@@ -146,6 +164,53 @@ export default function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton
+                  size="lg"
+                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  data-testid="button-user-menu"
+                >
+                  <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary text-primary-foreground">
+                    <User className="w-4 h-4" />
+                  </div>
+                  <div className="flex flex-col flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-semibold" data-testid="text-username">
+                      {user?.username || 'User'}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground" data-testid="text-email">
+                      {user?.email || ''}
+                    </span>
+                  </div>
+                  <ChevronUp className="ml-auto w-4 h-4" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                side="top"
+                align="end"
+                className="w-[--radix-dropdown-menu-trigger-width]"
+              >
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/settings" data-testid="link-account-settings">
+                    <Settings className="w-4 h-4 mr-2" />
+                    Account Settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} data-testid="button-logout">
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   );
 }
