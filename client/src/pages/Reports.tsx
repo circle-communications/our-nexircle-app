@@ -60,9 +60,29 @@ interface ProfitMarginData {
   margin: number;
 }
 
+interface TaxSummaryData {
+  period: string;
+  summary: {
+    totalSales: number;
+    totalTax: number;
+    taxableAmount: number;
+    nonTaxableAmount: number;
+    invoiceCount: number;
+    averageTaxRate: number;
+  };
+  monthlyBreakdown: Array<{
+    month: string;
+    sales: number;
+    tax: number;
+    invoices: number;
+  }>;
+}
+
 export default function Reports() {
   const { toast } = useToast();
   const [heatmapPeriod, setHeatmapPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
+  const [taxYear, setTaxYear] = useState<number>(new Date().getFullYear());
+  const [taxQuarter, setTaxQuarter] = useState<number | undefined>(undefined);
   
   const { data: analytics, isLoading: isLoadingAnalytics } = useQuery<AnalyticsData>({
     queryKey: ["/api/reports/analytics"],
@@ -82,6 +102,10 @@ export default function Reports() {
 
   const { data: profitMargins, isLoading: isLoadingProfit } = useQuery<ProfitMarginData[]>({
     queryKey: ["/api/reports/profit-margins"],
+  });
+
+  const { data: taxSummary, isLoading: isLoadingTax } = useQuery<TaxSummaryData>({
+    queryKey: ["/api/reports/tax-summary", { year: taxYear, quarter: taxQuarter }],
   });
 
   const { data: companySettings } = useQuery({
@@ -239,6 +263,7 @@ export default function Reports() {
           <TabsTrigger value="sales" data-testid="tab-sales">Product Sales</TabsTrigger>
           <TabsTrigger value="aging" data-testid="tab-aging">Aging Report</TabsTrigger>
           <TabsTrigger value="profit" data-testid="tab-profit">Profit Margins</TabsTrigger>
+          <TabsTrigger value="tax" data-testid="tab-tax">Tax Reports</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -625,6 +650,173 @@ export default function Reports() {
                 </div>
               ) : (
                 <p className="text-center text-muted-foreground py-12">No profit data available yet</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="tax" className="space-y-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-primary" />
+                  Tax Summary Report
+                </CardTitle>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Automated tax calculations and quarterly reports
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Select value={taxQuarter?.toString() || "all"} onValueChange={(v) => setTaxQuarter(v === "all" ? undefined : parseInt(v))}>
+                  <SelectTrigger className="w-32" data-testid="select-tax-quarter">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Full Year</SelectItem>
+                    <SelectItem value="1">Q1</SelectItem>
+                    <SelectItem value="2">Q2</SelectItem>
+                    <SelectItem value="3">Q3</SelectItem>
+                    <SelectItem value="4">Q4</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={taxYear.toString()} onValueChange={(v) => setTaxYear(parseInt(v))}>
+                  <SelectTrigger className="w-32" data-testid="select-tax-year">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                      <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {isLoadingTax ? (
+                <div className="flex items-center justify-center h-[300px]">
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                </div>
+              ) : taxSummary ? (
+                <div className="space-y-6">
+                  {/* Summary Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <Card>
+                      <CardContent className="p-4">
+                        <p className="text-sm text-muted-foreground mb-1">Total Sales</p>
+                        <p className="text-2xl font-bold" data-testid="text-tax-total-sales">
+                          {currencySymbol}{taxSummary.summary.totalSales.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {taxSummary.summary.invoiceCount} invoices
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4">
+                        <p className="text-sm text-muted-foreground mb-1">Total Tax Collected</p>
+                        <p className="text-2xl font-bold text-primary" data-testid="text-tax-total-collected">
+                          {currencySymbol}{taxSummary.summary.totalTax.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {taxSummary.summary.averageTaxRate.toFixed(2)}% avg rate
+                        </p>
+                      </CardContent>
+                    </Card>
+                    <Card>
+                      <CardContent className="p-4">
+                        <p className="text-sm text-muted-foreground mb-1">Taxable Amount</p>
+                        <p className="text-2xl font-bold" data-testid="text-tax-taxable-amount">
+                          {currencySymbol}{taxSummary.summary.taxableAmount.toLocaleString()}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {currencySymbol}{taxSummary.summary.nonTaxableAmount.toLocaleString()} non-taxable
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {/* Monthly Breakdown Chart */}
+                  {taxSummary.monthlyBreakdown.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Monthly Tax Breakdown - {taxSummary.period}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="h-[350px]">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={taxSummary.monthlyBreakdown}>
+                              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                              <XAxis 
+                                dataKey="month" 
+                                stroke="hsl(var(--muted-foreground))"
+                                tick={{ fontSize: 12 }}
+                              />
+                              <YAxis stroke="hsl(var(--muted-foreground))" tick={{ fontSize: 12 }} />
+                              <ChartTooltip content={({ active, payload }) => {
+                                if (!active || !payload?.length) return null;
+                                const data = payload[0].payload;
+                                return (
+                                  <div className="bg-background border rounded-md p-3 shadow-lg">
+                                    <p className="text-sm font-medium">{data.month}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                      Sales: {currencySymbol}{data.sales.toLocaleString()}
+                                    </p>
+                                    <p className="text-sm font-semibold text-primary">
+                                      Tax: {currencySymbol}{data.tax.toLocaleString()}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                      Invoices: {data.invoices}
+                                    </p>
+                                  </div>
+                                );
+                              }} />
+                              <Legend />
+                              <Bar dataKey="sales" fill="hsl(var(--chart-1))" name="Sales" radius={[4, 4, 0, 0]} />
+                              <Bar dataKey="tax" fill="hsl(var(--chart-2))" name="Tax" radius={[4, 4, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Detailed Breakdown Table */}
+                  {taxSummary.monthlyBreakdown.length > 0 && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Detailed Monthly Breakdown</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="border rounded-md">
+                          <div className="grid grid-cols-4 gap-4 p-3 bg-muted font-medium text-sm">
+                            <div>Month</div>
+                            <div className="text-right">Sales</div>
+                            <div className="text-right">Tax</div>
+                            <div className="text-right">Invoices</div>
+                          </div>
+                          {taxSummary.monthlyBreakdown.map((month, index) => (
+                            <div key={month.month} className="grid grid-cols-4 gap-4 p-3 border-t" data-testid={`row-tax-month-${index}`}>
+                              <div className="font-medium">{month.month}</div>
+                              <div className="text-right">{currencySymbol}{month.sales.toLocaleString()}</div>
+                              <div className="text-right font-semibold text-primary">{currencySymbol}{month.tax.toLocaleString()}</div>
+                              <div className="text-right text-muted-foreground">{month.invoices}</div>
+                            </div>
+                          ))}
+                          {/* Total Row */}
+                          <div className="grid grid-cols-4 gap-4 p-3 border-t bg-muted font-semibold">
+                            <div>Total</div>
+                            <div className="text-right">{currencySymbol}{taxSummary.summary.totalSales.toLocaleString()}</div>
+                            <div className="text-right text-primary">{currencySymbol}{taxSummary.summary.totalTax.toLocaleString()}</div>
+                            <div className="text-right">{taxSummary.summary.invoiceCount}</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              ) : (
+                <p className="text-center text-muted-foreground py-12">No tax data available for selected period</p>
               )}
             </CardContent>
           </Card>
