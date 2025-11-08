@@ -18,6 +18,7 @@ import {
   LogOut,
   User,
   ChevronUp,
+  ChevronDown,
 } from "lucide-react";
 import {
   Sidebar,
@@ -30,6 +31,9 @@ import {
   SidebarMenuItem,
   SidebarHeader,
   SidebarFooter,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
@@ -39,10 +43,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { useState } from "react";
 
-const menuItems = [
+const mainMenuItems = [
   {
     title: "Dashboard",
     url: "/dashboard",
@@ -88,16 +98,9 @@ const menuItems = [
     url: "/payments",
     icon: CreditCard,
   },
-  {
-    title: "Expenses",
-    url: "/expenses",
-    icon: DollarSign,
-  },
-  {
-    title: "Recurring Expenses",
-    url: "/recurring-expenses",
-    icon: Repeat,
-  },
+];
+
+const projectMenuItems = [
   {
     title: "Projects",
     url: "/projects",
@@ -108,6 +111,22 @@ const menuItems = [
     url: "/timesheets",
     icon: Clock,
   },
+];
+
+const expenseMenuItems = [
+  {
+    title: "Expenses",
+    url: "/expenses",
+    icon: DollarSign,
+  },
+  {
+    title: "Recurring Expenses",
+    url: "/recurring-expenses",
+    icon: Repeat,
+  },
+];
+
+const bottomMenuItems = [
   {
     title: "Reports",
     url: "/reports",
@@ -123,10 +142,16 @@ const menuItems = [
 export default function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
+  const [projectsOpen, setProjectsOpen] = useState(true);
+  const [expensesOpen, setExpensesOpen] = useState(true);
 
   const handleLogout = async () => {
     await logout();
   };
+
+  // Check if any route in the group is active
+  const isProjectsActive = projectMenuItems.some(item => location === item.url);
+  const isExpensesActive = expenseMenuItems.some(item => location === item.url);
 
   return (
     <Sidebar>
@@ -146,7 +171,86 @@ export default function AppSidebar() {
           <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => {
+              {/* Regular menu items */}
+              {mainMenuItems.map((item) => {
+                const isActive = location === item.url;
+                const testId = `link-${item.title.toLowerCase().replace(/\s+/g, '-')}`;
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={isActive}>
+                      <Link href={item.url} data-testid={testId}>
+                        <item.icon className="w-5 h-5" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+
+              {/* Projects & Timesheets Dropdown */}
+              <Collapsible open={projectsOpen} onOpenChange={setProjectsOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="button-projects-dropdown">
+                      <Briefcase className="w-5 h-5" />
+                      <span>Projects & Time</span>
+                      <ChevronDown className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {projectMenuItems.map((item) => {
+                        const isActive = location === item.url;
+                        const testId = `link-${item.title.toLowerCase().replace(/\s+/g, '-')}`;
+                        return (
+                          <SidebarMenuSubItem key={item.title}>
+                            <SidebarMenuSubButton asChild isActive={isActive}>
+                              <Link href={item.url} data-testid={testId}>
+                                <item.icon className="w-4 h-4" />
+                                <span>{item.title}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+
+              {/* Expenses Dropdown */}
+              <Collapsible open={expensesOpen} onOpenChange={setExpensesOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="button-expenses-dropdown">
+                      <DollarSign className="w-5 h-5" />
+                      <span>Expenses</span>
+                      <ChevronDown className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {expenseMenuItems.map((item) => {
+                        const isActive = location === item.url;
+                        const testId = `link-${item.title.toLowerCase().replace(/\s+/g, '-')}`;
+                        return (
+                          <SidebarMenuSubItem key={item.title}>
+                            <SidebarMenuSubButton asChild isActive={isActive}>
+                              <Link href={item.url} data-testid={testId}>
+                                <item.icon className="w-4 h-4" />
+                                <span>{item.title}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+
+              {/* Bottom menu items */}
+              {bottomMenuItems.map((item) => {
                 const isActive = location === item.url;
                 const testId = `link-${item.title.toLowerCase().replace(/\s+/g, '-')}`;
                 return (
