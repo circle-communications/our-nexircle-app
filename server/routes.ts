@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema } from "@shared/schema";
@@ -13,6 +13,19 @@ import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+
+// Extend Express Request to include user
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        userId: string;
+        email: string;
+        role: string;
+      };
+    }
+  }
+}
 
 async function getEnabledEmailIntegrations() {
   const providers = ["sendgrid", "resend"];
@@ -210,7 +223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const settings = await storage.getCompanySettings();
         if (settings) {
           await storage.updateCompanySettings({
-            companyName: company,
+            name: company,
           });
         }
       }
@@ -2737,7 +2750,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           taxRate: item.taxRate || "0",
         })),
         subtotal: creditNote.subtotal,
-        taxAmount: creditNote.taxAmount,
+        taxAmount: creditNote.taxAmount || "0",
         discount: creditNote.discount || "0",
         total: creditNote.total,
         notes: creditNote.notes || "",
