@@ -7,6 +7,7 @@ import { SidebarProvider, SidebarTrigger, SidebarInset, useSidebar } from "@/com
 import AppSidebar from "@/components/AppSidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileNav from "@/components/MobileNav";
+import UserMenu from "@/components/UserMenu";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 
@@ -111,7 +112,10 @@ function AuthenticatedLayoutContent({ children }: { children: React.ReactNode })
         <SidebarInset className="flex flex-col flex-1">
           <header className="sticky top-0 z-40 flex items-center justify-between h-16 px-4 border-b bg-background">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <ThemeToggle />
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <UserMenu />
+            </div>
           </header>
           <main className="flex-1 overflow-auto p-6 pb-24 lg:pb-6">
             {children}

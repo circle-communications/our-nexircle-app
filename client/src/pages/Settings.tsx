@@ -11,9 +11,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -1065,6 +1066,7 @@ function TemplatesManagement() {
 
 export default function Settings() {
   const { toast } = useToast();
+  const { user, refetch: refetchUser } = useAuth();
   
   const [companyData, setCompanyData] = useState({
     name: "",
@@ -1083,6 +1085,30 @@ export default function Settings() {
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>("");
+
+  // Profile form state
+  const [profileData, setProfileData] = useState({
+    name: "",
+    email: "",
+    username: "",
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+
+  // Update profile state when user data loads
+  useEffect(() => {
+    if (user) {
+      setProfileData({
+        name: user.name || "",
+        email: user.email || "",
+        username: user.username || "",
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    }
+  }, [user]);
 
   // Integration dialog state
   const [isIntegrationDialogOpen, setIsIntegrationDialogOpen] = useState(false);
@@ -1166,6 +1192,28 @@ export default function Settings() {
     },
   });
 
+  // Mutation to update profile
+  const updateProfileMutation = useMutation({
+    mutationFn: async (data: { name: string; email: string; username: string; currentPassword?: string; newPassword?: string }) => {
+      return await apiRequest("PUT", "/api/profile", data);
+    },
+    onSuccess: () => {
+      refetchUser();
+      setProfileData(prev => ({ ...prev, currentPassword: "", newPassword: "", confirmPassword: "" }));
+      toast({
+        title: "Profile updated",
+        description: "Your profile has been updated successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update profile.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSaveCompany = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -1199,6 +1247,54 @@ export default function Settings() {
     }
     
     updateSettingsMutation.mutate(updatedData);
+  };
+
+  // Handle profile save
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    // Validate password fields if changing password
+    if (profileData.newPassword || profileData.confirmPassword) {
+      if (!profileData.currentPassword) {
+        toast({
+          title: "Current password required",
+          description: "Please enter your current password to change your password.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (profileData.newPassword !== profileData.confirmPassword) {
+        toast({
+          title: "Passwords don't match",
+          description: "New password and confirm password must match.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      if (profileData.newPassword.length < 8) {
+        toast({
+          title: "Password too short",
+          description: "New password must be at least 8 characters long.",
+          variant: "destructive",
+        });
+        return;
+      }
+    }
+
+    const updateData: any = {
+      name: profileData.name,
+      email: profileData.email,
+      username: profileData.username,
+    };
+
+    if (profileData.newPassword) {
+      updateData.currentPassword = profileData.currentPassword;
+      updateData.newPassword = profileData.newPassword;
+    }
+
+    updateProfileMutation.mutate(updateData);
   };
 
   // Mutation to create/update integrations
@@ -1401,9 +1497,13 @@ export default function Settings() {
         <p className="text-muted-foreground">Manage your account and application preferences</p>
       </div>
 
-      <Tabs defaultValue="company" className="space-y-6">
+      <Tabs defaultValue="profile" className="space-y-6">
         <ScrollArea className="w-full">
           <TabsList className="w-max min-w-full">
+            <TabsTrigger value="profile" data-testid="tab-profile">
+              <User className="w-4 h-4 mr-2" />
+              Profile
+            </TabsTrigger>
             <TabsTrigger value="company" data-testid="tab-company">
               <Building2 className="w-4 h-4 mr-2" />
               Company
@@ -1435,6 +1535,111 @@ export default function Settings() {
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
+
+        <TabsContent value="profile" className="space-y-6">
+          <form onSubmit={handleSaveProfile}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Personal Information</CardTitle>
+                <CardDescription>
+                  Update your personal details and password
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="profileName">Full Name *</Label>
+                    <Input
+                      id="profileName"
+                      value={profileData.name}
+                      onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                      required
+                      data-testid="input-profile-name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="profileUsername">Username *</Label>
+                    <Input
+                      id="profileUsername"
+                      value={profileData.username}
+                      onChange={(e) => setProfileData({ ...profileData, username: e.target.value })}
+                      required
+                      data-testid="input-profile-username"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="profileEmail">Email *</Label>
+                  <Input
+                    id="profileEmail"
+                    type="email"
+                    value={profileData.email}
+                    onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+                    required
+                    data-testid="input-profile-email"
+                  />
+                </div>
+
+                <div className="border-t pt-6">
+                  <h3 className="text-lg font-medium mb-4">Change Password</h3>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Leave blank if you don't want to change your password
+                  </p>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="currentPassword">Current Password</Label>
+                      <Input
+                        id="currentPassword"
+                        type="password"
+                        value={profileData.currentPassword}
+                        onChange={(e) => setProfileData({ ...profileData, currentPassword: e.target.value })}
+                        data-testid="input-current-password"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="newPassword">New Password</Label>
+                        <Input
+                          id="newPassword"
+                          type="password"
+                          value={profileData.newPassword}
+                          onChange={(e) => setProfileData({ ...profileData, newPassword: e.target.value })}
+                          data-testid="input-new-password"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                        <Input
+                          id="confirmPassword"
+                          type="password"
+                          value={profileData.confirmPassword}
+                          onChange={(e) => setProfileData({ ...profileData, confirmPassword: e.target.value })}
+                          data-testid="input-confirm-password"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    data-testid="button-save-profile"
+                    disabled={updateProfileMutation.isPending}
+                  >
+                    {updateProfileMutation.isPending && (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    )}
+                    Save Profile
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </form>
+        </TabsContent>
 
         <TabsContent value="company" className="space-y-6">
           <form onSubmit={handleSaveCompany}>

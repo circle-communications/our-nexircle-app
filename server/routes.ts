@@ -352,6 +352,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update user profile
+  app.put("/api/profile", requireAuth, async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      const { name, email, username, currentPassword, newPassword } = req.body;
+
+      // Get current user
+      const currentUser = await storage.getUser(userContext.userId);
+      if (!currentUser) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Validate required fields
+      if (!name || !email || !username) {
+        return res.status(400).json({ error: "Name, email, and username are required" });
+      }
+
+      // If changing email or username, check if already taken
+      if (email !== currentUser.email) {
+        const existingUser = await storage.getUserByEmail(email);
+        if (existingUser && existingUser.id !== userContext.userId) {
+          return res.status(400).json({ error: "Email already in use" });
+        }
+      }
+
+      if (username !== currentUser.username) {
+        const existingUser = await storage.getUserByUsername(username);
+        if (existingUser && existingUser.id !== userContext.userId) {
+          return res.status(400).json({ error: "Username already taken" });
+        }
+      }
+
+      // Prepare update data
+      const updateData: any = {
+        name,
+        email,
+        username,
+      };
+
+      // If changing password, verify current password and hash new one
+      if (newPassword) {
+        if (!currentPassword) {
+          return res.status(400).json({ error: "Current password is required to set a new password" });
+        }
+
+        if (!currentUser.password) {
+          return res.status(400).json({ error: "This account uses Google sign-in. Password cannot be changed here." });
+        }
+
+        const isValidPassword = await bcrypt.compare(currentPassword, currentUser.password);
+        if (!isValidPassword) {
+          return res.status(400).json({ error: "Current password is incorrect" });
+        }
+
+        if (newPassword.length < 8) {
+          return res.status(400).json({ error: "New password must be at least 8 characters long" });
+        }
+
+        updateData.password = await bcrypt.hash(newPassword, 10);
+      }
+
+      // Update user
+      const updatedUser = await storage.updateUser(userContext.userId, updateData);
+      if (!updatedUser) {
+        return res.status(500).json({ error: "Failed to update profile" });
+      }
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Profile update error:", error);
+      res.status(500).json({ error: "Failed to update profile" });
+    }
+  });
+
   // Check if Google OAuth is configured
   app.get("/api/auth/google/status", (req, res) => {
     const isConfigured = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
