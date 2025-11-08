@@ -280,7 +280,7 @@ export default function Reports() {
                 ) : (
                   <div className="space-y-4">
                     {analytics.topClients.map((client, index) => (
-                      <div key={client.clientId} className="flex items-center justify-between">
+                      <div key={client.clientId} className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary text-sm font-semibold">
                             {index + 1}
@@ -317,7 +317,7 @@ export default function Reports() {
                       
                       return (
                         <div key={item.category}>
-                          <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center justify-between gap-2 mb-2">
                             <span className="text-sm font-medium" data-testid={`text-category-${item.category}`}>
                               {item.category}
                             </span>

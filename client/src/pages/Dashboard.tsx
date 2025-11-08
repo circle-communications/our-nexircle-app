@@ -650,7 +650,7 @@ export default function Dashboard() {
               <CardContent>
                 <div className="space-y-3">
                   {clientAnalytics.topClients.slice(0, 5).map((client, index) => (
-                    <div key={client.clientId} className="flex items-center justify-between py-2 border-b last:border-0">
+                    <div key={client.clientId} className="flex items-center justify-between gap-3 py-2 border-b last:border-0">
                       <div className="flex items-center gap-3">
                         <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-semibold">
                           {index + 1}
@@ -678,7 +678,7 @@ export default function Dashboard() {
               <CardContent>
                 <div className="space-y-3">
                   {clientAnalytics.fastestPayers.slice(0, 5).map((client) => (
-                    <div key={client.clientId} className="flex items-center justify-between py-2 border-b last:border-0">
+                    <div key={client.clientId} className="flex items-center justify-between gap-3 py-2 border-b last:border-0">
                       <div>
                         <p className="font-medium text-sm">{client.clientName}</p>
                         <p className="text-xs text-muted-foreground">{client.paymentCount} payments</p>
@@ -704,7 +704,7 @@ export default function Dashboard() {
               <CardContent>
                 <div className="space-y-3">
                   {clientAnalytics.loyalClients.slice(0, 5).map((client) => (
-                    <div key={client.clientId} className="flex items-center justify-between py-2 border-b last:border-0">
+                    <div key={client.clientId} className="flex items-center justify-between gap-3 py-2 border-b last:border-0">
                       <div>
                         <p className="font-medium text-sm">{client.clientName}</p>
                         <p className="text-xs text-muted-foreground">{client.invoiceCount} invoices</p>
@@ -741,7 +741,7 @@ export default function Dashboard() {
                   <div className="space-y-3">
                     {recentInvoices.map((invoice) => (
                       <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
-                        <div className="flex items-center justify-between py-3 border-b last:border-0 hover-elevate cursor-pointer">
+                        <div className="flex items-center justify-between gap-3 py-3 border-b last:border-0 hover-elevate cursor-pointer">
                           <div>
                             <p className="font-medium">{invoice.invoiceNumber}</p>
                             <p className="text-sm text-muted-foreground">
@@ -790,7 +790,7 @@ export default function Dashboard() {
                   <div className="space-y-3">
                     {recentDeliveries.map((delivery) => (
                       <Link key={delivery.id} href={`/delivery-notes/${delivery.id}`}>
-                        <div className="flex items-center justify-between py-3 border-b last:border-0 hover-elevate cursor-pointer">
+                        <div className="flex items-center justify-between gap-3 py-3 border-b last:border-0 hover-elevate cursor-pointer">
                           <div>
                             <p className="font-medium">{delivery.deliveryNoteNumber}</p>
                             <p className="text-sm text-muted-foreground">
