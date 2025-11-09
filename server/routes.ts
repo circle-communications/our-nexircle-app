@@ -2239,7 +2239,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Client Analytics
+  // Client Analytics (Enhanced with trends and insights)
   app.get("/api/analytics/client-analytics", async (req, res) => {
     try {
       const invoices = await storage.getAllInvoices();
@@ -2248,6 +2248,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Create client map
       const clientMap = new Map(clients.map(c => [c.id, c]));
+      
+      // Calculate date ranges for trend analysis (last 12 months)
+      const now = new Date();
+      const monthsArray: { start: Date; end: Date; label: string }[] = [];
+      for (let i = 11; i >= 0; i--) {
+        const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
+        const label = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`;
+        monthsArray.push({ start, end, label });
+      }
+      
+      // Previous period for comparison (last month vs month before)
+      const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
       
       // Aggregate data by client
       const clientData: { [key: string]: {
@@ -2262,7 +2277,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         firstInvoiceDate: Date | null;
         paymentCount: number;
         averagePaymentTime: number;
+        monthlyRevenue: number[];
       } } = {};
+      
+      // Monthly aggregates for trends
+      const monthlyTotals = monthsArray.map(month => ({
+        month: month.label,
+        revenue: 0,
+        payments: 0,
+        paymentTime: [] as number[],
+        activeClients: new Set<string>()
+      }));
       
       invoices.forEach(invoice => {
         const client = clientMap.get(invoice.clientId);
@@ -2280,15 +2305,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             lastInvoiceDate: null,
             firstInvoiceDate: null,
             paymentCount: 0,
-            averagePaymentTime: 0
+            averagePaymentTime: 0,
+            monthlyRevenue: new Array(12).fill(0)
           };
         }
         
         const data = clientData[invoice.clientId];
         data.invoiceCount += 1;
-        data.totalRevenue += parseFloat(invoice.total);
+        const revenue = parseFloat(invoice.total);
+        data.totalRevenue += revenue;
         
-        if (invoice.status === 'paid') data.paidInvoices += 1;
+        if (invoice.status === 'paid' || invoice.status === 'partially_paid') data.paidInvoices += 1;
         if (invoice.status === 'overdue') data.overdueInvoices += 1;
         
         const invoiceDate = new Date(invoice.invoiceDate);
@@ -2298,9 +2325,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!data.firstInvoiceDate || invoiceDate < data.firstInvoiceDate) {
           data.firstInvoiceDate = invoiceDate;
         }
+        
+        // Track monthly revenue for this client
+        monthsArray.forEach((month, idx) => {
+          if (invoiceDate >= month.start && invoiceDate <= month.end) {
+            data.monthlyRevenue[idx] += revenue;
+            monthlyTotals[idx].revenue += revenue;
+            monthlyTotals[idx].activeClients.add(invoice.clientId);
+          }
+        });
       });
       
-      // Calculate payment behavior
+      // Calculate payment behavior and trends
       const invoicePaymentTimes: { [key: string]: number[] } = {};
       payments.forEach(payment => {
         const invoice = invoices.find(inv => inv.id === payment.invoiceId);
@@ -2318,6 +2354,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (clientData[invoice.clientId]) {
           clientData[invoice.clientId].paymentCount += 1;
         }
+        
+        // Track payment timing by month
+        monthsArray.forEach((month, idx) => {
+          if (paymentDate >= month.start && paymentDate <= month.end) {
+            monthlyTotals[idx].payments += parseFloat(payment.amount);
+            monthlyTotals[idx].paymentTime.push(daysDiff);
+          }
+        });
       });
       
       // Calculate averages and retention metrics
@@ -2347,23 +2391,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
           retentionDays,
           paymentRate: data.invoiceCount > 0 ? Number(((data.paidInvoices / data.invoiceCount) * 100).toFixed(1)) : 0,
           lastInvoiceDate: data.lastInvoiceDate?.toISOString(),
-          firstInvoiceDate: data.firstInvoiceDate?.toISOString()
+          firstInvoiceDate: data.firstInvoiceDate?.toISOString(),
+          monthlyRevenue: data.monthlyRevenue.map(v => Number(v.toFixed(2)))
         };
       });
       
-      // Sort by revenue and get top clients
-      const topClients = [...analytics].sort((a, b) => b.totalRevenue - a.totalRevenue).slice(0, 10);
+      // Current period metrics
+      const currentActiveClients = analytics.filter(c => {
+        const lastInvoice = c.lastInvoiceDate ? new Date(c.lastInvoiceDate) : null;
+        if (!lastInvoice) return false;
+        return lastInvoice >= currentMonthStart;
+      }).length;
       
-      // Sort by payment behavior (fastest payers)
+      // Previous period metrics
+      const prevActiveClients = analytics.filter(c => {
+        const lastInvoice = c.lastInvoiceDate ? new Date(c.lastInvoiceDate) : null;
+        if (!lastInvoice) return false;
+        return lastInvoice >= lastMonthStart && lastInvoice < currentMonthStart;
+      }).length;
+      
+      const currentRevenue = invoices
+        .filter(inv => new Date(inv.invoiceDate) >= currentMonthStart)
+        .reduce((sum, inv) => sum + parseFloat(inv.total), 0);
+      
+      const prevRevenue = invoices
+        .filter(inv => {
+          const date = new Date(inv.invoiceDate);
+          return date >= lastMonthStart && date <= lastMonthEnd;
+        })
+        .reduce((sum, inv) => sum + parseFloat(inv.total), 0);
+      
+      // Client segmentation (by revenue tier)
+      const totalRevenue = analytics.reduce((sum, c) => sum + c.totalRevenue, 0);
+      const sortedByRevenue = [...analytics].sort((a, b) => b.totalRevenue - a.totalRevenue);
+      
+      let vipRevenue = 0, regularRevenue = 0, occasionalRevenue = 0;
+      let vipCount = 0, regularCount = 0, occasionalCount = 0;
+      
+      sortedByRevenue.forEach((client, idx) => {
+        if (idx < Math.ceil(sortedByRevenue.length * 0.2)) { // Top 20%
+          vipRevenue += client.totalRevenue;
+          vipCount++;
+        } else if (idx < Math.ceil(sortedByRevenue.length * 0.5)) { // Next 30%
+          regularRevenue += client.totalRevenue;
+          regularCount++;
+        } else {
+          occasionalRevenue += client.totalRevenue;
+          occasionalCount++;
+        }
+      });
+      
+      // Payment reliability bands
+      const paymentBands = {
+        excellent: analytics.filter(c => c.paymentRate >= 90 && c.averagePaymentTime <= 30).length,
+        good: analytics.filter(c => c.paymentRate >= 70 && c.paymentRate < 90 && c.averagePaymentTime <= 45).length,
+        fair: analytics.filter(c => c.paymentRate >= 50 && (c.paymentRate < 70 || c.averagePaymentTime > 45)).length,
+        poor: analytics.filter(c => c.paymentRate < 50).length
+      };
+      
+      // Calculate total revenue across all clients
+      const allClientsTotal = analytics.reduce((sum, c) => sum + c.totalRevenue, 0);
+      
+      // Sort lists and map to clean objects with monthlyRevenue
+      const topClients = [...analytics]
+        .sort((a, b) => b.totalRevenue - a.totalRevenue)
+        .slice(0, 10)
+        .map(c => ({
+          clientId: c.clientId,
+          clientName: c.clientName,
+          totalRevenue: c.totalRevenue,
+          invoiceCount: c.invoiceCount,
+          paidInvoices: c.paidInvoices,
+          overdueInvoices: c.overdueInvoices,
+          averageInvoice: c.averageInvoice,
+          paymentCount: c.paymentCount,
+          averagePaymentTime: c.averagePaymentTime,
+          retentionDays: c.retentionDays,
+          paymentRate: c.paymentRate,
+          monthlyRevenue: c.monthlyRevenue
+        }));
+      
       const fastestPayers = [...analytics]
         .filter(c => c.paymentCount > 0)
         .sort((a, b) => a.averagePaymentTime - b.averagePaymentTime)
-        .slice(0, 10);
+        .slice(0, 10)
+        .map(c => ({
+          clientId: c.clientId,
+          clientName: c.clientName,
+          averagePaymentTime: c.averagePaymentTime,
+          paymentCount: c.paymentCount,
+          totalRevenue: c.totalRevenue
+        }));
       
-      // Sort by retention (longest relationships)
       const loyalClients = [...analytics]
         .sort((a, b) => b.retentionDays - a.retentionDays)
-        .slice(0, 10);
+        .slice(0, 10)
+        .map(c => ({
+          clientId: c.clientId,
+          clientName: c.clientName,
+          retentionDays: c.retentionDays,
+          invoiceCount: c.invoiceCount,
+          totalRevenue: c.totalRevenue
+        }));
+      
+      // Prepare trend data for charts
+      const revenueTrend = monthlyTotals.map(m => ({
+        month: m.month,
+        revenue: Number(m.revenue.toFixed(2)),
+        payments: Number(m.payments.toFixed(2)),
+        averagePaymentTime: m.paymentTime.length > 0 
+          ? Number((m.paymentTime.reduce((a, b) => a + b, 0) / m.paymentTime.length).toFixed(1))
+          : 0,
+        activeClients: m.activeClients.size
+      }));
+      
+      // Client concentration (Herfindahl index)
+      const concentration = totalRevenue > 0
+        ? analytics.reduce((sum, c) => {
+            const share = c.totalRevenue / totalRevenue;
+            return sum + (share * share);
+          }, 0)
+        : 0;
       
       res.json({
         topClients,
@@ -2375,11 +2523,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const lastInvoice = c.lastInvoiceDate ? new Date(c.lastInvoiceDate) : null;
             if (!lastInvoice) return false;
             const daysSince = Math.floor((new Date().getTime() - lastInvoice.getTime()) / (1000 * 60 * 60 * 24));
-            return daysSince <= 90; // Active within last 90 days
+            return daysSince <= 90;
           }).length,
-          averageRevenue: Number((analytics.reduce((sum, c) => sum + c.totalRevenue, 0) / analytics.length).toFixed(2)) || 0,
+          totalRevenue: Number(allClientsTotal.toFixed(2)),
+          averageClientRevenue: Number((analytics.reduce((sum, c) => sum + c.totalRevenue, 0) / analytics.length).toFixed(2)) || 0,
           averagePaymentTime: Number((analytics.reduce((sum, c) => sum + c.averagePaymentTime, 0) / analytics.filter(c => c.paymentCount > 0).length).toFixed(1)) || 0
-        }
+        },
+        trends: {
+          revenue: revenueTrend,
+          clientGrowth: monthlyTotals.map(m => ({
+            month: m.month,
+            clients: m.activeClients.size
+          }))
+        },
+        comparison: {
+          activeClients: {
+            current: currentActiveClients,
+            previous: prevActiveClients,
+            change: prevActiveClients > 0 
+              ? Number((((currentActiveClients - prevActiveClients) / prevActiveClients) * 100).toFixed(1))
+              : 0
+          },
+          revenue: {
+            current: Number(currentRevenue.toFixed(2)),
+            previous: Number(prevRevenue.toFixed(2)),
+            change: prevRevenue > 0 
+              ? Number((((currentRevenue - prevRevenue) / prevRevenue) * 100).toFixed(1))
+              : 0
+          }
+        },
+        segmentation: {
+          tiers: [
+            { tier: 'VIP', count: vipCount, revenue: Number(vipRevenue.toFixed(2)), percentage: totalRevenue > 0 ? Number(((vipRevenue / totalRevenue) * 100).toFixed(1)) : 0 },
+            { tier: 'Regular', count: regularCount, revenue: Number(regularRevenue.toFixed(2)), percentage: totalRevenue > 0 ? Number(((regularRevenue / totalRevenue) * 100).toFixed(1)) : 0 },
+            { tier: 'Occasional', count: occasionalCount, revenue: Number(occasionalRevenue.toFixed(2)), percentage: totalRevenue > 0 ? Number(((occasionalRevenue / totalRevenue) * 100).toFixed(1)) : 0 }
+          ],
+          concentration: Number((concentration * 100).toFixed(1)) // Convert to percentage
+        },
+        paymentReliability: paymentBands
       });
     } catch (error) {
       console.error("Client analytics error:", error);

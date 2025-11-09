@@ -11,6 +11,10 @@ import StatusBadge from "@/components/StatusBadge";
 import DashboardSettings, { defaultPreferences, type DashboardPreferences } from "@/components/DashboardSettings";
 import { getCurrencySymbol } from "@/lib/currency";
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import RevenuePaymentCombo from "@/components/analytics/RevenuePaymentCombo";
+import ClientTierStackedBar from "@/components/analytics/ClientTierStackedBar";
+import PaymentReliabilityDonut from "@/components/analytics/PaymentReliabilityDonut";
+import TopClientsLeaderboard from "@/components/analytics/TopClientsLeaderboard";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -77,6 +81,7 @@ export default function Dashboard() {
       averagePaymentTime: number;
       retentionDays: number;
       paymentRate: number;
+      monthlyRevenue?: number[];
     }>;
     fastestPayers: Array<{
       clientId: string;
@@ -95,8 +100,49 @@ export default function Dashboard() {
     summary: {
       totalClients: number;
       activeClients: number;
-      averageRevenue: number;
+      totalRevenue: number;
+      averageClientRevenue: number;
       averagePaymentTime: number;
+    };
+    trends?: {
+      revenue: Array<{
+        month: string;
+        revenue: number;
+        payments: number;
+        averagePaymentTime: number;
+        activeClients: number;
+      }>;
+      clientGrowth: Array<{
+        month: string;
+        clients: number;
+      }>;
+    };
+    comparison?: {
+      activeClients: {
+        current: number;
+        previous: number;
+        change: number;
+      };
+      revenue: {
+        current: number;
+        previous: number;
+        change: number;
+      };
+    };
+    segmentation?: {
+      tiers: Array<{
+        tier: string;
+        count: number;
+        revenue: number;
+        percentage: number;
+      }>;
+      concentration: number;
+    };
+    paymentReliability?: {
+      excellent: number;
+      good: number;
+      fair: number;
+      poor: number;
     };
   }>({
     queryKey: ["/api/analytics/client-analytics"],
@@ -605,119 +651,81 @@ export default function Dashboard() {
         </Tabs>
       </div>
 
-      {/* Client Analytics */}
+      {/* Client Analytics - Enhanced with Visualizations */}
       {clientAnalytics && (
         <div className="space-y-6">
           <h2 className="text-2xl font-semibold">Client Insights</h2>
           
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          {/* Tier 1: KPI Cards with Sparklines */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <KPICard
               title="Total Clients"
               value={clientAnalytics.summary.totalClients.toString()}
               icon={Users}
-              trend={{ value: `${clientAnalytics.summary.activeClients} active`, positive: true }}
+              trend={clientAnalytics.comparison ? {
+                value: `${clientAnalytics.comparison.activeClients.change > 0 ? '+' : ''}${clientAnalytics.comparison.activeClients.change}%`,
+                positive: clientAnalytics.comparison.activeClients.change >= 0
+              } : { value: `${clientAnalytics.summary.activeClients} active`, positive: true }}
+              sparklineData={clientAnalytics.trends?.clientGrowth.map(d => d.clients)}
             />
             <KPICard
-              title="Average Revenue"
-              value={`${currencySymbol}${clientAnalytics.summary.averageRevenue.toLocaleString()}`}
+              title="Total Revenue"
+              value={`${currencySymbol}${clientAnalytics.summary.totalRevenue.toLocaleString()}`}
               icon={DollarSign}
+              trend={clientAnalytics.comparison ? {
+                value: `${clientAnalytics.comparison.revenue.change > 0 ? '+' : ''}${clientAnalytics.comparison.revenue.change}%`,
+                positive: clientAnalytics.comparison.revenue.change >= 0
+              } : undefined}
+              sparklineData={clientAnalytics.trends?.revenue.map(d => d.revenue)}
             />
             <KPICard
               title="Avg Payment Time"
               value={`${clientAnalytics.summary.averagePaymentTime} days`}
               icon={Clock}
+              sparklineData={clientAnalytics.trends?.revenue.map(d => d.averagePaymentTime)}
             />
             <KPICard
               title="Active Clients"
               value={clientAnalytics.summary.activeClients.toString()}
               icon={TrendingUp}
               trend={{ 
-                value: `${((clientAnalytics.summary.activeClients / clientAnalytics.summary.totalClients) * 100).toFixed(0)}% active`, 
+                value: `${((clientAnalytics.summary.activeClients / clientAnalytics.summary.totalClients) * 100).toFixed(0)}% of total`, 
                 positive: true 
               }}
+              sparklineData={clientAnalytics.trends?.revenue.map(d => d.activeClients)}
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Top Clients by Revenue */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Award className="w-5 h-5 text-primary" />
-                  <CardTitle className="text-base">Top Clients</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {clientAnalytics.topClients.slice(0, 5).map((client, index) => (
-                    <div key={client.clientId} className="flex items-center justify-between gap-3 py-2 border-b last:border-0">
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-semibold">
-                          {index + 1}
-                        </div>
-                        <div>
-                          <p className="font-medium text-sm">{client.clientName}</p>
-                          <p className="text-xs text-muted-foreground">{client.invoiceCount} invoices</p>
-                        </div>
-                      </div>
-                      <p className="font-semibold text-sm">{currencySymbol}{client.totalRevenue.toLocaleString()}</p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+          {/* Tier 2: Insight Grid with Visualizations */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Revenue vs Payment Trends Combo Chart */}
+            {clientAnalytics.trends && (
+              <RevenuePaymentCombo 
+                data={clientAnalytics.trends.revenue}
+                currencySymbol={currencySymbol}
+              />
+            )}
 
-            {/* Fastest Payers */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-chart-3" />
-                  <CardTitle className="text-base">Fastest Payers</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {clientAnalytics.fastestPayers.slice(0, 5).map((client) => (
-                    <div key={client.clientId} className="flex items-center justify-between gap-3 py-2 border-b last:border-0">
-                      <div>
-                        <p className="font-medium text-sm">{client.clientName}</p>
-                        <p className="text-xs text-muted-foreground">{client.paymentCount} payments</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-sm text-chart-3">{client.averagePaymentTime} days</p>
-                        <p className="text-xs text-muted-foreground">{currencySymbol}{client.totalRevenue.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            {/* Client Tier Segmentation */}
+            {clientAnalytics.segmentation && (
+              <ClientTierStackedBar 
+                data={clientAnalytics.segmentation.tiers}
+                currencySymbol={currencySymbol}
+              />
+            )}
 
-            {/* Loyal Clients */}
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Heart className="w-5 h-5 text-chart-5" />
-                  <CardTitle className="text-base">Loyal Clients</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {clientAnalytics.loyalClients.slice(0, 5).map((client) => (
-                    <div key={client.clientId} className="flex items-center justify-between gap-3 py-2 border-b last:border-0">
-                      <div>
-                        <p className="font-medium text-sm">{client.clientName}</p>
-                        <p className="text-xs text-muted-foreground">{client.invoiceCount} invoices</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-sm text-chart-5">{Math.floor(client.retentionDays / 30)} months</p>
-                        <p className="text-xs text-muted-foreground">{currencySymbol}{client.totalRevenue.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            {/* Payment Reliability Donut */}
+            {clientAnalytics.paymentReliability && (
+              <PaymentReliabilityDonut 
+                data={clientAnalytics.paymentReliability}
+              />
+            )}
+
+            {/* Top Clients Leaderboard with Sparklines */}
+            <TopClientsLeaderboard 
+              clients={clientAnalytics.topClients}
+              currencySymbol={currencySymbol}
+            />
           </div>
         </div>
       )}
