@@ -27,6 +27,17 @@ Preferred communication style: Simple, everyday language.
 - **Currency Management:** Global company setting for currency, historical preservation for existing documents, dynamic symbol display.
 - **Auto Payment Reminders:** Configurable rules (before/on/after due date), multi-channel (email, WhatsApp via Meta Cloud API), custom templates, and tracking.
 - **Partial Payments & Ledger:** Support for partial payments, automatic invoice status updates, and comprehensive payment history.
+- **Enhanced Financial Analytics (Completed Nov 2025):**
+    - **Two-Tier Dashboard Layout:** KPI cards strip with inline sparklines followed by 2x2 responsive visualization grid
+    - **Advanced Backend Metrics:** 12-month historical trends (revenue, payments, client growth), period-over-period comparisons with percentage changes, client segmentation (VIP/Regular/Occasional tiers based on revenue), payment reliability bands (Excellent/Good/Fair/Poor), Herfindahl concentration index, monthly revenue arrays per client for sparkline visualization
+    - **Interactive KPI Cards:** Total Clients, Active Clients (with growth trend), Total Revenue (with period delta), Average Payment Time - all with inline sparkline trend visualizations
+    - **Visualization Components:**
+        - Revenue vs Payment Trends: Combo chart (Recharts) showing revenue bars with payment time line overlay
+        - Client Tier Distribution: Horizontal stacked bar showing VIP/Regular/Occasional revenue shares
+        - Payment Reliability: Donut chart with legend showing client health by payment behavior
+        - Top Clients Leaderboard: Top 5 clients with individual revenue sparklines
+    - **API Endpoint:** `/api/analytics/client-analytics` returns comprehensive analytics payload with trends, comparisons, segmentation, and reliability metrics
+    - **Design Principles:** Modular component architecture, responsive grid layouts (lg:grid-cols-2), consistent spacing, type-safe data flow, empty state handling
 - **Customer Portal (Fully Implemented Nov 2025):**
     - **Authentication:** Magic link system with JWT tokens, 7-day session expiry in httpOnly cookies
     - **Dashboard:** Financial summary showing total invoices, estimates, payments, outstanding balance, and overdue items
