@@ -26,9 +26,8 @@ export default function MobileNav({ onMenuClick }: MobileNavProps) {
               <Button
                 key={item.label}
                 variant="ghost"
-                size="sm"
                 onClick={onMenuClick}
-                className="flex flex-col items-center gap-1 h-auto py-2"
+                className="flex flex-col items-center gap-1 min-h-[44px] px-2"
                 data-testid={`button-mobile-${item.label.toLowerCase()}`}
               >
                 <item.icon className="w-5 h-5" />
@@ -40,8 +39,7 @@ export default function MobileNav({ onMenuClick }: MobileNavProps) {
             <Link key={item.label} href={item.href}>
               <Button
                 variant="ghost"
-                size="sm"
-                className={`flex flex-col items-center gap-1 h-auto py-2 ${
+                className={`flex flex-col items-center gap-1 min-h-[44px] px-2 ${
                   isActive ? "text-primary" : ""
                 }`}
                 data-testid={`link-mobile-${item.label.toLowerCase()}`}

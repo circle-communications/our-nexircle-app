@@ -444,19 +444,21 @@ export default function Reports() {
 
                   <div className="space-y-3">
                     <h3 className="font-semibold">Detailed Breakdown</h3>
-                    <div className="border rounded-md">
-                      <div className="grid grid-cols-3 gap-4 p-3 bg-muted font-medium text-sm">
-                        <div>Product/Service</div>
-                        <div className="text-right">Quantity</div>
-                        <div className="text-right">Revenue</div>
-                      </div>
-                      {salesByProduct.slice(0, 10).map((item, index) => (
-                        <div key={item.itemId} className="grid grid-cols-3 gap-4 p-3 border-t" data-testid={`row-product-${index}`}>
-                          <div className="font-medium truncate">{item.itemName}</div>
-                          <div className="text-right text-muted-foreground">{item.quantity}</div>
-                          <div className="text-right font-semibold">{currencySymbol}{parseFloat(item.revenue).toLocaleString()}</div>
+                    <div className="overflow-x-auto">
+                      <div className="border rounded-md min-w-[500px]">
+                        <div className="grid grid-cols-3 gap-4 p-3 bg-muted font-medium text-sm">
+                          <div>Product/Service</div>
+                          <div className="text-right">Quantity</div>
+                          <div className="text-right">Revenue</div>
                         </div>
-                      ))}
+                        {salesByProduct.slice(0, 10).map((item, index) => (
+                          <div key={item.itemId} className="grid grid-cols-3 gap-4 p-3 border-t" data-testid={`row-product-${index}`}>
+                            <div className="font-medium truncate">{item.itemName}</div>
+                            <div className="text-right text-muted-foreground">{item.quantity}</div>
+                            <div className="text-right font-semibold">{currencySymbol}{parseFloat(item.revenue).toLocaleString()}</div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -482,38 +484,40 @@ export default function Reports() {
                 </div>
               ) : agingReport && agingReport.length > 0 ? (
                 <div className="space-y-4">
-                  <div className="border rounded-md">
-                    <div className="grid grid-cols-5 gap-4 p-3 bg-muted font-medium text-sm">
-                      <div>Invoice</div>
-                      <div>Client</div>
-                      <div className="text-right">Amount Due</div>
-                      <div className="text-right">Due Date</div>
-                      <div className="text-right">Days Overdue</div>
-                    </div>
-                    {agingReport.map((item, index) => {
-                      let severityColor = 'text-yellow-600';
-                      if (item.daysOverdue > 60) severityColor = 'text-destructive';
-                      else if (item.daysOverdue > 30) severityColor = 'text-orange-600';
+                  <div className="overflow-x-auto">
+                    <div className="border rounded-md min-w-[700px]">
+                      <div className="grid grid-cols-5 gap-4 p-3 bg-muted font-medium text-sm">
+                        <div>Invoice</div>
+                        <div>Client</div>
+                        <div className="text-right">Amount Due</div>
+                        <div className="text-right">Due Date</div>
+                        <div className="text-right">Days Overdue</div>
+                      </div>
+                      {agingReport.map((item, index) => {
+                        let severityColor = 'text-yellow-600';
+                        if (item.daysOverdue > 60) severityColor = 'text-destructive';
+                        else if (item.daysOverdue > 30) severityColor = 'text-orange-600';
 
-                      return (
-                        <Link key={item.invoiceId} href={`/invoices/${item.invoiceId}`}>
-                          <div className="grid grid-cols-5 gap-4 p-3 border-t hover-elevate cursor-pointer" data-testid={`row-aging-${index}`}>
-                            <div className="font-medium">{item.invoiceNumber}</div>
-                            <div className="text-muted-foreground truncate">{item.clientName}</div>
-                            <div className="text-right font-semibold">{currencySymbol}{parseFloat(item.amountDue).toLocaleString()}</div>
-                            <div className="text-right text-muted-foreground text-sm">
-                              {new Date(item.dueDate).toLocaleDateString()}
+                        return (
+                          <Link key={item.invoiceId} href={`/invoices/${item.invoiceId}`}>
+                            <div className="grid grid-cols-5 gap-4 p-3 border-t hover-elevate cursor-pointer" data-testid={`row-aging-${index}`}>
+                              <div className="font-medium">{item.invoiceNumber}</div>
+                              <div className="text-muted-foreground truncate">{item.clientName}</div>
+                              <div className="text-right font-semibold">{currencySymbol}{parseFloat(item.amountDue).toLocaleString()}</div>
+                              <div className="text-right text-muted-foreground text-sm">
+                                {new Date(item.dueDate).toLocaleDateString()}
+                              </div>
+                              <div className={`text-right font-bold ${severityColor}`}>
+                                {item.daysOverdue} days
+                              </div>
                             </div>
-                            <div className={`text-right font-bold ${severityColor}`}>
-                              {item.daysOverdue} days
-                            </div>
-                          </div>
-                        </Link>
-                      );
-                    })}
+                          </Link>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4 mt-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
                     <Card>
                       <CardContent className="p-4">
                         <p className="text-sm text-muted-foreground mb-1">0-30 Days</p>
@@ -595,33 +599,35 @@ export default function Reports() {
 
                   <div className="space-y-3">
                     <h3 className="font-semibold">Detailed Profit Analysis</h3>
-                    <div className="border rounded-md">
-                      <div className="grid grid-cols-6 gap-4 p-3 bg-muted font-medium text-sm">
-                        <div>Invoice</div>
-                        <div>Client</div>
-                        <div className="text-right">Revenue</div>
-                        <div className="text-right">Costs</div>
-                        <div className="text-right">Profit</div>
-                        <div className="text-right">Margin</div>
-                      </div>
-                      {profitMargins.slice(0, 10).map((item, index) => (
-                        <Link key={item.invoiceId} href={`/invoices/${item.invoiceId}`}>
-                          <div className="grid grid-cols-6 gap-4 p-3 border-t hover-elevate cursor-pointer" data-testid={`row-profit-${index}`}>
-                            <div className="font-medium">{item.invoiceNumber}</div>
-                            <div className="text-muted-foreground truncate">{item.clientName}</div>
-                            <div className="text-right">{currencySymbol}{parseFloat(item.revenue).toLocaleString()}</div>
-                            <div className="text-right text-destructive">{currencySymbol}{parseFloat(item.costs).toLocaleString()}</div>
-                            <div className="text-right font-semibold text-status-online">{currencySymbol}{parseFloat(item.profit).toLocaleString()}</div>
-                            <div className={`text-right font-bold ${item.margin > 30 ? 'text-status-online' : item.margin > 15 ? 'text-yellow-600' : 'text-destructive'}`}>
-                              {item.margin}%
+                    <div className="overflow-x-auto">
+                      <div className="border rounded-md min-w-[800px]">
+                        <div className="grid grid-cols-6 gap-4 p-3 bg-muted font-medium text-sm">
+                          <div>Invoice</div>
+                          <div>Client</div>
+                          <div className="text-right">Revenue</div>
+                          <div className="text-right">Costs</div>
+                          <div className="text-right">Profit</div>
+                          <div className="text-right">Margin</div>
+                        </div>
+                        {profitMargins.slice(0, 10).map((item, index) => (
+                          <Link key={item.invoiceId} href={`/invoices/${item.invoiceId}`}>
+                            <div className="grid grid-cols-6 gap-4 p-3 border-t hover-elevate cursor-pointer" data-testid={`row-profit-${index}`}>
+                              <div className="font-medium">{item.invoiceNumber}</div>
+                              <div className="text-muted-foreground truncate">{item.clientName}</div>
+                              <div className="text-right">{currencySymbol}{parseFloat(item.revenue).toLocaleString()}</div>
+                              <div className="text-right text-destructive">{currencySymbol}{parseFloat(item.costs).toLocaleString()}</div>
+                              <div className="text-right font-semibold text-status-online">{currencySymbol}{parseFloat(item.profit).toLocaleString()}</div>
+                              <div className={`text-right font-bold ${item.margin > 30 ? 'text-status-online' : item.margin > 15 ? 'text-yellow-600' : 'text-destructive'}`}>
+                                {item.margin}%
+                              </div>
                             </div>
-                          </div>
-                        </Link>
-                      ))}
+                          </Link>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Card>
                       <CardContent className="p-4">
                         <p className="text-sm text-muted-foreground mb-1">Average Margin</p>
