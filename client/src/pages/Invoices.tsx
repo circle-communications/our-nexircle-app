@@ -7,6 +7,7 @@ import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef, QuickFilter, RowAction } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { invoiceStatsMapper } from "@/lib/statsMappers";
@@ -232,6 +233,26 @@ export default function Invoices() {
         { label: "Overdue", value: "overdue" },
       ],
       render: (value) => <StatusBadge status={value} type="invoice" />,
+    },
+    {
+      key: "actions",
+      label: "Actions",
+      align: "center",
+      width: "80px",
+      render: (_, row) => (
+        <RowActionsDropdown
+          actions={[
+            createEditAction(() => setLocation(`/invoices/${row.id}/edit`)),
+            createDeleteAction(() => deleteMutation.mutate(row.id), "invoice"),
+            ...(row.status === "draft" ? [
+              createStatusChangeAction("Mark as Sent", () => 
+                statusChangeMutation.mutate({ id: row.id, status: "sent" })
+              ),
+            ] : []),
+          ]}
+          rowId={row.id}
+        />
+      ),
     },
   ];
 
