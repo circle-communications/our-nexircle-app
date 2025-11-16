@@ -224,10 +224,10 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4 animate-fade-slide-in">
         <div>
-          <h1 className="text-3xl font-semibold mb-2">Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back! Here's your business overview.</p>
+          <h1 className="text-4xl font-bold tracking-tight mb-2">Dashboard</h1>
+          <p className="text-base text-muted-foreground">Welcome back! Here's your business overview.</p>
         </div>
         <DashboardSettings preferences={preferences} onPreferencesChange={setPreferences} />
       </div>

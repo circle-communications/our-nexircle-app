@@ -30,13 +30,13 @@ export default function ModuleHeader({
   exportFilters,
 }: ModuleHeaderProps) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8 animate-fade-slide-in">
       <div className="flex-1">
-        <h1 className="text-3xl font-semibold tracking-tight" data-testid="text-module-title">
+        <h1 className="text-4xl font-bold tracking-tight mb-2" data-testid="text-module-title">
           {title}
         </h1>
         {description && (
-          <p className="text-muted-foreground mt-1" data-testid="text-module-description">
+          <p className="text-base text-muted-foreground" data-testid="text-module-description">
             {description}
           </p>
         )}

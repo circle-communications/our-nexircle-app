@@ -66,6 +66,20 @@ export interface FilterConfig {
   value: any;
 }
 
+export interface QuickFilter {
+  label: string;
+  filters: FilterConfig[];
+  icon?: React.ReactNode;
+}
+
+export interface RowAction<T = any> {
+  label: string;
+  icon?: React.ReactNode;
+  onClick: (row: T) => void;
+  variant?: "default" | "ghost" | "destructive";
+  show?: (row: T) => boolean;
+}
+
 export interface AdvancedDataTableProps<T = any> {
   columns: ColumnDef<T>[];
   data: T[];
@@ -96,6 +110,10 @@ export interface AdvancedDataTableProps<T = any> {
   getRowId?: (row: T) => string;
   onBulkDelete?: (selectedIds: string[]) => void;
   onBulkExport?: (selectedIds: string[]) => void;
+  
+  // Quick filters and row actions
+  quickFilters?: QuickFilter[];
+  rowActions?: RowAction<T>[];
 }
 
 export function AdvancedDataTable<T = any>({
@@ -127,10 +145,14 @@ export function AdvancedDataTable<T = any>({
   getRowId = (row: T) => (row as any).id,
   onBulkDelete,
   onBulkExport,
+  
+  quickFilters = [],
+  rowActions = [],
 }: AdvancedDataTableProps<T>) {
   const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery);
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [localSelectedRows, setLocalSelectedRows] = useState<Set<string>>(selectedRows);
+  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
   // Sync local search with parent prop
   useEffect(() => {
@@ -210,6 +232,22 @@ export function AdvancedDataTable<T = any>({
     onFilterChange([]);
   };
 
+  const handleQuickFilter = (quickFilter: QuickFilter) => {
+    if (!onFilterChange) return;
+    onFilterChange(quickFilter.filters);
+  };
+
+  const isQuickFilterActive = (quickFilter: QuickFilter) => {
+    if (filters.length !== quickFilter.filters.length) return false;
+    return quickFilter.filters.every((qf, index) => {
+      const activeFilter = filters[index];
+      return activeFilter && 
+             activeFilter.field === qf.field && 
+             activeFilter.operator === qf.operator && 
+             activeFilter.value === qf.value;
+    });
+  };
+
   const getFilterableColumns = () => {
     return columns.filter(col => col.filterable);
   };
@@ -263,21 +301,22 @@ export function AdvancedDataTable<T = any>({
     <div className="space-y-4">
       {/* Search and Filter Bar */}
       {(showSearch || showFilters) && (
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          {showSearch && (
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search..."
-                value={localSearchQuery}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                className="pl-9"
-                data-testid="input-search"
-              />
-            </div>
-          )}
-          
-          {showFilters && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            {showSearch && (
+              <div className="relative flex-1 max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search..."
+                  value={localSearchQuery}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-search"
+                />
+              </div>
+            )}
+            
+            {showFilters && (
             <Popover open={showFilterPanel} onOpenChange={setShowFilterPanel}>
               <PopoverTrigger asChild>
                 <Button
@@ -359,6 +398,27 @@ export function AdvancedDataTable<T = any>({
                 </div>
               </PopoverContent>
             </Popover>
+          )}
+          </div>
+
+          {/* Quick Filters */}
+          {quickFilters.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-muted-foreground font-medium">Quick filters:</span>
+              {quickFilters.map((quickFilter, index) => (
+                <Button
+                  key={index}
+                  variant={isQuickFilterActive(quickFilter) ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleQuickFilter(quickFilter)}
+                  data-testid={`button-quick-filter-${index}`}
+                  className="gap-1.5"
+                >
+                  {quickFilter.icon}
+                  {quickFilter.label}
+                </Button>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -469,6 +529,11 @@ export function AdvancedDataTable<T = any>({
                   )}
                 </TableHead>
               ))}
+              {rowActions.length > 0 && (
+                <TableHead className="w-24">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -485,12 +550,17 @@ export function AdvancedDataTable<T = any>({
                       <Skeleton className="h-5 w-full" />
                     </TableCell>
                   ))}
+                  {rowActions.length > 0 && (
+                    <TableCell>
+                      <Skeleton className="h-5 w-full" />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             ) : data.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={enableBulkSelect ? columns.length + 1 : columns.length}
+                  colSpan={(enableBulkSelect ? 1 : 0) + columns.length + (rowActions.length > 0 ? 1 : 0)}
                   className="h-24 text-center"
                 >
                   <div className="flex flex-col items-center justify-center text-muted-foreground">
@@ -502,13 +572,18 @@ export function AdvancedDataTable<T = any>({
               data.map((row, index) => {
                 const rowId = getRowId(row);
                 const isSelected = localSelectedRows.has(rowId);
+                const isHovered = hoveredRowId === rowId;
+                const visibleActions = rowActions.filter(action => !action.show || action.show(row));
+                
                 return (
                   <TableRow
                     key={index}
                     className={`${rowClassName?.(row) || ""} ${
                       onRowClick ? "cursor-pointer" : ""
-                    }`}
+                    } transition-colors`}
                     data-testid={`row-${index}`}
+                    onMouseEnter={() => setHoveredRowId(rowId)}
+                    onMouseLeave={() => setHoveredRowId(null)}
                   >
                     {enableBulkSelect && (
                       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -530,6 +605,28 @@ export function AdvancedDataTable<T = any>({
                         {renderCellValue(column, row)}
                       </TableCell>
                     ))}
+                    {rowActions.length > 0 && (
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className={`flex items-center justify-end gap-1 transition-opacity duration-200 ${isHovered ? 'opacity-100' : 'opacity-0'}`}>
+                          {visibleActions.map((action, actionIndex) => (
+                            <Button
+                              key={actionIndex}
+                              variant={action.variant || "ghost"}
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                action.onClick(row);
+                              }}
+                              data-testid={`button-row-action-${actionIndex}-${index}`}
+                              className="h-8 w-8"
+                            >
+                              {action.icon}
+                              <span className="sr-only">{action.label}</span>
+                            </Button>
+                          ))}
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })
