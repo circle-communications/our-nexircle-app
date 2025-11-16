@@ -22,6 +22,7 @@ import {
   ChevronDown,
   ShoppingBag,
   Wallet,
+  FolderOpen,
 } from "lucide-react";
 import {
   Sidebar,
@@ -293,6 +294,22 @@ export default function AppSidebar() {
               </CollapsibleContent>
             </SidebarMenuItem>
           </Collapsible>
+        </SidebarGroup>
+
+        {/* Documents - Always visible */}
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={isActiveRoute('/documents')}>
+                  <Link href="/documents" data-testid="link-documents">
+                    <FolderOpen className="w-5 h-5" />
+                    <span>Documents</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         {/* Reports - Always visible */}
