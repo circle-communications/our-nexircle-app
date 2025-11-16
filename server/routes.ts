@@ -742,6 +742,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Export clients endpoint
+  app.get("/api/clients/export", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      if (userContext.userRole === "driver" || userContext.userRole === "client") {
+        return res.status(403).json({ error: "Access denied to clients module" });
+      }
+      
+      const format = (req.query.format as string) || 'csv';
+      const query = paginationQuerySchema.parse({
+        ...req.query,
+        page: 1,
+        perPage: 10000, // Export all data
+        userId: userContext.userId,
+        userRole: userContext.userRole,
+      });
+      
+      const result = await storage.getClientsPaginated(query);
+      
+      const columns: ExportColumn[] = [
+        { id: 'name', title: 'Client Name' },
+        { id: 'email', title: 'Email' },
+        { id: 'phone', title: 'Phone' },
+        { id: 'company', title: 'Company' },
+        { id: 'address', title: 'Address' },
+        { id: 'city', title: 'City' },
+        { id: 'state', title: 'State' },
+        { id: 'zipCode', title: 'Zip Code' },
+        { id: 'country', title: 'Country' },
+      ];
+      
+      const options = {
+        filename: `clients_${new Date().toISOString().split('T')[0]}`,
+        columns,
+        data: result.data,
+        title: 'Clients Export'
+      };
+      
+      if (format === 'csv') {
+        await exportToCSV(options, res);
+      } else if (format === 'excel' || format === 'xlsx') {
+        exportToExcel(options, res);
+      } else if (format === 'pdf') {
+        exportToPDF(options, res);
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf' });
+      }
+    } catch (error) {
+      console.error('Export error:', error);
+      res.status(500).json({ error: "Failed to export clients" });
+    }
+  });
+
   app.get("/api/clients/stats", async (req, res) => {
     try {
       const stats = await storage.getClientStats();
