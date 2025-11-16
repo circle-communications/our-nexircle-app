@@ -6,7 +6,7 @@ import { z } from "zod";
 // Pagination query schema
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().min(1).default(1),
-  perPage: z.coerce.number().min(1).max(100).default(25),
+  perPage: z.coerce.number().min(1).max(10000).default(25),
   sortBy: z.string().optional(),
   sortDirection: z.enum(["asc", "desc"]).default("desc"),
   search: z.string().optional(),
