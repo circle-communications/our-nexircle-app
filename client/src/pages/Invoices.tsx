@@ -4,14 +4,14 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import StatusBadge from "@/components/StatusBadge";
-import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { AdvancedDataTable, ColumnDef, QuickFilter, RowAction } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import { DateRangePicker } from "@/components/DateRangePicker";
-import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusChangeAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { invoiceStatsMapper } from "@/lib/statsMappers";
 import { getCurrencySymbol } from "@/lib/currency";
+import { CheckCircle2, Clock, AlertCircle, Eye, Edit, Trash2 } from "lucide-react";
 
 interface InvoiceRow {
   id: string;
@@ -37,6 +37,7 @@ export default function Invoices() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<any[]>([]);
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -222,27 +223,63 @@ export default function Invoices() {
       key: "status",
       label: "Status",
       sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Draft", value: "draft" },
+        { label: "Sent", value: "sent" },
+        { label: "Partially Paid", value: "partially_paid" },
+        { label: "Paid", value: "paid" },
+        { label: "Overdue", value: "overdue" },
+      ],
       render: (value) => <StatusBadge status={value} type="invoice" />,
     },
+  ];
+
+  // Quick filter buttons
+  const quickFilters: QuickFilter[] = [
     {
-      key: "actions",
-      label: "Actions",
-      align: "center",
-      width: "80px",
-      render: (_, row) => (
-        <RowActionsDropdown
-          actions={[
-            createEditAction(() => setLocation(`/invoices/${row.id}/edit`)),
-            createDeleteAction(() => deleteMutation.mutate(row.id), "invoice"),
-            ...(row.status === "draft" ? [
-              createStatusChangeAction("Mark as Sent", () => 
-                statusChangeMutation.mutate({ id: row.id, status: "sent" })
-              ),
-            ] : []),
-          ]}
-          rowId={row.id}
-        />
-      ),
+      label: "Paid",
+      icon: <CheckCircle2 className="w-4 h-4" />,
+      filters: [{ field: "status", operator: "eq", value: "paid" }],
+    },
+    {
+      label: "Pending",
+      icon: <Clock className="w-4 h-4" />,
+      filters: [{ field: "status", operator: "eq", value: "sent" }],
+    },
+    {
+      label: "Overdue",
+      icon: <AlertCircle className="w-4 h-4" />,
+      filters: [{ field: "status", operator: "eq", value: "overdue" }],
+    },
+  ];
+
+  // Inline row actions
+  const rowActions: RowAction<InvoiceRow>[] = [
+    {
+      label: "View",
+      icon: <Eye className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/invoices/${row.id}`),
+      variant: "ghost",
+    },
+    {
+      label: "Edit",
+      icon: <Edit className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/invoices/${row.id}/edit`),
+      variant: "ghost",
+    },
+    {
+      label: "Mark as Sent",
+      icon: <CheckCircle2 className="w-4 h-4" />,
+      onClick: (row) => statusChangeMutation.mutate({ id: row.id, status: "sent" }),
+      variant: "ghost",
+      show: (row) => row.status === "draft",
+    },
+    {
+      label: "Delete",
+      icon: <Trash2 className="w-4 h-4" />,
+      onClick: (row) => deleteMutation.mutate(row.id),
+      variant: "ghost",
     },
   ];
 
@@ -330,6 +367,10 @@ export default function Invoices() {
         onSelectionChange={setSelectedRows}
         getRowId={(row) => row.id}
         onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
+        quickFilters={quickFilters}
+        rowActions={rowActions}
+        filters={filters}
+        onFilterChange={setFilters}
       />
     </div>
   );
