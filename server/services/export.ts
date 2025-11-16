@@ -189,17 +189,6 @@ export function exportToPDF(options: ExportOptions, res: Response): void {
     }
   });
 
-  // Add footer
-  const totalPages = doc.bufferedPageRange().count;
-  for (let i = 0; i < totalPages; i++) {
-    doc.switchToPage(i);
-    doc.fontSize(8).text(
-      `Page ${i + 1} of ${totalPages}`,
-      doc.page.margins.left,
-      doc.page.height - doc.page.margins.bottom + 10,
-      { align: 'center' }
-    );
-  }
-
+  // Finalize the document
   doc.end();
 }
