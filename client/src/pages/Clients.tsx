@@ -1,12 +1,13 @@
 import { Link, useLocation } from "wouter";
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { AdvancedDataTable, ColumnDef, QuickFilter, RowAction } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { clientStatsMapper } from "@/lib/statsMappers";
+import { Building2, Mail, Eye, Edit, Trash2 } from "lucide-react";
 
 interface ClientRow {
   id: string;
@@ -30,6 +31,7 @@ export default function Clients() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [filters, setFilters] = useState<any[]>([]);
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -144,6 +146,42 @@ export default function Clients() {
     },
   ];
 
+  // Quick filter buttons
+  const quickFilters: QuickFilter[] = [
+    {
+      label: "Has Company",
+      icon: <Building2 className="w-4 h-4" />,
+      filters: [{ field: "company", operator: "notEmpty", value: "" }],
+    },
+    {
+      label: "Has Email",
+      icon: <Mail className="w-4 h-4" />,
+      filters: [{ field: "email", operator: "notEmpty", value: "" }],
+    },
+  ];
+
+  // Inline row actions
+  const rowActions: RowAction<ClientRow>[] = [
+    {
+      label: "View",
+      icon: <Eye className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/clients/${row.id}`),
+      variant: "ghost",
+    },
+    {
+      label: "Edit",
+      icon: <Edit className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/clients/${row.id}/edit`),
+      variant: "ghost",
+    },
+    {
+      label: "Delete",
+      icon: <Trash2 className="w-4 h-4" />,
+      onClick: (row) => deleteMutation.mutate(row.id),
+      variant: "ghost",
+    },
+  ];
+
   const handleSort = (key: string, order: "asc" | "desc") => {
     setSortBy(key);
     setSortOrder(order);
@@ -200,6 +238,10 @@ export default function Clients() {
         showPagination={true}
         showSearch={true}
         showFilters={true}
+        quickFilters={quickFilters}
+        rowActions={rowActions}
+        filters={filters}
+        onFilterChange={setFilters}
       />
     </div>
   );

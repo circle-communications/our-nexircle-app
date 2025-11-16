@@ -3,12 +3,13 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
 import { useLocation, Link } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
-import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { AdvancedDataTable, ColumnDef, QuickFilter, RowAction } from "@/components/AdvancedDataTable";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { paymentStatsMapper } from "@/lib/statsMappers";
+import { CreditCard, DollarSign, Eye, Edit, Trash2 } from "lucide-react";
 
 interface PaymentRow {
   id: string;
@@ -31,6 +32,7 @@ export default function Payments() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<any[]>([]);
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -146,6 +148,13 @@ export default function Payments() {
       key: "paymentMethod",
       label: "Method",
       sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Cash", value: "cash" },
+        { label: "Credit Card", value: "credit_card" },
+        { label: "Bank Transfer", value: "bank_transfer" },
+        { label: "Check", value: "check" },
+      ],
       render: (value) => value.replace("_", " ").toUpperCase(),
     },
     {
@@ -168,6 +177,42 @@ export default function Payments() {
           rowId={row.id}
         />
       ),
+    },
+  ];
+
+  // Quick filter buttons
+  const quickFilters: QuickFilter[] = [
+    {
+      label: "Credit Card",
+      icon: <CreditCard className="w-4 h-4" />,
+      filters: [{ field: "paymentMethod", operator: "eq", value: "credit_card" }],
+    },
+    {
+      label: "Bank Transfer",
+      icon: <DollarSign className="w-4 h-4" />,
+      filters: [{ field: "paymentMethod", operator: "eq", value: "bank_transfer" }],
+    },
+  ];
+
+  // Inline row actions
+  const rowActions: RowAction<PaymentRow>[] = [
+    {
+      label: "View",
+      icon: <Eye className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/payments/${row.id}`),
+      variant: "ghost",
+    },
+    {
+      label: "Edit",
+      icon: <Edit className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/payments/${row.id}/edit`),
+      variant: "ghost",
+    },
+    {
+      label: "Delete",
+      icon: <Trash2 className="w-4 h-4" />,
+      onClick: (row) => deleteMutation.mutate(row.id),
+      variant: "ghost",
     },
   ];
 
@@ -239,6 +284,10 @@ export default function Payments() {
         showFilters={true}
         enableBulkSelect={true}
         selectedRows={selectedRows}
+        quickFilters={quickFilters}
+        rowActions={rowActions}
+        filters={filters}
+        onFilterChange={setFilters}
         onSelectionChange={setSelectedRows}
         getRowId={(row) => row.id}
         onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { DateRange } from "react-day-picker";
-import { DollarSign, Repeat } from "lucide-react";
+import { DollarSign, Repeat, ShoppingCart, Eye, Edit, Trash2 } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import ModuleHeader from "@/components/ModuleHeader";
-import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { AdvancedDataTable, ColumnDef, QuickFilter, RowAction } from "@/components/AdvancedDataTable";
 import { DateRangePicker } from "@/components/DateRangePicker";
 import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -32,6 +32,7 @@ export default function Expenses() {
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<any[]>([]);
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -117,6 +118,15 @@ export default function Expenses() {
       key: "category",
       label: "Category",
       sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Office Supplies", value: "Office Supplies" },
+        { label: "Travel", value: "Travel" },
+        { label: "Marketing", value: "Marketing" },
+        { label: "Utilities", value: "Utilities" },
+        { label: "Software", value: "Software" },
+        { label: "Other", value: "Other" },
+      ],
       render: (value, row) => (
         <Link href={`/expenses/${row.id}`}>
           <span className="font-semibold hover:text-primary cursor-pointer" data-testid={`link-expense-${row.id}`}>
@@ -163,6 +173,42 @@ export default function Expenses() {
           rowId={row.id}
         />
       ),
+    },
+  ];
+
+  // Quick filter buttons
+  const quickFilters: QuickFilter[] = [
+    {
+      label: "Travel",
+      icon: <ShoppingCart className="w-4 h-4" />,
+      filters: [{ field: "category", operator: "eq", value: "Travel" }],
+    },
+    {
+      label: "Marketing",
+      icon: <DollarSign className="w-4 h-4" />,
+      filters: [{ field: "category", operator: "eq", value: "Marketing" }],
+    },
+  ];
+
+  // Inline row actions
+  const rowActions: RowAction<ExpenseRow>[] = [
+    {
+      label: "View",
+      icon: <Eye className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/expenses/${row.id}`),
+      variant: "ghost",
+    },
+    {
+      label: "Edit",
+      icon: <Edit className="w-4 h-4" />,
+      onClick: (row) => setLocation(`/expenses/${row.id}/edit`),
+      variant: "ghost",
+    },
+    {
+      label: "Delete",
+      icon: <Trash2 className="w-4 h-4" />,
+      onClick: (row) => deleteMutation.mutate(row.id),
+      variant: "ghost",
     },
   ];
 
@@ -244,6 +290,10 @@ export default function Expenses() {
         showSearch={true}
         showFilters={true}
         enableBulkSelect={true}
+        quickFilters={quickFilters}
+        rowActions={rowActions}
+        filters={filters}
+        onFilterChange={setFilters}
         selectedRows={selectedRows}
         onSelectionChange={setSelectedRows}
         getRowId={(row) => row.id}
