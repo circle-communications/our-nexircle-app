@@ -15,6 +15,8 @@ import RevenuePaymentCombo from "@/components/analytics/RevenuePaymentCombo";
 import ClientTierStackedBar from "@/components/analytics/ClientTierStackedBar";
 import PaymentReliabilityDonut from "@/components/analytics/PaymentReliabilityDonut";
 import TopClientsLeaderboard from "@/components/analytics/TopClientsLeaderboard";
+import SmartInsights from "@/components/SmartInsights";
+import ActivityFeed from "@/components/ActivityFeed";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -239,7 +241,11 @@ export default function Dashboard() {
               title="Total Revenue"
               value={`${currencySymbol}${parseFloat(invoiceStats.totalRevenue).toLocaleString()}`}
               icon={DollarSign}
-              trend={invoiceStats.paid > 0 ? { value: `${invoiceStats.paid} paid invoices`, positive: true } : undefined}
+              comparison={clientAnalytics?.comparison?.revenue ? {
+                percentage: clientAnalytics.comparison.revenue.change,
+                label: "vs last month"
+              } : undefined}
+              trend={!clientAnalytics?.comparison?.revenue && invoiceStats.paid > 0 ? { value: `${invoiceStats.paid} paid invoices`, positive: true } : undefined}
             />
           )}
           {preferences.widgets.invoices && (
@@ -364,6 +370,12 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      {/* Smart Insights and Activity Feed */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <SmartInsights />
+        <ActivityFeed />
+      </div>
 
       {/* Financial Analytics Charts */}
       <div className="space-y-6">
