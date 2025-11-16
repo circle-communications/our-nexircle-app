@@ -68,7 +68,7 @@ export default function AnalyticsDialog({
           data-testid={`button-analytics-${moduleName.toLowerCase().replace(/\s+/g, '-')}`}
         >
           <BarChart3 className="h-4 w-4 mr-2" />
-          Analytics
+          <span className="hidden sm:inline">Analytics</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">

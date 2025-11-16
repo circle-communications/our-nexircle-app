@@ -67,7 +67,7 @@ export default function ModuleHeader({
               <Link href={createButtonLink} data-testid="link-create">
                 <Button size="default">
                   <Plus className="h-4 w-4" />
-                  {createButtonText}
+                  <span className="hidden sm:inline">{createButtonText}</span>
                 </Button>
               </Link>
             ) : (
@@ -77,7 +77,7 @@ export default function ModuleHeader({
                 data-testid="button-create"
               >
                 <Plus className="h-4 w-4" />
-                {createButtonText}
+                <span className="hidden sm:inline">{createButtonText}</span>
               </Button>
             )}
           </>

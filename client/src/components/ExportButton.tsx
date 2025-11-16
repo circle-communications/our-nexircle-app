@@ -66,7 +66,7 @@ export default function ExportButton({ moduleName, endpoint, currentFilters }: E
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="default" data-testid="button-export">
           <Download className="h-4 w-4" />
-          <span>Export</span>
+          <span className="hidden sm:inline">Export</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
