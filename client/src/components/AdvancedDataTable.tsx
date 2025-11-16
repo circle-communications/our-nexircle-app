@@ -580,7 +580,7 @@ export function AdvancedDataTable<T = any>({
                     key={index}
                     className={`${rowClassName?.(row) || ""} ${
                       onRowClick ? "cursor-pointer" : ""
-                    } transition-colors`}
+                    } transition-colors group`}
                     data-testid={`row-${index}`}
                     onMouseEnter={() => setHoveredRowId(rowId)}
                     onMouseLeave={() => setHoveredRowId(null)}
@@ -606,7 +606,16 @@ export function AdvancedDataTable<T = any>({
                       </TableCell>
                     ))}
                     {rowActions.length > 0 && (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
+                      <TableCell 
+                        onClick={(e) => e.stopPropagation()}
+                        onFocusCapture={() => setHoveredRowId(rowId)}
+                        onBlurCapture={(e) => {
+                          // Only clear hover if focus is leaving the cell entirely
+                          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                            setHoveredRowId(null);
+                          }
+                        }}
+                      >
                         <div className={`flex items-center justify-end gap-1 transition-opacity duration-200 ${isHovered ? 'opacity-100' : 'opacity-0'}`}>
                           {visibleActions.map((action, actionIndex) => (
                             <Button
