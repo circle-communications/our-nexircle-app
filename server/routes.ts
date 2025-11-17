@@ -507,6 +507,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update user role (Admin only)
+  app.patch("/api/users/:id/role", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Only admins can update user roles
+      if (userContext.userRole !== "admin") {
+        return res.status(403).json({ error: "Access denied. Admin role required." });
+      }
+
+      const { id } = req.params;
+      const { role } = req.body;
+
+      // Validate role
+      const validRoles = ["admin", "manager", "user"];
+      if (!role || !validRoles.includes(role)) {
+        return res.status(400).json({ error: "Invalid role. Must be one of: admin, manager, user" });
+      }
+
+      // Prevent admin from changing their own role
+      if (id === userContext.userId) {
+        return res.status(400).json({ error: "You cannot change your own role" });
+      }
+
+      // Check if user exists
+      const user = await storage.getUser(id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Update user role
+      const updatedUser = await storage.updateUser(id, { role });
+      if (!updatedUser) {
+        return res.status(500).json({ error: "Failed to update user role" });
+      }
+
+      // Don't send password hash
+      const { password, ...sanitizedUser } = updatedUser;
+      res.json(sanitizedUser);
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ error: "Failed to update user role" });
+    }
+  });
+
+  // Delete user (Admin only)
+  app.delete("/api/users/:id", async (req, res) => {
+    try {
+      const userContext = getUserContext(req);
+      
+      // Only admins can delete users
+      if (userContext.userRole !== "admin") {
+        return res.status(403).json({ error: "Access denied. Admin role required." });
+      }
+
+      const { id } = req.params;
+
+      // Prevent admin from deleting themselves
+      if (id === userContext.userId) {
+        return res.status(400).json({ error: "You cannot delete your own account" });
+      }
+
+      // Check if user exists
+      const user = await storage.getUser(id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Delete user
+      const success = await storage.deleteUser(id);
+      if (!success) {
+        return res.status(500).json({ error: "Failed to delete user" });
+      }
+
+      res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ error: "Failed to delete user" });
+    }
+  });
+
   // Team Invitation Routes (Admin only)
   app.get("/api/team-invitations", async (req, res) => {
     try {

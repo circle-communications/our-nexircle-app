@@ -41,6 +41,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByGoogleId(googleId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  deleteUser(id: string): Promise<boolean>;
 
   getAllClients(): Promise<Client[]>;
   getClient(id: string): Promise<Client | undefined>;
@@ -2385,6 +2386,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(schema.users.id, id))
       .returning();
     return result[0];
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db
+      .delete(schema.users)
+      .where(eq(schema.users.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // Audit Log
