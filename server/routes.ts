@@ -508,26 +508,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user role (Admin only)
-  app.patch("/api/users/:id/role", async (req, res) => {
+  app.patch("/api/users/:id/role", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      
       // Only admins can update user roles
-      if (userContext.userRole !== "admin") {
+      if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
       }
 
       const { id } = req.params;
-      const { role } = req.body;
 
-      // Validate role
-      const validRoles = ["admin", "manager", "user"];
-      if (!role || !validRoles.includes(role)) {
-        return res.status(400).json({ error: "Invalid role. Must be one of: admin, manager, user" });
+      // Validate request body using Zod
+      const roleUpdateSchema = z.object({
+        role: z.enum(["admin", "manager", "user"]),
+      });
+
+      const validationResult = roleUpdateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Invalid role. Must be one of: admin, manager, user",
+          details: validationResult.error.errors 
+        });
       }
 
+      const { role } = validationResult.data;
+
       // Prevent admin from changing their own role
-      if (id === userContext.userId) {
+      if (id === req.user.userId) {
         return res.status(400).json({ error: "You cannot change your own role" });
       }
 
@@ -535,6 +541,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUser(id);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
+      }
+
+      // Prevent demoting the last admin
+      if (user.role === "admin" && role !== "admin") {
+        const allUsers = await storage.getAllUsers();
+        const adminCount = allUsers.filter(u => u.role === "admin").length;
+        if (adminCount <= 1) {
+          return res.status(400).json({ error: "Cannot demote the last admin user" });
+        }
       }
 
       // Update user role
@@ -553,19 +568,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete user (Admin only)
-  app.delete("/api/users/:id", async (req, res) => {
+  app.delete("/api/users/:id", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      
       // Only admins can delete users
-      if (userContext.userRole !== "admin") {
+      if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
       }
 
       const { id } = req.params;
 
       // Prevent admin from deleting themselves
-      if (id === userContext.userId) {
+      if (id === req.user.userId) {
         return res.status(400).json({ error: "You cannot delete your own account" });
       }
 
@@ -573,6 +586,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUser(id);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
+      }
+
+      // Prevent deleting the last admin
+      if (user.role === "admin") {
+        const allUsers = await storage.getAllUsers();
+        const adminCount = allUsers.filter(u => u.role === "admin").length;
+        if (adminCount <= 1) {
+          return res.status(400).json({ error: "Cannot delete the last admin user" });
+        }
       }
 
       // Delete user

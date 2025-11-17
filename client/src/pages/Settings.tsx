@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -55,12 +55,18 @@ interface TeamInvitation {
 
 function TeamManagement() {
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [inviteForm, setInviteForm] = useState({
     name: "",
     email: "",
     role: "user"
   });
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<TeamMember | null>(null);
+  const [newRole, setNewRole] = useState("");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<TeamMember | null>(null);
 
   // Fetch team members
   const { data: users = [], isLoading: usersLoading } = useQuery<TeamMember[]>({
@@ -116,9 +122,79 @@ function TeamManagement() {
     },
   });
 
+  // Update user role mutation
+  const updateRoleMutation = useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
+      return await apiRequest("PATCH", `/api/users/${userId}/role`, { role });
+    },
+    onSuccess: () => {
+      toast({
+        title: "Role Updated",
+        description: "User role has been updated successfully.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setRoleDialogOpen(false);
+      setSelectedUser(null);
+      setNewRole("");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update role",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete user mutation
+  const deleteUserMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      return await apiRequest("DELETE", `/api/users/${userId}`);
+    },
+    onSuccess: () => {
+      toast({
+        title: "User Deleted",
+        description: "User has been deleted successfully.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      setDeleteDialogOpen(false);
+      setUserToDelete(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete user",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSendInvitation = (e: React.FormEvent) => {
     e.preventDefault();
     sendInvitationMutation.mutate(inviteForm);
+  };
+
+  const handleOpenRoleDialog = (user: TeamMember) => {
+    setSelectedUser(user);
+    setNewRole(user.role || "user");
+    setRoleDialogOpen(true);
+  };
+
+  const handleUpdateRole = () => {
+    if (selectedUser && newRole) {
+      updateRoleMutation.mutate({ userId: selectedUser.id, role: newRole });
+    }
+  };
+
+  const handleOpenDeleteDialog = (user: TeamMember) => {
+    setUserToDelete(user);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteUser = () => {
+    if (userToDelete) {
+      deleteUserMutation.mutate(userToDelete.id);
+    }
   };
 
   const getRoleBadgeVariant = (role: string) => {
@@ -249,6 +325,28 @@ function TeamManagement() {
                     <Badge variant={getRoleBadgeVariant(user.role || "user")} data-testid={`badge-member-role-${user.id}`}>
                       {(user.role || "user").charAt(0).toUpperCase() + (user.role || "user").slice(1)}
                     </Badge>
+                    {currentUser?.id !== user.id && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenRoleDialog(user)}
+                          data-testid={`button-edit-role-${user.id}`}
+                        >
+                          <Edit className="w-4 h-4" />
+                          <span className="hidden sm:inline ml-2">Edit Role</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenDeleteDialog(user)}
+                          data-testid={`button-delete-user-${user.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span className="hidden sm:inline ml-2">Delete</span>
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
@@ -342,6 +440,84 @@ function TeamManagement() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Edit Role Dialog */}
+      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change User Role</DialogTitle>
+            <DialogDescription>
+              Update the role for {selectedUser?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <Label htmlFor="role">Select New Role</Label>
+              <Select value={newRole} onValueChange={setNewRole}>
+                <SelectTrigger data-testid="select-new-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">Admin - Full access to all features</SelectItem>
+                  <SelectItem value="manager">Manager - Manage invoices and clients</SelectItem>
+                  <SelectItem value="user">User - View and create invoices</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRoleDialogOpen(false)}
+              data-testid="button-cancel-role-change"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpdateRole}
+              disabled={updateRoleMutation.isPending}
+              data-testid="button-confirm-role-change"
+            >
+              {updateRoleMutation.isPending && (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              )}
+              Update Role
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete User Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete User</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete {userToDelete?.name}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              data-testid="button-cancel-delete"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteUser}
+              disabled={deleteUserMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteUserMutation.isPending && (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              )}
+              Delete User
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
