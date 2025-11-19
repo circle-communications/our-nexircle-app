@@ -1894,10 +1894,10 @@ export default function Settings() {
                     <Label htmlFor="companyWebsite">Website</Label>
                     <Input
                       id="companyWebsite"
-                      type="url"
+                      type="text"
                       value={companyData.website}
                       onChange={(e) => setCompanyData({ ...companyData, website: e.target.value })}
-                      placeholder="https://example.com"
+                      placeholder="example.com"
                       data-testid="input-company-website"
                       disabled={isLoading}
                     />
