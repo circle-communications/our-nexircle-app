@@ -255,18 +255,16 @@ export async function dropRowLevelSecurity() {
   }
 }
 
-// If run directly, execute setup
-if (require.main === module) {
-  setupRowLevelSecurity()
-    .then(() => {
-      console.log("\n🎉 RLS setup completed successfully!");
-      process.exit(0);
-    })
-    .catch((error) => {
-      console.error("\n💥 RLS setup failed:", error);
-      process.exit(1);
-    })
-    .finally(() => {
-      pool.end();
-    });
-}
+// Execute setup
+setupRowLevelSecurity()
+  .then(() => {
+    console.log("\n🎉 RLS setup completed successfully!");
+    process.exit(0);
+  })
+  .catch((error) => {
+    console.error("\n💥 RLS setup failed:", error);
+    process.exit(1);
+  })
+  .finally(() => {
+    pool.end();
+  });

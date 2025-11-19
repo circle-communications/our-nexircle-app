@@ -323,11 +323,9 @@ async function verifyRLS() {
 }
 
 // Run verification
-if (require.main === module) {
-  verifyRLS()
-    .then(() => process.exit(0))
-    .catch((error) => {
-      console.error(error);
-      process.exit(1);
-    });
-}
+verifyRLS()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
