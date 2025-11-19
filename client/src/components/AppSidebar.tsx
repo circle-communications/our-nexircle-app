@@ -83,11 +83,11 @@ export default function AppSidebar() {
           </div>
         </div>
       </SidebarHeader>
-      <SidebarContent className="px-2">
-        {/* Dashboard - Always visible */}
+      <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
+              {/* Dashboard */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isActiveRoute('/dashboard')}>
                   <Link href="/dashboard" data-testid="link-dashboard">
@@ -96,14 +96,8 @@ export default function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Sales - Collapsible Group */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Sales - Collapsible */}
               <Collapsible open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
@@ -155,14 +149,8 @@ export default function AppSidebar() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Clients - Always visible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Clients */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isActiveRoute('/clients')}>
                   <Link href="/clients" data-testid="link-clients">
@@ -171,14 +159,8 @@ export default function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Products & Services - Collapsible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Products & Services - Collapsible */}
               <Collapsible open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
@@ -214,14 +196,8 @@ export default function AppSidebar() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Payments & Expenses - Collapsible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Payments & Expenses - Collapsible */}
               <Collapsible open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
@@ -265,14 +241,8 @@ export default function AppSidebar() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Delivery & Time - Collapsible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Delivery & Time - Collapsible */}
               <Collapsible open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
@@ -308,14 +278,8 @@ export default function AppSidebar() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Documents - Always visible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Documents */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isActiveRoute('/documents')}>
                   <Link href="/documents" data-testid="link-documents">
@@ -324,14 +288,8 @@ export default function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Reports - Always visible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Reports */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isActiveRoute('/reports')}>
                   <Link href="/reports" data-testid="link-reports">
@@ -340,14 +298,8 @@ export default function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
-        {/* Settings - Always visible */}
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu>
+              {/* Settings */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={isActiveRoute('/settings')}>
                   <Link href="/settings" data-testid="link-settings">
