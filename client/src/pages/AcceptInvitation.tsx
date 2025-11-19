@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { FileText, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { FileText, CheckCircle2, Loader2, AlertCircle, User, Lock, Mail } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -27,6 +28,7 @@ export default function AcceptInvitation() {
   const token = params?.token;
 
   const [formData, setFormData] = useState({
+    name: "",
     username: "",
     password: "",
     confirmPassword: "",
@@ -47,14 +49,21 @@ export default function AcceptInvitation() {
     retry: false,
   });
 
+  // Pre-fill name from invitation
+  useEffect(() => {
+    if (invitation) {
+      setFormData(prev => ({ ...prev, name: invitation.name }));
+    }
+  }, [invitation]);
+
   // Accept invitation mutation
   const acceptInvitationMutation = useMutation({
-    mutationFn: async (data: { username: string; password: string }) => {
+    mutationFn: async (data: { name: string; username: string; password: string }) => {
       return await apiRequest(`/api/team-invitations/${token}/accept`, "POST", data);
     },
     onSuccess: () => {
       toast({
-        title: "Account Created!",
+        title: "Welcome to SmartInvoice!",
         description: "Your account has been created successfully. You can now log in.",
       });
       // Redirect to login page after 2 seconds
@@ -74,10 +83,20 @@ export default function AcceptInvitation() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (formData.password !== formData.confirmPassword) {
+    // Validation
+    if (!formData.name.trim()) {
       toast({
         title: "Error",
-        description: "Passwords do not match",
+        description: "Please enter your full name",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (formData.username.length < 3) {
+      toast({
+        title: "Error",
+        description: "Username must be at least 3 characters long",
         variant: "destructive",
       });
       return;
@@ -92,7 +111,17 @@ export default function AcceptInvitation() {
       return;
     }
 
+    if (formData.password !== formData.confirmPassword) {
+      toast({
+        title: "Error",
+        description: "Passwords do not match",
+        variant: "destructive",
+      });
+      return;
+    }
+
     acceptInvitationMutation.mutate({
+      name: formData.name,
       username: formData.username,
       password: formData.password,
     });
@@ -107,6 +136,16 @@ export default function AcceptInvitation() {
       default:
         return "outline";
     }
+  };
+
+  // Calculate form completion progress
+  const calculateProgress = () => {
+    let filled = 0;
+    if (formData.name.trim()) filled++;
+    if (formData.username.trim()) filled++;
+    if (formData.password.trim()) filled++;
+    if (formData.confirmPassword.trim()) filled++;
+    return (filled / 4) * 100;
   };
 
   if (isLoading) {
@@ -188,7 +227,7 @@ export default function AcceptInvitation() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-lg">
         <div className="flex items-center justify-center gap-3 mb-8">
           <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary text-primary-foreground">
             <FileText className="w-7 h-7" />
@@ -198,42 +237,86 @@ export default function AcceptInvitation() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Accept Invitation</CardTitle>
-            <CardDescription>Create your account to join the team</CardDescription>
+            <CardTitle>Complete Your Profile</CardTitle>
+            <CardDescription>Create your account and join the team</CardDescription>
           </CardHeader>
           <CardContent>
+            {/* Invitation Info */}
             <Alert className="mb-6">
               <AlertDescription className="space-y-2">
-                <p className="font-medium">You've been invited to join:</p>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-muted-foreground" />
+                  <p className="text-sm font-medium">You've been invited to join as:</p>
+                </div>
+                <div className="flex items-center justify-between pl-6">
                   <div>
-                    <p className="font-semibold" data-testid="text-invitation-name">{invitation.name}</p>
-                    <p className="text-sm text-muted-foreground" data-testid="text-invitation-email">{invitation.email}</p>
+                    <p className="font-semibold" data-testid="text-invitation-email">{invitation.email}</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Expires: {new Date(invitation.expiresAt).toLocaleDateString()}
+                    </p>
                   </div>
                   <Badge variant={getRoleBadgeVariant(invitation.role)} data-testid="badge-invitation-role">
                     {invitation.role.charAt(0).toUpperCase() + invitation.role.slice(1)}
                   </Badge>
                 </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Invitation expires: {new Date(invitation.expiresAt).toLocaleDateString()}
-                </p>
               </AlertDescription>
             </Alert>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Progress Indicator */}
+            <div className="mb-6">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-sm font-medium text-muted-foreground">Profile completion</p>
+                <p className="text-sm font-medium text-muted-foreground">{Math.round(calculateProgress())}%</p>
+              </div>
+              <Progress value={calculateProgress()} className="h-2" />
+            </div>
+
+            {/* Onboarding Form */}
+            <form onSubmit={handleSubmit} className="space-y-5">
               <div className="space-y-2">
-                <Label htmlFor="username">Username</Label>
+                <Label htmlFor="name" className="flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  Full Name
+                </Label>
+                <Input
+                  id="name"
+                  placeholder="John Doe"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  required
+                  data-testid="input-name"
+                  className="h-11"
+                />
+                <p className="text-xs text-muted-foreground">
+                  This is how your name will appear in the system
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="username" className="flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  Username
+                </Label>
                 <Input
                   id="username"
                   placeholder="johndoe"
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   required
+                  minLength={3}
                   data-testid="input-username"
+                  className="h-11"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Choose a unique username (minimum 3 characters)
+                </p>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password" className="flex items-center gap-2">
+                  <Lock className="w-4 h-4" />
+                  Password
+                </Label>
                 <Input
                   id="password"
                   type="password"
@@ -243,13 +326,18 @@ export default function AcceptInvitation() {
                   required
                   minLength={6}
                   data-testid="input-password"
+                  className="h-11"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Password must be at least 6 characters
+                  Must be at least 6 characters
                 </p>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password</Label>
+                <Label htmlFor="confirmPassword" className="flex items-center gap-2">
+                  <Lock className="w-4 h-4" />
+                  Confirm Password
+                </Label>
                 <Input
                   id="confirmPassword"
                   type="password"
@@ -259,22 +347,24 @@ export default function AcceptInvitation() {
                   required
                   minLength={6}
                   data-testid="input-confirm-password"
+                  className="h-11"
                 />
               </div>
+
               <Button
                 type="submit"
-                className="w-full"
+                className="w-full h-11"
                 disabled={acceptInvitationMutation.isPending}
                 data-testid="button-create-account"
               >
                 {acceptInvitationMutation.isPending && (
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 )}
-                Create Account
+                Complete Onboarding & Create Account
               </Button>
             </form>
 
-            <p className="text-sm text-center text-muted-foreground mt-4">
+            <p className="text-sm text-center text-muted-foreground mt-6">
               Already have an account?{" "}
               <a href="/login" className="text-primary hover:underline" data-testid="link-login">
                 Log in

@@ -757,10 +757,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/team-invitations/:token/accept", async (req, res) => {
     try {
       const { token } = req.params;
-      const { username, password } = req.body;
+      const { username, password, name } = req.body;
 
-      if (!username || !password) {
-        return res.status(400).json({ error: "Username and password are required" });
+      // Validate input
+      const acceptInvitationSchema = z.object({
+        username: z.string().min(3, "Username must be at least 3 characters"),
+        password: z.string().min(6, "Password must be at least 6 characters"),
+        name: z.string().min(1, "Name is required").optional(),
+      });
+
+      const validationResult = acceptInvitationSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
       }
 
       // Get invitation
@@ -780,14 +791,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invitation has already been used" });
       }
 
+      // Check if username already exists
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) {
+        return res.status(400).json({ error: "Username already taken" });
+      }
+
       // Hash password before storing
       const hashedPassword = await bcrypt.hash(password, 10);
+
+      // Use provided name or fall back to invitation name
+      const finalName = name && name.trim() ? name : invitation.name;
 
       // Create user account
       const newUser = await storage.createUser({
         username,
         email: invitation.email,
-        name: invitation.name,
+        name: finalName,
         password: hashedPassword,
         status: "active",
       });
