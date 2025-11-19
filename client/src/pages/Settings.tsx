@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -1261,6 +1261,7 @@ export default function Settings() {
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>("");
+  const [logoPreviewOpen, setLogoPreviewOpen] = useState(false);
 
   // Profile form state
   const [profileData, setProfileData] = useState({
@@ -1830,11 +1831,25 @@ export default function Settings() {
                 <div className="space-y-2">
                   <Label htmlFor="logo">Company Logo</Label>
                   <div className="flex items-center gap-4">
-                    <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-primary/10 text-primary border-2 border-dashed overflow-hidden">
-                      {logoPreview ? (
-                        <img src={logoPreview} alt="Company logo" className="w-full h-full object-contain" />
-                      ) : (
-                        <Building2 className="w-12 h-12" />
+                    <div className="relative group">
+                      <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-primary/10 text-primary border-2 border-dashed overflow-hidden">
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="Company logo" className="w-full h-full object-contain" />
+                        ) : (
+                          <Building2 className="w-12 h-12" />
+                        )}
+                      </div>
+                      {logoPreview && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="secondary"
+                          className="absolute top-1 right-1 w-6 h-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          onClick={() => setLogoPreviewOpen(true)}
+                          data-testid="button-zoom-logo"
+                        >
+                          <ZoomIn className="w-3 h-3" />
+                        </Button>
                       )}
                     </div>
                     <div className="flex-1 space-y-2">
@@ -1849,10 +1864,32 @@ export default function Settings() {
                       />
                       <p className="text-xs text-muted-foreground">
                         Upload a logo image (PNG, JPG, JPEG, SVG, WebP). Recommended size: 200x200px or larger.
+                        {logoPreview && <span className="block mt-1">Click the zoom icon to preview.</span>}
                       </p>
                     </div>
                   </div>
                 </div>
+
+                {/* Logo Preview Dialog */}
+                <Dialog open={logoPreviewOpen} onOpenChange={setLogoPreviewOpen}>
+                  <DialogContent className="max-w-3xl">
+                    <DialogHeader>
+                      <DialogTitle>Company Logo Preview</DialogTitle>
+                      <DialogDescription>
+                        Full size preview of your company logo
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex items-center justify-center p-8 bg-muted/30 rounded-lg min-h-[400px]">
+                      {logoPreview && (
+                        <img 
+                          src={logoPreview} 
+                          alt="Company logo preview" 
+                          className="max-w-full max-h-[500px] object-contain"
+                        />
+                      )}
+                    </div>
+                  </DialogContent>
+                </Dialog>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
