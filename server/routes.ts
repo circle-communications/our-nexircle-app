@@ -9,6 +9,7 @@ import { sendInvitationEmail } from "./services/emailService";
 import { paginationQuerySchema } from "./services/pagination";
 import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
 import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData, type ExpenseData, type DeliveryNoteData } from "./services/pdfGenerator";
+import { tenantProvisioning } from "./services/tenant-provisioning";
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
@@ -493,6 +494,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     });
   }
+
+  // ===== MULTI-TENANT PROVISIONING ROUTES =====
+
+  // Check subdomain availability
+  app.get("/api/tenants/check-subdomain/:subdomain", async (req, res) => {
+    try {
+      const { subdomain } = req.params;
+      const validation = await tenantProvisioning.validateSubdomain(subdomain);
+      
+      res.json({
+        available: validation.valid,
+        error: validation.error,
+      });
+    } catch (error) {
+      console.error("Subdomain validation error:", error);
+      res.status(500).json({ error: "Failed to validate subdomain" });
+    }
+  });
+
+  // Tenant signup - Creates tenant + admin user
+  app.post("/api/tenants/signup", async (req, res) => {
+    try {
+      const tenantSignupSchema = z.object({
+        companyName: z.string().min(1, "Company name is required"),
+        subdomain: z.string().min(3, "Subdomain must be at least 3 characters").max(63),
+        adminName: z.string().min(1, "Admin name is required"),
+        adminEmail: z.string().email("Invalid email address"),
+        adminUsername: z.string().min(3, "Username must be at least 3 characters"),
+        adminPassword: z.string().min(8, "Password must be at least 8 characters"),
+        phone: z.string().optional(),
+        address: z.string().optional(),
+        website: z.string().url().optional().or(z.literal('')),
+        timezone: z.string().optional(),
+        language: z.string().optional(),
+      });
+
+      const validationResult = tenantSignupSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: validationResult.error.errors,
+        });
+      }
+
+      const data = validationResult.data;
+
+      // Provision the tenant
+      const provisionedTenant = await tenantProvisioning.provisionTenant(data);
+
+      // Generate JWT token for the admin user
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const authToken = jwt.sign(
+        {
+          userId: provisionedTenant.adminUser.id,
+          email: provisionedTenant.adminUser.email,
+          role: provisionedTenant.adminUser.role,
+          tenantId: provisionedTenant.tenant.id, // Important: Include tenant ID
+        },
+        secret,
+        { expiresIn: '7d' }
+      );
+
+      // Set secure httpOnly cookie
+      res.cookie('authToken', authToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      });
+
+      res.status(201).json({
+        tenant: provisionedTenant.tenant,
+        user: provisionedTenant.adminUser,
+        message: `Welcome to ${data.companyName}! Your 15-day free trial has started.`,
+      });
+
+    } catch (error) {
+      console.error("Tenant signup error:", error);
+      const errorMessage = error instanceof Error ? error.message : "Failed to create tenant";
+      res.status(400).json({ error: errorMessage });
+    }
+  });
 
   // ===== EXISTING ROUTES =====
   
