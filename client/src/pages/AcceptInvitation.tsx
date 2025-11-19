@@ -102,10 +102,10 @@ export default function AcceptInvitation() {
       return;
     }
 
-    if (formData.password.length < 6) {
+    if (formData.password.length < 8) {
       toast({
         title: "Error",
-        description: "Password must be at least 6 characters long",
+        description: "Password must be at least 8 characters long",
         variant: "destructive",
       });
       return;
@@ -324,12 +324,12 @@ export default function AcceptInvitation() {
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   required
-                  minLength={6}
+                  minLength={8}
                   data-testid="input-password"
                   className="h-11"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Must be at least 6 characters
+                  Must be at least 8 characters
                 </p>
               </div>
 
@@ -345,7 +345,7 @@ export default function AcceptInvitation() {
                   value={formData.confirmPassword}
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                   required
-                  minLength={6}
+                  minLength={8}
                   data-testid="input-confirm-password"
                   className="h-11"
                 />
