@@ -97,36 +97,52 @@ export async function setupRowLevelSecurity() {
           );
         `));
 
-        // INSERT: Must match current tenant (super admins can create for any tenant)
+        // INSERT: Prevent privilege escalation - regular users cannot create super admins
         await db.execute(sql.raw(`
           CREATE POLICY ${table}_tenant_insert_policy ON ${table}
           FOR INSERT
           WITH CHECK (
-            tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+            (
+              tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+              AND (is_super_admin = FALSE OR is_super_admin IS NULL)
+            )
             OR current_setting('app.is_super_admin', TRUE)::BOOLEAN = TRUE
           );
         `));
 
-        // UPDATE: Own tenant OR super admin
+        // UPDATE: Prevent privilege escalation and super admin tampering
+        // Regular users can only update non-super-admin users in their tenant
+        // Super admins can update anyone
         await db.execute(sql.raw(`
           CREATE POLICY ${table}_tenant_update_policy ON ${table}
           FOR UPDATE
           USING (
-            tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+            (
+              tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+              AND (is_super_admin = FALSE OR is_super_admin IS NULL)
+            )
             OR current_setting('app.is_super_admin', TRUE)::BOOLEAN = TRUE
           )
           WITH CHECK (
-            tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+            (
+              tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+              AND (is_super_admin = FALSE OR is_super_admin IS NULL)
+            )
             OR current_setting('app.is_super_admin', TRUE)::BOOLEAN = TRUE
           );
         `));
 
-        // DELETE: Own tenant OR super admin
+        // DELETE: Prevent super admin deletion by regular users
+        // Regular users can only delete non-super-admin users in their tenant
+        // Super admins can delete anyone
         await db.execute(sql.raw(`
           CREATE POLICY ${table}_tenant_delete_policy ON ${table}
           FOR DELETE
           USING (
-            tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+            (
+              tenant_id = current_setting('app.current_tenant_id', TRUE)::VARCHAR
+              AND (is_super_admin = FALSE OR is_super_admin IS NULL)
+            )
             OR current_setting('app.is_super_admin', TRUE)::BOOLEAN = TRUE
           );
         `));
