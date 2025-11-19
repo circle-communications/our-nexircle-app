@@ -1,0 +1,201 @@
+1. MULTI-TENANT MODEL
+
+Implement:
+
+One shared application instance for all businesses
+
+No separate servers or deployments per business
+
+Each business gets a tenant_id / organization_id
+
+All data must be isolated using tenant_id
+
+Enforce secure multitenancy using:
+
+row-level filtering
+
+row-level security (if database supports it)
+
+tenant-aware middleware
+
+Provide:
+
+Code changes
+
+Folder structure updates
+
+Middleware implementation
+
+How each request resolves tenant_id
+
+2. TENANT PROVISIONING
+
+When a business signs up, system should automatically create:
+
+A new tenants (organizations) record
+
+Default system settings for that tenant
+
+An admin user for that tenant
+
+A metadata container for customizations (JSON)
+
+Describe and implement:
+
+Provisioning workflow (signup → tenant → admin → defaults)
+
+Required database tables/models
+
+REST API endpoints (signup, create tenant, invite users, etc.)
+
+3. DATABASE ARCHITECTURE (SINGLE DB / MULTI-TENANT)
+
+Modify or generate schema so:
+
+Every business-owned record includes tenant_id
+
+tenant_id is indexed
+
+No cross-tenant queries allowed
+
+Optional: row-level security policies (Postgres)
+
+Add soft-deletion + auditing per tenant
+
+Provide:
+
+Table structures
+
+Example ERD
+
+Query patterns (select/update only with tenant_id)
+
+Migration files
+
+4. TENANT CUSTOMIZATION (like Zoho)
+
+Implement per-tenant custom data:
+
+Each tenant must have isolated:
+
+Invoice templates
+
+Business settings
+
+Workflows
+
+Taxes
+
+Third-party integrations
+
+Feature flags
+
+Provide:
+
+JSON schema for customizable metadata
+
+Database tables for storing custom templates and settings
+
+Logic for loading tenant rules at runtime
+
+Example of how tenant-specific template overrides work
+
+5. AUTHENTICATION & AUTHORIZATION
+
+Implement:
+
+JWT or OAuth2
+
+JWT must embed tenant_id
+
+Role-based permissions per tenant
+
+Prevent cross-tenant access strictly
+
+Provide:
+
+Auth flow
+
+Sample JWT payload
+
+Middleware to validate tenant in JWT vs tenant in DB
+
+RBAC model
+
+6. API LAYER
+
+Implement a tenant-aware API system:
+
+Middleware that detects/validates tenant_id
+
+Auto-inject tenant_id in all DB queries
+
+Reject calls if tenant_id mismatch is detected
+
+Implement API versioning strategy
+
+Provide:
+
+Sample APIs with tenant isolation
+
+Request/response examples
+
+7. BILLING SYSTEM
+
+Integrate with Stripe / Razorpay / PayPal:
+
+Subscription billing per tenant
+
+Usage-based billing example
+
+Webhooks to update tenant billing status
+
+Mapping of billing customer → tenant
+
+Provide:
+
+Billing workflow
+
+Table structures
+
+Webhook handlers
+
+8. DEPLOYMENT & SCALING
+
+Update the architecture to support scaling:
+
+Stateless backend
+
+Horizontal scaling
+
+Shared database cluster
+
+Redis caching per tenant
+
+Rate limits per tenant
+
+Provide:
+
+Deployment diagram
+
+Caching strategy
+
+Load balancing strategy
+
+9. SECURITY
+
+Implement:
+
+Encryption for sensitive fields
+
+Row-level security (if PostgreSQL)
+
+Secrets stored per tenant
+
+Audit logs per tenant
+
+Provide:
+
+Example encryption logic
+
+Audit logging strategy
