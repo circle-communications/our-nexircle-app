@@ -1841,14 +1841,14 @@ export default function Settings() {
                       <Input
                         id="logo"
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
                         onChange={handleLogoChange}
                         data-testid="input-company-logo"
                         disabled={isLoading}
                         className="cursor-pointer"
                       />
                       <p className="text-xs text-muted-foreground">
-                        Upload a logo image (PNG, JPG, SVG). Recommended size: 200x200px or larger.
+                        Upload a logo image (PNG, JPG, JPEG, SVG, WebP). Recommended size: 200x200px or larger.
                       </p>
                     </div>
                   </div>
