@@ -1,8 +1,78 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum, index, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// ===== MULTI-TENANT ARCHITECTURE =====
+
+// Tenant/Organization Status
+export const tenantStatusEnum = pgEnum("tenant_status", [
+  "active",
+  "trial",
+  "suspended",
+  "cancelled",
+  "expired"
+]);
+
+// Tenants (Organizations) - Main multi-tenant table
+export const tenants = pgTable("tenants", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(), // subdomain or unique identifier
+  subdomain: text("subdomain").unique(),
+  customDomain: text("custom_domain").unique(),
+  
+  // Contact & Business Info
+  email: text("email").notNull(),
+  phone: text("phone"),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  country: text("country"),
+  zipCode: text("zip_code"),
+  taxId: text("tax_id"),
+  companyLogo: text("company_logo"),
+  
+  // Subscription & Billing
+  status: tenantStatusEnum("status").default("trial").notNull(),
+  trialEndsAt: timestamp("trial_ends_at"),
+  stripeCustomerId: text("stripe_customer_id").unique(),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  subscriptionPlanId: varchar("subscription_plan_id"),
+  subscriptionEndsAt: timestamp("subscription_ends_at"),
+  billingEmail: text("billing_email"),
+  
+  // Usage & Limits
+  maxUsers: integer("max_users").default(5),
+  maxClients: integer("max_clients").default(100),
+  maxInvoicesPerMonth: integer("max_invoices_per_month").default(50),
+  storageLimit: integer("storage_limit_mb").default(1000), // MB
+  
+  // Customization Metadata (JSON)
+  settings: text("settings"), // JSON: theme, locale, timezone, currency, etc.
+  features: text("features"), // JSON: enabled feature flags
+  metadata: text("metadata"), // JSON: custom data
+  
+  // Timestamps
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  deletedAt: timestamp("deleted_at"), // Soft delete
+}, (table) => ({
+  slugIdx: index("tenants_slug_idx").on(table.slug),
+  statusIdx: index("tenants_status_idx").on(table.status),
+}));
+
+export const insertTenantSchema = createInsertSchema(tenants).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+});
+
+export type InsertTenant = z.infer<typeof insertTenantSchema>;
+export type Tenant = typeof tenants.$inferSelect;
+
+// User Status & Roles (updated for multi-tenant)
 export const userStatusEnum = pgEnum("user_status", [
   "active",
   "pending",
@@ -11,41 +81,53 @@ export const userStatusEnum = pgEnum("user_status", [
 ]);
 
 export const userRoleEnum = pgEnum("user_role", [
-  "admin",
-  "manager",
-  "user"
-]);
-
-export const subscriptionStatusEnum = pgEnum("subscription_status", [
-  "trial",
-  "active",
-  "cancelled",
-  "expired",
-  "past_due"
+  "super_admin",  // Platform super admin (can manage all tenants)
+  "admin",        // Tenant admin
+  "manager",      // Tenant manager
+  "user"          // Regular tenant user
 ]);
 
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  email: text("email").notNull().unique(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }), // NULL for super_admin
+  username: text("username").notNull(),
+  email: text("email").notNull(),
   name: text("name").notNull(),
   password: text("password"),
-  googleId: text("google_id").unique(),
+  googleId: text("google_id"),
   status: userStatusEnum("status").default("active").notNull(),
-  role: userRoleEnum("role").default("admin").notNull(),
-  subscriptionStatus: subscriptionStatusEnum("subscription_status").default("trial").notNull(),
-  trialEndsAt: timestamp("trial_ends_at"),
-  stripeCustomerId: text("stripe_customer_id"),
-  stripeSubscriptionId: text("stripe_subscription_id"),
-  subscriptionEndsAt: timestamp("subscription_ends_at"),
+  role: userRoleEnum("role").default("user").notNull(),
+  
+  // Super admin flag (platform-level admin)
+  isSuperAdmin: boolean("is_super_admin").default(false).notNull(),
+  
+  // User preferences
+  avatar: text("avatar"),
+  phone: text("phone"),
+  timezone: text("timezone").default("UTC"),
+  language: text("language").default("en"),
+  
+  // Timestamps
+  lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("users_tenant_id_idx").on(table.tenantId),
+  tenantEmailUnique: uniqueIndex("users_tenant_email_unique").on(table.tenantId, table.email),
+  tenantUsernameUnique: uniqueIndex("users_tenant_username_unique").on(table.tenantId, table.username),
+  googleIdUnique: uniqueIndex("users_google_id_unique").on(table.googleId),
+  // Super admin emails/usernames must be globally unique (where tenantId IS NULL)
+  superAdminEmailUnique: uniqueIndex("users_super_admin_email_unique").on(table.email).where(sql`${table.tenantId} IS NULL`),
+  superAdminUsernameUnique: uniqueIndex("users_super_admin_username_unique").on(table.username).where(sql`${table.tenantId} IS NULL`),
+  // Enforce: tenantId must be NOT NULL unless user is super_admin
+  tenantIdCheck: check("users_tenant_id_check", sql`tenant_id IS NOT NULL OR is_super_admin = true`),
+}));
 
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+  lastLoginAt: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -60,6 +142,7 @@ export const invitationStatusEnum = pgEnum("invitation_status", [
 
 export const teamInvitations = pgTable("team_invitations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   email: text("email").notNull(),
   name: text("name").notNull(),
   role: userRoleEnum("role").notNull(),
@@ -69,7 +152,9 @@ export const teamInvitations = pgTable("team_invitations", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   acceptedAt: timestamp("accepted_at"),
-});
+}, (table) => ({
+  tenantIdIdx: index("team_invitations_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertTeamInvitationSchema = createInsertSchema(teamInvitations).omit({
   id: true,
@@ -82,6 +167,7 @@ export type TeamInvitation = typeof teamInvitations.$inferSelect;
 
 export const clients = pgTable("clients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   email: text("email").notNull(),
   phone: text("phone"),
@@ -100,7 +186,9 @@ export const clients = pgTable("clients", {
   portalLastAccessed: timestamp("portal_last_accessed"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("clients_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertClientSchema = createInsertSchema(clients).omit({
   id: true,
@@ -113,6 +201,7 @@ export type Client = typeof clients.$inferSelect;
 
 export const items = pgTable("items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   sku: text("sku"),
   description: text("description"),
@@ -122,7 +211,9 @@ export const items = pgTable("items", {
   quantityType: text("quantity_type").default("unit"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("items_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertItemSchema = createInsertSchema(items).omit({
   id: true,
@@ -145,7 +236,8 @@ export const invoiceStatusEnum = pgEnum("invoice_status", [
 
 export const invoices = pgTable("invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  invoiceNumber: text("invoice_number").notNull().unique(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  invoiceNumber: text("invoice_number").notNull(),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   invoiceDate: timestamp("invoice_date").notNull(),
   dueDate: timestamp("due_date").notNull(),
@@ -165,7 +257,10 @@ export const invoices = pgTable("invoices", {
   attachments: text("attachments").array(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("invoices_tenant_id_idx").on(table.tenantId),
+  invoiceNumberUnique: uniqueIndex("invoices_invoice_number_unique").on(table.tenantId, table.invoiceNumber),
+}));
 
 export const insertInvoiceSchema = createInsertSchema(invoices).omit({
   id: true,
@@ -182,6 +277,7 @@ export type Invoice = typeof invoices.$inferSelect;
 
 export const invoiceItems = pgTable("invoice_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id, { onDelete: "cascade" }).notNull(),
   itemId: varchar("item_id").references(() => items.id),
   itemName: text("item_name").notNull(),
@@ -191,7 +287,9 @@ export const invoiceItems = pgTable("invoice_items", {
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
   taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("0"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("invoice_items_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertInvoiceItemSchema = createInsertSchema(invoiceItems).omit({
   id: true,
@@ -209,7 +307,8 @@ export const creditNoteStatusEnum = pgEnum("credit_note_status", [
 
 export const creditNotes = pgTable("credit_notes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  creditNoteNumber: text("credit_note_number").notNull().unique(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  creditNoteNumber: text("credit_note_number").notNull(),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id),
   creditNoteDate: timestamp("credit_note_date").notNull(),
@@ -225,7 +324,10 @@ export const creditNotes = pgTable("credit_notes", {
   attachments: text("attachments").array(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("credit_notes_tenant_id_idx").on(table.tenantId),
+  creditNoteNumberUnique: uniqueIndex("credit_notes_number_unique").on(table.tenantId, table.creditNoteNumber),
+}));
 
 export const insertCreditNoteSchema = createInsertSchema(creditNotes).omit({
   id: true,
@@ -241,6 +343,7 @@ export type CreditNote = typeof creditNotes.$inferSelect;
 
 export const creditNoteItems = pgTable("credit_note_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   creditNoteId: varchar("credit_note_id").references(() => creditNotes.id, { onDelete: "cascade" }).notNull(),
   itemId: varchar("item_id").references(() => items.id),
   itemName: text("item_name").notNull(),
@@ -250,7 +353,9 @@ export const creditNoteItems = pgTable("credit_note_items", {
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
   taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("0"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("credit_note_items_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertCreditNoteItemSchema = createInsertSchema(creditNoteItems).omit({
   id: true,
@@ -272,7 +377,8 @@ export const estimateStatusEnum = pgEnum("estimate_status", [
 
 export const estimates = pgTable("estimates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  estimateNumber: text("estimate_number").notNull().unique(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  estimateNumber: text("estimate_number").notNull(),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   estimateDate: timestamp("estimate_date").notNull(),
   validUntil: timestamp("valid_until").notNull(),
@@ -287,7 +393,10 @@ export const estimates = pgTable("estimates", {
   convertedToInvoiceId: varchar("converted_to_invoice_id").references(() => invoices.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("estimates_tenant_id_idx").on(table.tenantId),
+  estimateNumberUnique: uniqueIndex("estimates_estimate_number_unique").on(table.tenantId, table.estimateNumber),
+}));
 
 export const insertEstimateSchema = createInsertSchema(estimates).omit({
   id: true,
@@ -303,6 +412,7 @@ export type Estimate = typeof estimates.$inferSelect;
 
 export const estimateItems = pgTable("estimate_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   estimateId: varchar("estimate_id").references(() => estimates.id, { onDelete: "cascade" }).notNull(),
   itemId: varchar("item_id").references(() => items.id),
   itemName: text("item_name").notNull(),
@@ -312,7 +422,9 @@ export const estimateItems = pgTable("estimate_items", {
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
   taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("0"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("estimate_items_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertEstimateItemSchema = createInsertSchema(estimateItems).omit({
   id: true,
@@ -332,6 +444,7 @@ export const paymentMethodEnum = pgEnum("payment_method", [
 
 export const payments = pgTable("payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id).notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
   paymentDate: timestamp("payment_date").notNull(),
@@ -339,7 +452,9 @@ export const payments = pgTable("payments", {
   reference: text("reference"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("payments_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
@@ -353,6 +468,7 @@ export type Payment = typeof payments.$inferSelect;
 
 export const expenses = pgTable("expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   category: text("category").notNull(),
   vendor: text("vendor").notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
@@ -362,7 +478,9 @@ export const expenses = pgTable("expenses", {
   attachment: text("attachment"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("expenses_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertExpenseSchema = createInsertSchema(expenses).omit({
   id: true,
@@ -385,7 +503,8 @@ export const recurringFrequencyEnum = pgEnum("recurring_frequency", [
 
 export const recurringExpenses = pgTable("recurring_expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  recurringNumber: text("recurring_number").notNull().unique(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  recurringNumber: text("recurring_number").notNull(),
   category: text("category").notNull(),
   vendor: text("vendor").notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
@@ -399,7 +518,10 @@ export const recurringExpenses = pgTable("recurring_expenses", {
   attachment: text("attachment"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("recurring_expenses_tenant_id_idx").on(table.tenantId),
+  recurringNumberUnique: uniqueIndex("recurring_expenses_number_unique").on(table.tenantId, table.recurringNumber),
+}));
 
 export const insertRecurringExpenseSchema = createInsertSchema(recurringExpenses).omit({
   id: true,
@@ -417,8 +539,9 @@ export type RecurringExpense = typeof recurringExpenses.$inferSelect;
 
 export const recurringInvoices = pgTable("recurring_invoices", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
-  recurringNumber: text("recurring_number").notNull().unique(),
+  recurringNumber: text("recurring_number").notNull(),
   frequency: recurringFrequencyEnum("frequency").notNull(),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date"),
@@ -438,7 +561,10 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   attachments: text("attachments").array(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("recurring_invoices_tenant_id_idx").on(table.tenantId),
+  recurringNumberUnique: uniqueIndex("recurring_invoices_number_unique").on(table.tenantId, table.recurringNumber),
+}));
 
 export const insertRecurringInvoiceSchema = createInsertSchema(recurringInvoices).omit({
   id: true,
@@ -456,6 +582,7 @@ export type RecurringInvoice = typeof recurringInvoices.$inferSelect;
 
 export const recurringInvoiceItems = pgTable("recurring_invoice_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   recurringInvoiceId: varchar("recurring_invoice_id").references(() => recurringInvoices.id, { onDelete: "cascade" }).notNull(),
   itemId: varchar("item_id").references(() => items.id),
   itemName: text("item_name").notNull(),
@@ -465,7 +592,9 @@ export const recurringInvoiceItems = pgTable("recurring_invoice_items", {
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
   taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("0"),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("recurring_invoice_items_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertRecurringInvoiceItemSchema = createInsertSchema(recurringInvoiceItems).omit({
   id: true,
@@ -498,6 +627,7 @@ export const integrationStatusEnum = pgEnum("integration_status", [
 
 export const integrations = pgTable("integrations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   provider: integrationProviderEnum("provider").notNull(),
   name: text("name").notNull(),
   status: integrationStatusEnum("status").default("inactive").notNull(),
@@ -507,7 +637,9 @@ export const integrations = pgTable("integrations", {
   lastSyncedAt: timestamp("last_synced_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("integrations_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertIntegrationSchema = createInsertSchema(integrations).omit({
   id: true,
@@ -532,6 +664,7 @@ export const integrationEventTypeEnum = pgEnum("integration_event_type", [
 
 export const integrationEvents = pgTable("integration_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   integrationId: varchar("integration_id").references(() => integrations.id).notNull(),
   eventType: integrationEventTypeEnum("event_type").notNull(),
   entityType: text("entity_type"),
@@ -540,7 +673,9 @@ export const integrationEvents = pgTable("integration_events", {
   payload: text("payload"),
   errorMessage: text("error_message"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("integration_events_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertIntegrationEventSchema = createInsertSchema(integrationEvents).omit({
   id: true,
@@ -578,7 +713,8 @@ export const deliveryEventTypeEnum = pgEnum("delivery_event_type", [
 
 export const deliveryNotes = pgTable("delivery_notes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  deliveryNoteNumber: text("delivery_note_number").notNull().unique(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  deliveryNoteNumber: text("delivery_note_number").notNull(),
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id),
   assignedTo: varchar("assigned_to").references(() => users.id),
@@ -604,7 +740,10 @@ export const deliveryNotes = pgTable("delivery_notes", {
   signature: text("signature"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("delivery_notes_tenant_id_idx").on(table.tenantId),
+  deliveryNoteNumberUnique: uniqueIndex("delivery_notes_number_unique").on(table.tenantId, table.deliveryNoteNumber),
+}));
 
 export const insertDeliveryNoteSchema = createInsertSchema(deliveryNotes).omit({
   id: true,
@@ -620,6 +759,7 @@ export type DeliveryNote = typeof deliveryNotes.$inferSelect;
 
 export const deliveryNoteItems = pgTable("delivery_note_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
   itemId: varchar("item_id").references(() => items.id),
   itemName: text("item_name").notNull(),
@@ -630,7 +770,9 @@ export const deliveryNoteItems = pgTable("delivery_note_items", {
   serialNumbers: text("serial_numbers").array(),
   batchNumber: text("batch_number"),
   remarks: text("remarks"),
-});
+}, (table) => ({
+  tenantIdIdx: index("delivery_note_items_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertDeliveryNoteItemSchema = createInsertSchema(deliveryNoteItems).omit({
   id: true,
@@ -641,6 +783,7 @@ export type DeliveryNoteItem = typeof deliveryNoteItems.$inferSelect;
 
 export const deliveryProofs = pgTable("delivery_proofs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
   proofType: proofTypeEnum("proof_type").notNull(),
   fileUrl: text("file_url"),
@@ -649,7 +792,9 @@ export const deliveryProofs = pgTable("delivery_proofs", {
   metadata: text("metadata"),
   createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("delivery_proofs_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertDeliveryProofSchema = createInsertSchema(deliveryProofs).omit({
   id: true,
@@ -661,6 +806,7 @@ export type DeliveryProof = typeof deliveryProofs.$inferSelect;
 
 export const deliveryEvents = pgTable("delivery_events", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
   eventType: deliveryEventTypeEnum("event_type").notNull(),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
@@ -669,7 +815,9 @@ export const deliveryEvents = pgTable("delivery_events", {
   remarks: text("remarks"),
   createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("delivery_events_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertDeliveryEventSchema = createInsertSchema(deliveryEvents).omit({
   id: true,
@@ -681,12 +829,15 @@ export type DeliveryEvent = typeof deliveryEvents.$inferSelect;
 
 export const deliveryQrCodes = pgTable("delivery_qr_codes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
   qrData: text("qr_data").notNull().unique(),
   qrImageUrl: text("qr_image_url"),
   expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("delivery_qr_codes_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertDeliveryQrCodeSchema = createInsertSchema(deliveryQrCodes).omit({
   id: true,
@@ -700,6 +851,7 @@ export type DeliveryQrCode = typeof deliveryQrCodes.$inferSelect;
 
 export const userPreferences = pgTable("user_preferences", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull().unique(),
   defaultRecordsPerPage: integer("default_records_per_page").default(25),
   dateFormat: text("date_format").default("MM/DD/YYYY"),
@@ -710,7 +862,9 @@ export const userPreferences = pgTable("user_preferences", {
   pushNotifications: boolean("push_notifications").default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("user_preferences_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertUserPreferenceSchema = createInsertSchema(userPreferences).omit({
   id: true,
@@ -733,6 +887,7 @@ export const moduleTypeEnum = pgEnum("module_type", [
 
 export const savedViews = pgTable("saved_views", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   module: moduleTypeEnum("module").notNull(),
   name: text("name").notNull(),
@@ -745,7 +900,10 @@ export const savedViews = pgTable("saved_views", {
   isPublic: boolean("is_public").default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("saved_views_tenant_id_idx").on(table.tenantId),
+  moduleIdx: index("saved_views_tenant_module_idx").on(table.tenantId, table.module),
+}));
 
 export const insertSavedViewSchema = createInsertSchema(savedViews).omit({
   id: true,
@@ -758,6 +916,7 @@ export type SavedView = typeof savedViews.$inferSelect;
 
 export const smartFilters = pgTable("smart_filters", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   module: moduleTypeEnum("module").notNull(),
   name: text("name").notNull(),
   description: text("description"),
@@ -765,7 +924,10 @@ export const smartFilters = pgTable("smart_filters", {
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("smart_filters_tenant_id_idx").on(table.tenantId),
+  moduleIdx: index("smart_filters_tenant_module_idx").on(table.tenantId, table.module),
+}));
 
 export const insertSmartFilterSchema = createInsertSchema(smartFilters).omit({
   id: true,
@@ -778,10 +940,13 @@ export type SmartFilter = typeof smartFilters.$inferSelect;
 
 export const roleAssignments = pgTable("role_assignments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   role: userRoleEnum("role").notNull(),
   assignedAt: timestamp("assigned_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("role_assignments_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertRoleAssignmentSchema = createInsertSchema(roleAssignments).omit({
   id: true,
@@ -806,6 +971,7 @@ export const auditActionEnum = pgEnum("audit_action", [
 
 export const auditLog = pgTable("audit_log", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   userId: varchar("user_id").references(() => users.id),
   action: auditActionEnum("action").notNull(),
   module: moduleTypeEnum("module"),
@@ -815,7 +981,9 @@ export const auditLog = pgTable("audit_log", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("audit_log_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({
   id: true,
@@ -836,6 +1004,7 @@ export const documentTypeEnum = pgEnum("document_type", [
 
 export const pdfDocuments = pgTable("pdf_documents", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   type: documentTypeEnum("type").notNull(),
   referenceId: varchar("reference_id").notNull(), // ID of invoice, estimate, etc.
   referenceNumber: text("reference_number"), // Invoice number, estimate number, etc.
@@ -847,7 +1016,9 @@ export const pdfDocuments = pgTable("pdf_documents", {
   metadata: text("metadata"), // JSON string with additional data
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("pdf_documents_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertPdfDocumentSchema = createInsertSchema(pdfDocuments).omit({
   id: true,
@@ -875,6 +1046,7 @@ export const sendStatusEnum = pgEnum("send_status", [
 
 export const documentSendLogs = pgTable("document_send_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   documentId: varchar("document_id").references(() => pdfDocuments.id, { onDelete: "cascade" }).notNull(),
   method: sendMethodEnum("method").notNull(),
   recipient: text("recipient").notNull(), // Email address or phone number
@@ -885,7 +1057,9 @@ export const documentSendLogs = pgTable("document_send_logs", {
   errorMessage: text("error_message"),
   metadata: text("metadata"), // JSON with provider response, message ID, etc.
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("document_send_logs_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertDocumentSendLogSchema = createInsertSchema(documentSendLogs).omit({
   id: true,
@@ -898,6 +1072,7 @@ export type DocumentSendLog = typeof documentSendLogs.$inferSelect;
 // Company Settings (for PDF branding and organization info)
 export const companySettings = pgTable("company_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull().unique(),
   name: text("name").notNull(),
   email: text("email"),
   phone: text("phone"),
@@ -934,6 +1109,7 @@ export const documentTemplateTypeEnum = pgEnum("document_template_type", [
 
 export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   type: documentTemplateTypeEnum("type").notNull(),
   isDefault: boolean("is_default").default(false).notNull(),
@@ -955,7 +1131,10 @@ export const documentTemplates = pgTable("document_templates", {
   pageMarginRight: integer("page_margin_right").default(20),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("document_templates_tenant_id_idx").on(table.tenantId),
+  typeIdx: index("document_templates_tenant_type_idx").on(table.tenantId, table.type),
+}));
 
 export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({
   id: true,
@@ -989,6 +1168,7 @@ export const webhookEventEnum = pgEnum("webhook_event", [
 
 export const webhookSubscriptions = pgTable("webhook_subscriptions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   url: text("url").notNull(),
   events: text("events").notNull(), // JSON array of subscribed events
   secret: text("secret").notNull(), // For HMAC signature verification
@@ -997,7 +1177,9 @@ export const webhookSubscriptions = pgTable("webhook_subscriptions", {
   createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("webhook_subscriptions_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertWebhookSubscriptionSchema = createInsertSchema(webhookSubscriptions).omit({
   id: true,
@@ -1010,6 +1192,7 @@ export type WebhookSubscription = typeof webhookSubscriptions.$inferSelect;
 
 export const webhookLogs = pgTable("webhook_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   subscriptionId: varchar("subscription_id").references(() => webhookSubscriptions.id, { onDelete: "cascade" }).notNull(),
   event: text("event").notNull(), // Event type that was sent
   payload: text("payload").notNull(), // JSON payload that was sent
@@ -1019,7 +1202,9 @@ export const webhookLogs = pgTable("webhook_logs", {
   attemptNumber: integer("attempt_number").default(1).notNull(),
   nextRetryAt: timestamp("next_retry_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("webhook_logs_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertWebhookLogSchema = createInsertSchema(webhookLogs).omit({
   id: true,
@@ -1032,6 +1217,7 @@ export type WebhookLog = typeof webhookLogs.$inferSelect;
 // Short Links for QR Code Verification
 export const shortLinks = pgTable("short_links", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   token: varchar("token").notNull().unique(), // Short alphanumeric token
   documentType: documentTypeEnum("document_type").notNull(),
   documentId: varchar("document_id").notNull(),
@@ -1039,7 +1225,9 @@ export const shortLinks = pgTable("short_links", {
   expiresAt: timestamp("expires_at"),
   accessCount: integer("access_count").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("short_links_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertShortLinkSchema = createInsertSchema(shortLinks).omit({
   id: true,
@@ -1067,6 +1255,7 @@ export const paymentLinkStatusEnum = pgEnum("payment_link_status", [
 
 export const paymentLinks = pgTable("payment_links", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id, { onDelete: "cascade" }).notNull(),
   provider: paymentProviderEnum("provider").notNull(),
   paymentLinkId: text("payment_link_id").notNull(), // External provider's link ID
@@ -1080,7 +1269,9 @@ export const paymentLinks = pgTable("payment_links", {
   metadata: text("metadata"), // JSON with provider-specific data
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("payment_links_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertPaymentLinkSchema = createInsertSchema(paymentLinks).omit({
   id: true,
@@ -1126,6 +1317,7 @@ export const signatureStatusEnum = pgEnum("signature_status", [
 
 export const documentSignatures = pgTable("document_signatures", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   documentType: documentTypeEnum("document_type").notNull(),
   documentId: varchar("document_id").notNull(),
   signerName: text("signer_name").notNull(),
@@ -1142,7 +1334,9 @@ export const documentSignatures = pgTable("document_signatures", {
   metadata: text("metadata"), // JSON with DocuSign/ZohoSign API data
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("document_signatures_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertDocumentSignatureSchema = createInsertSchema(documentSignatures).omit({
   id: true,
@@ -1168,6 +1362,7 @@ export const reminderStatusEnum = pgEnum("reminder_status", [
 
 export const paymentReminderRules = pgTable("payment_reminder_rules", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   ruleName: text("rule_name").notNull(),
   enabled: boolean("enabled").default(true).notNull(),
   reminderType: reminderTypeEnum("reminder_type").notNull(),
@@ -1178,7 +1373,9 @@ export const paymentReminderRules = pgTable("payment_reminder_rules", {
   messageTemplate: text("message_template").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("payment_reminder_rules_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertPaymentReminderRuleSchema = createInsertSchema(paymentReminderRules).omit({
   id: true,
@@ -1191,6 +1388,7 @@ export type PaymentReminderRule = typeof paymentReminderRules.$inferSelect;
 
 export const paymentReminderLogs = pgTable("payment_reminder_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id).notNull(),
   ruleId: varchar("rule_id").references(() => paymentReminderRules.id),
   sentAt: timestamp("sent_at").defaultNow().notNull(),
@@ -1200,7 +1398,9 @@ export const paymentReminderLogs = pgTable("payment_reminder_logs", {
   recipientPhone: text("recipient_phone"),
   errorMessage: text("error_message"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("payment_reminder_logs_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertPaymentReminderLogSchema = createInsertSchema(paymentReminderLogs).omit({
   id: true,
@@ -1219,6 +1419,7 @@ export const portalUserStatusEnum = pgEnum("portal_user_status", [
 
 export const clientPortalUsers = pgTable("client_portal_users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull().unique(),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
@@ -1230,7 +1431,9 @@ export const clientPortalUsers = pgTable("client_portal_users", {
   lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("client_portal_users_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertClientPortalUserSchema = createInsertSchema(clientPortalUsers).omit({
   id: true,
@@ -1243,13 +1446,16 @@ export type ClientPortalUser = typeof clientPortalUsers.$inferSelect;
 
 export const clientPortalSessions = pgTable("client_portal_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   portalUserId: varchar("portal_user_id").references(() => clientPortalUsers.id, { onDelete: "cascade" }).notNull(),
   refreshTokenHash: text("refresh_token_hash").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
   userAgent: text("user_agent"),
   ipAddress: text("ip_address"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("client_portal_sessions_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertClientPortalSessionSchema = createInsertSchema(clientPortalSessions).omit({
   id: true,
@@ -1270,6 +1476,7 @@ export const projectStatusEnum = pgEnum("project_status", [
 
 export const projects = pgTable("projects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
   description: text("description"),
@@ -1280,7 +1487,9 @@ export const projects = pgTable("projects", {
   endDate: timestamp("end_date"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("projects_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
@@ -1293,6 +1502,7 @@ export type Project = typeof projects.$inferSelect;
 
 export const timeEntries = pgTable("time_entries", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   projectId: varchar("project_id").references(() => projects.id, { onDelete: "cascade" }).notNull(),
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
   taskDescription: text("task_description").notNull(),
@@ -1303,7 +1513,9 @@ export const timeEntries = pgTable("time_entries", {
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  tenantIdIdx: index("time_entries_tenant_id_idx").on(table.tenantId),
+}));
 
 export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
   id: true,
@@ -1345,6 +1557,268 @@ export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans
 
 export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+
+// ===== TENANT CUSTOMIZATION & FEATURE FLAGS =====
+
+// Document Templates per Tenant (like Zoho customization)
+export const tenantTemplates = pgTable("tenant_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  templateType: text("template_type").notNull(), // 'invoice', 'estimate', 'credit_note', 'delivery_note'
+  name: text("name").notNull(),
+  isDefault: boolean("is_default").default(false).notNull(),
+  htmlContent: text("html_content"), // Custom HTML template
+  cssStyles: text("css_styles"), // Custom CSS
+  headerContent: text("header_content"), // Custom header
+  footerContent: text("footer_content"), // Custom footer
+  logoUrl: text("logo_url"),
+  metadata: text("metadata"), // JSON with additional customizations
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("tenant_templates_tenant_id_idx").on(table.tenantId),
+  typeIdx: index("tenant_templates_type_idx").on(table.tenantId, table.templateType),
+}));
+
+export const insertTenantTemplateSchema = createInsertSchema(tenantTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTenantTemplate = z.infer<typeof insertTenantTemplateSchema>;
+export type TenantTemplate = typeof tenantTemplates.$inferSelect;
+
+// Feature Flags per Tenant
+export const tenantFeatureFlags = pgTable("tenant_feature_flags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  featureKey: text("feature_key").notNull(), // 'recurring_invoices', 'multi_currency', 'api_access', etc.
+  isEnabled: boolean("is_enabled").default(false).notNull(),
+  config: text("config"), // JSON with feature-specific configuration
+  enabledAt: timestamp("enabled_at"),
+  disabledAt: timestamp("disabled_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantFeatureIdx: index("tenant_features_tenant_feature_idx").on(table.tenantId, table.featureKey),
+}));
+
+export const insertTenantFeatureFlagSchema = createInsertSchema(tenantFeatureFlags).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTenantFeatureFlag = z.infer<typeof insertTenantFeatureFlagSchema>;
+export type TenantFeatureFlag = typeof tenantFeatureFlags.$inferSelect;
+
+// Tenant Settings (Business Rules, Taxes, Workflows)
+export const tenantSettings = pgTable("tenant_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull().unique(),
+  
+  // Business Info
+  businessName: text("business_name"),
+  businessEmail: text("business_email"),
+  businessPhone: text("business_phone"),
+  businessAddress: text("business_address"),
+  taxId: text("tax_id"),
+  logoUrl: text("logo_url"),
+  
+  // Regional Settings
+  defaultCurrency: text("default_currency").default("USD"),
+  timezone: text("timezone").default("UTC"),
+  dateFormat: text("date_format").default("MM/DD/YYYY"),
+  timeFormat: text("time_format").default("12h"),
+  language: text("language").default("en"),
+  
+  // Business Rules
+  defaultTaxRate: decimal("default_tax_rate", { precision: 5, scale: 2 }).default("0"),
+  defaultPaymentTerms: integer("default_payment_terms_days").default(30),
+  invoicePrefix: text("invoice_prefix").default("INV"),
+  estimatePrefix: text("estimate_prefix").default("EST"),
+  
+  // Email & Notification Settings
+  sendEmailNotifications: boolean("send_email_notifications").default(true),
+  sendPaymentReminders: boolean("send_payment_reminders").default(true),
+  reminderDaysBefore: integer("reminder_days_before").default(3),
+  
+  // Custom Fields & Metadata
+  customFields: text("custom_fields"), // JSON
+  workflowRules: text("workflow_rules"), // JSON
+  integrationConfig: text("integration_config"), // JSON
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("tenant_settings_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTenantSettings = z.infer<typeof insertTenantSettingsSchema>;
+export type TenantSettings = typeof tenantSettings.$inferSelect;
+
+// ===== BILLING & SUBSCRIPTION EVENTS =====
+
+export const billingEventTypeEnum = pgEnum("billing_event_type", [
+  "subscription_created",
+  "subscription_updated",
+  "subscription_cancelled",
+  "subscription_renewed",
+  "payment_succeeded",
+  "payment_failed",
+  "invoice_created",
+  "invoice_paid",
+  "invoice_payment_failed",
+  "trial_will_end",
+  "trial_ended",
+  "usage_limit_reached",
+  "usage_limit_exceeded"
+]);
+
+// Billing Events (Stripe Webhooks & Internal Events)
+export const billingEvents = pgTable("billing_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }),
+  eventType: billingEventTypeEnum("event_type").notNull(),
+  stripeEventId: text("stripe_event_id").unique(), // Stripe event ID for deduplication
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  stripeInvoiceId: text("stripe_invoice_id"),
+  amount: decimal("amount", { precision: 10, scale: 2 }),
+  currency: text("currency"),
+  status: text("status"),
+  payload: text("payload"), // JSON with full event data
+  processedAt: timestamp("processed_at"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("billing_events_tenant_id_idx").on(table.tenantId),
+  eventTypeIdx: index("billing_events_event_type_idx").on(table.eventType),
+  stripeEventIdx: index("billing_events_stripe_event_idx").on(table.stripeEventId),
+}));
+
+export const insertBillingEventSchema = createInsertSchema(billingEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertBillingEvent = z.infer<typeof insertBillingEventSchema>;
+export type BillingEvent = typeof billingEvents.$inferSelect;
+
+// ===== USAGE TRACKING & METERING =====
+
+export const usageMetricEnum = pgEnum("usage_metric", [
+  "invoices_created",
+  "estimates_created",
+  "clients_added",
+  "users_added",
+  "api_calls",
+  "storage_used_mb",
+  "emails_sent",
+  "sms_sent"
+]);
+
+// Tenant Usage Logs (for metering & billing)
+export const tenantUsageLogs = pgTable("tenant_usage_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  metric: usageMetricEnum("metric").notNull(),
+  value: integer("value").notNull(), // Increment amount
+  resourceId: varchar("resource_id"), // ID of the created resource (invoice, client, etc.)
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  metadata: text("metadata"), // JSON with additional context
+  recordedAt: timestamp("recorded_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantMetricIdx: index("usage_logs_tenant_metric_idx").on(table.tenantId, table.metric),
+  recordedAtIdx: index("usage_logs_recorded_at_idx").on(table.recordedAt),
+}));
+
+export const insertTenantUsageLogSchema = createInsertSchema(tenantUsageLogs).omit({
+  id: true,
+  recordedAt: true,
+});
+
+export type InsertTenantUsageLog = z.infer<typeof insertTenantUsageLogSchema>;
+export type TenantUsageLog = typeof tenantUsageLogs.$inferSelect;
+
+// ===== AUDIT LOGGING =====
+
+export const tenantAuditActionEnum = pgEnum("tenant_audit_action", [
+  "create",
+  "update",
+  "delete",
+  "login",
+  "logout",
+  "export",
+  "import",
+  "send_email",
+  "payment_received",
+  "settings_changed",
+  "user_invited",
+  "user_removed",
+  "permission_changed"
+]);
+
+// Audit Logs (Security & Compliance)
+export const tenantAuditLogs = pgTable("tenant_audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  action: tenantAuditActionEnum("action").notNull(),
+  resourceType: text("resource_type"), // 'invoice', 'client', 'user', 'settings', etc.
+  resourceId: varchar("resource_id"),
+  description: text("description").notNull(),
+  changes: text("changes"), // JSON with before/after values
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  metadata: text("metadata"), // JSON with additional context
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("audit_logs_tenant_id_idx").on(table.tenantId),
+  userIdIdx: index("audit_logs_user_id_idx").on(table.userId),
+  actionIdx: index("audit_logs_action_idx").on(table.action),
+  createdAtIdx: index("audit_logs_created_at_idx").on(table.createdAt),
+}));
+
+export const insertTenantAuditLogSchema = createInsertSchema(tenantAuditLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTenantAuditLog = z.infer<typeof insertTenantAuditLogSchema>;
+export type TenantAuditLog = typeof tenantAuditLogs.$inferSelect;
+
+// ===== API RATE LIMITING =====
+
+// API Rate Limits per Tenant
+export const tenantRateLimits = pgTable("tenant_rate_limits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  endpoint: text("endpoint").notNull(), // API endpoint pattern
+  maxRequests: integer("max_requests").notNull(), // Max requests per window
+  windowSeconds: integer("window_seconds").notNull(), // Time window in seconds
+  currentCount: integer("current_count").default(0).notNull(),
+  windowStartedAt: timestamp("window_started_at").defaultNow().notNull(),
+  lastRequestAt: timestamp("last_request_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantEndpointIdx: index("rate_limits_tenant_endpoint_idx").on(table.tenantId, table.endpoint),
+}));
+
+export const insertTenantRateLimitSchema = createInsertSchema(tenantRateLimits).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTenantRateLimit = z.infer<typeof insertTenantRateLimitSchema>;
+export type TenantRateLimit = typeof tenantRateLimits.$inferSelect;
 
 // Pagination and Filtering Types
 export interface PaginationParams {
