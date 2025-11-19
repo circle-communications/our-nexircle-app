@@ -58,10 +58,6 @@ import { useAuth } from "@/hooks/use-auth";
 export default function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const [salesOpen, setSalesOpen] = useState(true);
-  const [productsOpen, setProductsOpen] = useState(true);
-  const [paymentsOpen, setPaymentsOpen] = useState(true);
-  const [deliveryOpen, setDeliveryOpen] = useState(true);
 
   const handleLogout = async () => {
     await logout();
@@ -97,58 +93,42 @@ export default function AppSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
 
-              {/* Sales - Collapsible */}
-              <Collapsible open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton 
-                      className="w-full" 
-                      data-testid="button-toggle-sales"
-                      isActive={isGroupActive(['/invoices', '/estimates', '/recurring-invoices', '/credit-notes'])}
-                    >
-                      <ShoppingBag className="w-5 h-5" />
-                      <span>Sales</span>
-                      <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/invoices')}>
-                          <Link href="/invoices" data-testid="link-invoices">
-                            <FileText className="w-4 h-4" />
-                            <span>Invoices</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/estimates')}>
-                          <Link href="/estimates" data-testid="link-estimates">
-                            <Receipt className="w-4 h-4" />
-                            <span>Estimates</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/recurring-invoices')}>
-                          <Link href="/recurring-invoices" data-testid="link-recurring-invoices">
-                            <RefreshCw className="w-4 h-4" />
-                            <span>Recurring Invoices</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/credit-notes')}>
-                          <Link href="/credit-notes" data-testid="link-credit-notes">
-                            <FileX className="w-4 h-4" />
-                            <span>Credit Notes</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
+              {/* Sales - Always Expanded */}
+              <SidebarMenuItem>
+                <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Sales</div>
+              </SidebarMenuItem>
+              <SidebarMenuSubItem>
+                <SidebarMenuSubButton asChild isActive={isActiveRoute('/invoices')}>
+                  <Link href="/invoices" data-testid="link-invoices">
+                    <FileText className="w-4 h-4" />
+                    <span>Invoices</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+              <SidebarMenuSubItem>
+                <SidebarMenuSubButton asChild isActive={isActiveRoute('/estimates')}>
+                  <Link href="/estimates" data-testid="link-estimates">
+                    <Receipt className="w-4 h-4" />
+                    <span>Estimates</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+              <SidebarMenuSubItem>
+                <SidebarMenuSubButton asChild isActive={isActiveRoute('/recurring-invoices')}>
+                  <Link href="/recurring-invoices" data-testid="link-recurring-invoices">
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Recurring Invoices</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+              <SidebarMenuSubItem>
+                <SidebarMenuSubButton asChild isActive={isActiveRoute('/credit-notes')}>
+                  <Link href="/credit-notes" data-testid="link-credit-notes">
+                    <FileX className="w-4 h-4" />
+                    <span>Credit Notes</span>
+                  </Link>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
 
               {/* Clients */}
               <SidebarMenuItem>
