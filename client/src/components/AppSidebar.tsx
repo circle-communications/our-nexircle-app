@@ -102,57 +102,61 @@ export default function AppSidebar() {
 
         {/* Sales - Collapsible Group */}
         <SidebarGroup>
-          <Collapsible open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton 
-                  className="w-full" 
-                  data-testid="button-toggle-sales"
-                  isActive={isGroupActive(['/invoices', '/estimates', '/recurring-invoices', '/credit-notes'])}
-                >
-                  <ShoppingBag className="w-5 h-5" />
-                  <span>Sales</span>
-                  <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/invoices')}>
-                      <Link href="/invoices" data-testid="link-invoices">
-                        <FileText className="w-4 h-4" />
-                        <span>Invoices</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/estimates')}>
-                      <Link href="/estimates" data-testid="link-estimates">
-                        <Receipt className="w-4 h-4" />
-                        <span>Estimates</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/recurring-invoices')}>
-                      <Link href="/recurring-invoices" data-testid="link-recurring-invoices">
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Recurring Invoices</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/credit-notes')}>
-                      <Link href="/credit-notes" data-testid="link-credit-notes">
-                        <FileX className="w-4 h-4" />
-                        <span>Credit Notes</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                </SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton 
+                      className="w-full" 
+                      data-testid="button-toggle-sales"
+                      isActive={isGroupActive(['/invoices', '/estimates', '/recurring-invoices', '/credit-notes'])}
+                    >
+                      <ShoppingBag className="w-5 h-5" />
+                      <span>Sales</span>
+                      <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/invoices')}>
+                          <Link href="/invoices" data-testid="link-invoices">
+                            <FileText className="w-4 h-4" />
+                            <span>Invoices</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/estimates')}>
+                          <Link href="/estimates" data-testid="link-estimates">
+                            <Receipt className="w-4 h-4" />
+                            <span>Estimates</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/recurring-invoices')}>
+                          <Link href="/recurring-invoices" data-testid="link-recurring-invoices">
+                            <RefreshCw className="w-4 h-4" />
+                            <span>Recurring Invoices</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/credit-notes')}>
+                          <Link href="/credit-notes" data-testid="link-credit-notes">
+                            <FileX className="w-4 h-4" />
+                            <span>Credit Notes</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         {/* Clients - Always visible */}
@@ -173,127 +177,139 @@ export default function AppSidebar() {
 
         {/* Products & Services - Collapsible */}
         <SidebarGroup>
-          <Collapsible open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton 
-                  className="w-full" 
-                  data-testid="button-toggle-products"
-                  isActive={isGroupActive(['/items', '/projects'])}
-                >
-                  <Package className="w-5 h-5" />
-                  <span>Products & Services</span>
-                  <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/items')}>
-                      <Link href="/items" data-testid="link-items">
-                        <Package className="w-4 h-4" />
-                        <span>Items</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/projects')}>
-                      <Link href="/projects" data-testid="link-projects">
-                        <Briefcase className="w-4 h-4" />
-                        <span>Projects</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                </SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton 
+                      className="w-full" 
+                      data-testid="button-toggle-products"
+                      isActive={isGroupActive(['/items', '/projects'])}
+                    >
+                      <Package className="w-5 h-5" />
+                      <span>Products & Services</span>
+                      <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/items')}>
+                          <Link href="/items" data-testid="link-items">
+                            <Package className="w-4 h-4" />
+                            <span>Items</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/projects')}>
+                          <Link href="/projects" data-testid="link-projects">
+                            <Briefcase className="w-4 h-4" />
+                            <span>Projects</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         {/* Payments & Expenses - Collapsible */}
         <SidebarGroup>
-          <Collapsible open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton 
-                  className="w-full" 
-                  data-testid="button-toggle-payments"
-                  isActive={isGroupActive(['/payments', '/expenses', '/recurring-expenses'])}
-                >
-                  <Wallet className="w-5 h-5" />
-                  <span>Payments & Expenses</span>
-                  <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/payments')}>
-                      <Link href="/payments" data-testid="link-payments">
-                        <CreditCard className="w-4 h-4" />
-                        <span>Payments</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/expenses')}>
-                      <Link href="/expenses" data-testid="link-expenses">
-                        <DollarSign className="w-4 h-4" />
-                        <span>Expenses</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/recurring-expenses')}>
-                      <Link href="/recurring-expenses" data-testid="link-recurring-expenses">
-                        <Repeat className="w-4 h-4" />
-                        <span>Recurring Expenses</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                </SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton 
+                      className="w-full" 
+                      data-testid="button-toggle-payments"
+                      isActive={isGroupActive(['/payments', '/expenses', '/recurring-expenses'])}
+                    >
+                      <Wallet className="w-5 h-5" />
+                      <span>Payments & Expenses</span>
+                      <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/payments')}>
+                          <Link href="/payments" data-testid="link-payments">
+                            <CreditCard className="w-4 h-4" />
+                            <span>Payments</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/expenses')}>
+                          <Link href="/expenses" data-testid="link-expenses">
+                            <DollarSign className="w-4 h-4" />
+                            <span>Expenses</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/recurring-expenses')}>
+                          <Link href="/recurring-expenses" data-testid="link-recurring-expenses">
+                            <Repeat className="w-4 h-4" />
+                            <span>Recurring Expenses</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         {/* Delivery & Time - Collapsible */}
         <SidebarGroup>
-          <Collapsible open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton 
-                  className="w-full" 
-                  data-testid="button-toggle-delivery"
-                  isActive={isGroupActive(['/delivery-notes', '/timesheets'])}
-                >
-                  <Truck className="w-5 h-5" />
-                  <span>Delivery & Time</span>
-                  <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/delivery-notes')}>
-                      <Link href="/delivery-notes" data-testid="link-delivery-notes">
-                        <Truck className="w-4 h-4" />
-                        <span>Delivery Notes</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                  <SidebarMenuSubItem>
-                    <SidebarMenuSubButton asChild isActive={isActiveRoute('/timesheets')}>
-                      <Link href="/timesheets" data-testid="link-timesheets">
-                        <Clock className="w-4 h-4" />
-                        <span>Timesheets</span>
-                      </Link>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                </SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <Collapsible open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton 
+                      className="w-full" 
+                      data-testid="button-toggle-delivery"
+                      isActive={isGroupActive(['/delivery-notes', '/timesheets'])}
+                    >
+                      <Truck className="w-5 h-5" />
+                      <span>Delivery & Time</span>
+                      <ChevronDown className="ml-auto w-4 h-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/delivery-notes')}>
+                          <Link href="/delivery-notes" data-testid="link-delivery-notes">
+                            <Truck className="w-4 h-4" />
+                            <span>Delivery Notes</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/timesheets')}>
+                          <Link href="/timesheets" data-testid="link-timesheets">
+                            <Clock className="w-4 h-4" />
+                            <span>Timesheets</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </SidebarMenu>
+          </SidebarGroupContent>
         </SidebarGroup>
 
         {/* Documents - Always visible */}
