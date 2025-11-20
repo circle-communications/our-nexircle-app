@@ -149,20 +149,20 @@ export interface IStorage {
   getPaymentLinksByInvoice(ctx: RLSContext, invoiceId: string): Promise<any[]>;
   getAllPaymentLinks(ctx: RLSContext): Promise<any[]>;
 
-  getAllExpenses(): Promise<Expense[]>;
-  getExpense(id: string): Promise<Expense | undefined>;
-  createExpense(expense: InsertExpense): Promise<Expense>;
-  updateExpense(id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
-  deleteExpense(id: string): Promise<boolean>;
-  getExpenseStats(): Promise<{ total: number; totalAmount: string }>;
+  getAllExpenses(ctx: RLSContext): Promise<Expense[]>;
+  getExpense(ctx: RLSContext, id: string): Promise<Expense | undefined>;
+  createExpense(ctx: RLSContext, expense: InsertExpense): Promise<Expense>;
+  updateExpense(ctx: RLSContext, id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
+  deleteExpense(ctx: RLSContext, id: string): Promise<boolean>;
+  getExpenseStats(ctx: RLSContext): Promise<{ total: number; totalAmount: string }>;
 
-  getAllRecurringInvoices(): Promise<RecurringInvoice[]>;
-  getRecurringInvoice(id: string): Promise<RecurringInvoice | undefined>;
-  getRecurringInvoiceWithItems(id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined>;
-  createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice>;
-  updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
-  deleteRecurringInvoice(id: string): Promise<boolean>;
-  getRecurringInvoiceStats(): Promise<{
+  getAllRecurringInvoices(ctx: RLSContext): Promise<RecurringInvoice[]>;
+  getRecurringInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined>;
+  getRecurringInvoiceWithItems(ctx: RLSContext, id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined>;
+  createRecurringInvoice(ctx: RLSContext, recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice>;
+  updateRecurringInvoice(ctx: RLSContext, id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined>;
+  deleteRecurringInvoice(ctx: RLSContext, id: string): Promise<boolean>;
+  getRecurringInvoiceStats(ctx: RLSContext): Promise<{
     total: number;
     active: number;
     paused: number;
@@ -231,14 +231,14 @@ export interface IStorage {
   getIntegrationEvents(integrationId: string): Promise<IntegrationEvent[]>;
 
   // Advanced List Management - Paginated Queries
-  getInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Invoice>>;
-  getEstimatesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Estimate>>;
-  getDeliveryNotesPaginated(query: PaginationQuery): Promise<PaginatedResponse<DeliveryNote>>;
-  getPaymentsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Payment>>;
-  getRecurringInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>>;
-  getItemsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Item>>;
-  getExpensesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Expense>>;
-  getClientsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Client>>;
+  getInvoicesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Invoice>>;
+  getEstimatesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Estimate>>;
+  getDeliveryNotesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<DeliveryNote>>;
+  getPaymentsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Payment>>;
+  getRecurringInvoicesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>>;
+  getItemsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Item>>;
+  getExpensesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Expense>>;
+  getClientsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Client>>;
 
   // User Preferences & Settings
   getUserPreference(userId: string): Promise<UserPreference | undefined>;
@@ -300,12 +300,12 @@ export interface IStorage {
   getPaymentReminderLogsByInvoice(invoiceId: string): Promise<PaymentReminderLog[]>;
 
   // Bulk Operations
-  bulkDeleteInvoices(ids: string[]): Promise<number>;
-  bulkDeleteEstimates(ids: string[]): Promise<number>;
-  bulkDeletePayments(ids: string[]): Promise<number>;
-  bulkDeleteRecurringInvoices(ids: string[]): Promise<number>;
-  bulkDeleteDeliveryNotes(ids: string[]): Promise<number>;
-  bulkDeleteExpenses(ids: string[]): Promise<number>;
+  bulkDeleteInvoices(ctx: RLSContext, ids: string[]): Promise<number>;
+  bulkDeleteEstimates(ctx: RLSContext, ids: string[]): Promise<number>;
+  bulkDeletePayments(ctx: RLSContext, ids: string[]): Promise<number>;
+  bulkDeleteRecurringInvoices(ctx: RLSContext, ids: string[]): Promise<number>;
+  bulkDeleteDeliveryNotes(ctx: RLSContext, ids: string[]): Promise<number>;
+  bulkDeleteExpenses(ctx: RLSContext, ids: string[]): Promise<number>;
 
   // Webhook Management
   getAllWebhookSubscriptions(): Promise<any[]>;
@@ -1030,36 +1030,46 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  async getAllExpenses(): Promise<Expense[]> {
-    return await db.select().from(schema.expenses).orderBy(desc(schema.expenses.expenseDate));
+  async getAllExpenses(ctx: RLSContext): Promise<Expense[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.expenses)
+      .where(eq(schema.expenses.tenantId, tenantId))
+      .orderBy(desc(schema.expenses.expenseDate));
   }
 
-  async getExpense(id: string): Promise<Expense | undefined> {
-    const result = await db.select().from(schema.expenses).where(eq(schema.expenses.id, id));
+  async getExpense(ctx: RLSContext, id: string): Promise<Expense | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.expenses)
+      .where(and(eq(schema.expenses.id, id), eq(schema.expenses.tenantId, tenantId)));
     return result[0];
   }
 
-  async createExpense(expense: InsertExpense): Promise<Expense> {
-    const result = await db.insert(schema.expenses).values(expense).returning();
+  async createExpense(ctx: RLSContext, expense: InsertExpense): Promise<Expense> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.expenses).values({ ...expense, tenantId }).returning();
     return result[0];
   }
 
-  async updateExpense(id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined> {
+  async updateExpense(ctx: RLSContext, id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.expenses)
       .set({ ...expense, updatedAt: new Date() })
-      .where(eq(schema.expenses.id, id))
+      .where(and(eq(schema.expenses.id, id), eq(schema.expenses.tenantId, tenantId)))
       .returning();
     return result[0];
   }
 
-  async deleteExpense(id: string): Promise<boolean> {
-    const result = await db.delete(schema.expenses).where(eq(schema.expenses.id, id)).returning();
+  async deleteExpense(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.expenses)
+      .where(and(eq(schema.expenses.id, id), eq(schema.expenses.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getExpenseStats(): Promise<{ total: number; totalAmount: string }> {
-    const allExpenses = await this.getAllExpenses();
+  async getExpenseStats(ctx: RLSContext): Promise<{ total: number; totalAmount: string }> {
+    const allExpenses = await this.getAllExpenses(ctx);
     return {
       total: allExpenses.length,
       totalAmount: allExpenses
@@ -1294,14 +1304,15 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getRecurringInvoiceStats(): Promise<{
+  async getRecurringInvoiceStats(ctx: RLSContext): Promise<{
     total: number;
     active: number;
     paused: number;
     totalValue: string;
     byFrequency: Record<string, number>;
   }> {
-    const allRecurring = await this.getAllRecurringInvoices();
+    const tenantId = requireTenant(ctx);
+    const allRecurring = await this.getAllRecurringInvoices(ctx);
     const byFrequency: Record<string, number> = {};
     
     allRecurring.forEach(ri => {
@@ -1470,23 +1481,32 @@ export class DatabaseStorage implements IStorage {
     return `${datePrefix}-${sequenceNumber}`;
   }
 
-  async getAllRecurringInvoices(): Promise<RecurringInvoice[]> {
-    return await db.select().from(schema.recurringInvoices).orderBy(desc(schema.recurringInvoices.createdAt));
+  async getAllRecurringInvoices(ctx: RLSContext): Promise<RecurringInvoice[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.recurringInvoices)
+      .where(eq(schema.recurringInvoices.tenantId, tenantId))
+      .orderBy(desc(schema.recurringInvoices.createdAt));
   }
 
-  async getRecurringInvoice(id: string): Promise<RecurringInvoice | undefined> {
-    const result = await db.select().from(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id));
+  async getRecurringInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.recurringInvoices)
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)));
     return result[0];
   }
 
-  async getRecurringInvoiceWithItems(id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined> {
-    const recurringInvoice = await this.getRecurringInvoice(id);
+  async getRecurringInvoiceWithItems(ctx: RLSContext, id: string): Promise<{ recurringInvoice: RecurringInvoice; items: RecurringInvoiceItem[] } | undefined> {
+    const tenantId = requireTenant(ctx);
+    const recurringInvoice = await this.getRecurringInvoice(ctx, id);
     if (!recurringInvoice) return undefined;
 
     const items = await db
       .select()
       .from(schema.recurringInvoiceItems)
-      .where(eq(schema.recurringInvoiceItems.recurringInvoiceId, id));
+      .where(and(
+        eq(schema.recurringInvoiceItems.recurringInvoiceId, id),
+        eq(schema.recurringInvoiceItems.tenantId, tenantId)
+      ));
 
     return { recurringInvoice, items };
   }
@@ -1519,7 +1539,8 @@ export class DatabaseStorage implements IStorage {
     return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
   }
 
-  async createRecurringInvoice(recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice> {
+  async createRecurringInvoice(ctx: RLSContext, recurringInvoice: InsertRecurringInvoice, items: Omit<InsertRecurringInvoiceItem, 'recurringInvoiceId'>[]): Promise<RecurringInvoice> {
+    const tenantId = requireTenant(ctx);
     // Auto-generate recurring invoice number if not provided
     const recurringNumber = recurringInvoice.recurringNumber || await this.generateRecurringInvoiceNumber();
     
@@ -1528,12 +1549,14 @@ export class DatabaseStorage implements IStorage {
       const result = await tx.insert(schema.recurringInvoices).values({
         ...recurringInvoice,
         recurringNumber,
+        tenantId,
       }).returning();
       const createdRecurringInvoice = result[0];
 
       const itemsWithRecurringInvoiceId = items.map(item => ({
         ...item,
-        recurringInvoiceId: createdRecurringInvoice.id
+        recurringInvoiceId: createdRecurringInvoice.id,
+        tenantId,
       }));
 
       await tx.insert(schema.recurringInvoiceItems).values(itemsWithRecurringInvoiceId);
@@ -1542,17 +1565,21 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async updateRecurringInvoice(id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined> {
+  async updateRecurringInvoice(ctx: RLSContext, id: string, recurringInvoice: Partial<InsertRecurringInvoice>): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.recurringInvoices)
       .set({ ...recurringInvoice, updatedAt: new Date() })
-      .where(eq(schema.recurringInvoices.id, id))
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
       .returning();
     return result[0];
   }
 
-  async deleteRecurringInvoice(id: string): Promise<boolean> {
-    const result = await db.delete(schema.recurringInvoices).where(eq(schema.recurringInvoices.id, id)).returning();
+  async deleteRecurringInvoice(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.recurringInvoices)
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
@@ -1924,12 +1951,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Advanced List Management - Paginated Queries Implementation
-  async getInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Invoice>> {
+  async getInvoicesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Invoice>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
     // Build where conditions
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.invoices.tenantId, tenantId)];
     
     // Apply role-based filtering
     // Admin and Manager see everything, Accountant/Sales/Viewer have module access but see all invoices
@@ -2028,11 +2056,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getEstimatesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Estimate>> {
+  async getEstimatesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Estimate>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.estimates.tenantId, tenantId)];
     
     // Role-based filtering: Driver and Client roles don't have access to estimates
     if (userRole === "driver" || userRole === "client") {
@@ -2107,11 +2136,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getDeliveryNotesPaginated(query: PaginationQuery): Promise<PaginatedResponse<DeliveryNote>> {
+  async getDeliveryNotesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<DeliveryNote>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, status, clientId, dateFrom, dateTo, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.deliveryNotes.tenantId, tenantId)];
     
     // Apply role-based filtering
     // Drivers only see deliveries assigned to them
@@ -2197,11 +2227,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getPaymentsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Payment>> {
+  async getPaymentsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Payment>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, dateFrom, dateTo, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.payments.tenantId, tenantId)];
     
     // Role-based filtering: Sales and Driver roles don't have access to payments
     if (userRole === "sales" || userRole === "driver" || userRole === "client") {
@@ -2267,11 +2298,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getRecurringInvoicesPaginated(query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>> {
+  async getRecurringInvoicesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<RecurringInvoice>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, clientId, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.recurringInvoices.tenantId, tenantId)];
     
     // Role-based filtering: Driver and Client roles don't have access to recurring invoices
     if (userRole === "driver" || userRole === "client") {
@@ -2282,7 +2314,7 @@ export class DatabaseStorage implements IStorage {
     }
     if (clientId) conditions.push(eq(schema.recurringInvoices.clientId, clientId));
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const whereClause = and(...conditions);
 
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)` })
@@ -2337,11 +2369,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getItemsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Item>> {
+  async getItemsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Item>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.items.tenantId, tenantId)];
     
     // Role-based filtering: Driver and Client roles don't have access to items
     if (userRole === "driver" || userRole === "client") {
@@ -2390,11 +2423,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getExpensesPaginated(query: PaginationQuery): Promise<PaginatedResponse<Expense>> {
+  async getExpensesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Expense>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, dateFrom, dateTo, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.expenses.tenantId, tenantId)];
     
     // Role-based filtering: Sales, Driver, and Client roles don't have access to expenses
     if (userRole === "sales" || userRole === "driver" || userRole === "client") {
@@ -2415,7 +2449,7 @@ export class DatabaseStorage implements IStorage {
       );
     }
 
-    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+    const whereClause = and(...conditions);
 
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)` })
@@ -2449,11 +2483,12 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getClientsPaginated(query: PaginationQuery): Promise<PaginatedResponse<Client>> {
+  async getClientsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Client>> {
+    const tenantId = requireTenant(ctx);
     const { page, perPage, sortBy, sortDirection, search, userId, userRole } = query;
     const offset = (page - 1) * perPage;
 
-    const conditions: any[] = [];
+    const conditions: any[] = [eq(schema.clients.tenantId, tenantId)];
     
     // Role-based filtering: Driver and Client roles don't have access to clients
     if (userRole === "driver" || userRole === "client") {
@@ -2706,39 +2741,57 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Bulk Operations
-  async bulkDeleteInvoices(ids: string[]): Promise<number> {
+  async bulkDeleteInvoices(ctx: RLSContext, ids: string[]): Promise<number> {
+    const tenantId = requireTenant(ctx);
     if (ids.length === 0) return 0;
-    const result = await db.delete(schema.invoices).where(inArray(schema.invoices.id, ids)).returning();
+    const result = await db.delete(schema.invoices)
+      .where(and(inArray(schema.invoices.id, ids), eq(schema.invoices.tenantId, tenantId)))
+      .returning();
     return result.length;
   }
 
-  async bulkDeleteEstimates(ids: string[]): Promise<number> {
+  async bulkDeleteEstimates(ctx: RLSContext, ids: string[]): Promise<number> {
+    const tenantId = requireTenant(ctx);
     if (ids.length === 0) return 0;
-    const result = await db.delete(schema.estimates).where(inArray(schema.estimates.id, ids)).returning();
+    const result = await db.delete(schema.estimates)
+      .where(and(inArray(schema.estimates.id, ids), eq(schema.estimates.tenantId, tenantId)))
+      .returning();
     return result.length;
   }
 
-  async bulkDeletePayments(ids: string[]): Promise<number> {
+  async bulkDeletePayments(ctx: RLSContext, ids: string[]): Promise<number> {
+    const tenantId = requireTenant(ctx);
     if (ids.length === 0) return 0;
-    const result = await db.delete(schema.payments).where(inArray(schema.payments.id, ids)).returning();
+    const result = await db.delete(schema.payments)
+      .where(and(inArray(schema.payments.id, ids), eq(schema.payments.tenantId, tenantId)))
+      .returning();
     return result.length;
   }
 
-  async bulkDeleteRecurringInvoices(ids: string[]): Promise<number> {
+  async bulkDeleteRecurringInvoices(ctx: RLSContext, ids: string[]): Promise<number> {
+    const tenantId = requireTenant(ctx);
     if (ids.length === 0) return 0;
-    const result = await db.delete(schema.recurringInvoices).where(inArray(schema.recurringInvoices.id, ids)).returning();
+    const result = await db.delete(schema.recurringInvoices)
+      .where(and(inArray(schema.recurringInvoices.id, ids), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
     return result.length;
   }
 
-  async bulkDeleteDeliveryNotes(ids: string[]): Promise<number> {
+  async bulkDeleteDeliveryNotes(ctx: RLSContext, ids: string[]): Promise<number> {
+    const tenantId = requireTenant(ctx);
     if (ids.length === 0) return 0;
-    const result = await db.delete(schema.deliveryNotes).where(inArray(schema.deliveryNotes.id, ids)).returning();
+    const result = await db.delete(schema.deliveryNotes)
+      .where(and(inArray(schema.deliveryNotes.id, ids), eq(schema.deliveryNotes.tenantId, tenantId)))
+      .returning();
     return result.length;
   }
 
-  async bulkDeleteExpenses(ids: string[]): Promise<number> {
+  async bulkDeleteExpenses(ctx: RLSContext, ids: string[]): Promise<number> {
+    const tenantId = requireTenant(ctx);
     if (ids.length === 0) return 0;
-    const result = await db.delete(schema.expenses).where(inArray(schema.expenses.id, ids)).returning();
+    const result = await db.delete(schema.expenses)
+      .where(and(inArray(schema.expenses.id, ids), eq(schema.expenses.tenantId, tenantId)))
+      .returning();
     return result.length;
   }
 

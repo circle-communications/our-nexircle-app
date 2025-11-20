@@ -748,6 +748,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated clients endpoint with RBAC
   app.get("/api/clients/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access - clients should be accessible to most roles except driver and client
@@ -761,7 +762,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getClientsPaginated(query);
+      const result = await storage.getClientsPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -774,6 +775,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export clients endpoint
   app.get("/api/clients/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       if (role === "driver" || role === "client") {
@@ -789,7 +791,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getClientsPaginated(query);
+      const result = await storage.getClientsPaginated(ctx, query);
       
       const columns: ExportColumn[] = [
         { id: 'name', title: 'Client Name' },
@@ -918,6 +920,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated items endpoint with RBAC
   app.get("/api/items/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -931,7 +934,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getItemsPaginated(query);
+      const result = await storage.getItemsPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -944,6 +947,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export items endpoint
   app.get("/api/items/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       if (!hasModuleAccess(role, "items")) {
@@ -959,7 +963,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getItemsPaginated(query);
+      const result = await storage.getItemsPaginated(ctx, query);
       
       const columns: ExportColumn[] = [
         { id: 'name', title: 'Item Name' },
@@ -1072,6 +1076,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated invoices endpoint with RBAC
   app.get("/api/invoices/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -1085,7 +1090,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getInvoicesPaginated(query);
+      const result = await storage.getInvoicesPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1098,6 +1103,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export invoices endpoint
   app.get("/api/invoices/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       if (!hasModuleAccess(role, "invoices")) {
@@ -1113,7 +1119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getInvoicesPaginated(query);
+      const result = await storage.getInvoicesPaginated(ctx, query);
       
       const columns: ExportColumn[] = [
         { id: 'invoiceNumber', title: 'Invoice #' },
@@ -1351,6 +1357,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated estimates endpoint with RBAC
   app.get("/api/estimates/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -1364,7 +1371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getEstimatesPaginated(query);
+      const result = await storage.getEstimatesPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1377,13 +1384,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export estimates endpoint
   app.get("/api/estimates/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       if (!hasModuleAccess(role, "estimates")) {
         return res.status(403).json({ error: "Access denied to estimates module" });
       }
       const format = (req.query.format as string) || 'csv';
       const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
-      const result = await storage.getEstimatesPaginated(query);
+      const result = await storage.getEstimatesPaginated(ctx, query);
       const columns: ExportColumn[] = [
         { id: 'estimateNumber', title: 'Estimate #' },
         { id: 'clientName', title: 'Client' },
@@ -1639,6 +1647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated payments endpoint with RBAC
   app.get("/api/payments/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -1652,7 +1661,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getPaymentsPaginated(query);
+      const result = await storage.getPaymentsPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1665,11 +1674,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export payments endpoint
   app.get("/api/payments/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       if (!hasModuleAccess(role, "payments")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
       const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
-      const result = await storage.getPaymentsPaginated(query);
+      const result = await storage.getPaymentsPaginated(ctx, query);
       const columns: ExportColumn[] = [
         { id: 'invoiceNumber', title: 'Invoice #' },
         { id: 'clientName', title: 'Client' },
@@ -1845,9 +1855,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/expenses", async (req, res) => {
+  app.get("/api/expenses", requireAuth, async (req, res) => {
     try {
-      const expenses = await storage.getAllExpenses();
+      const ctx = createRLSContext(req.user);
+      const expenses = await storage.getAllExpenses(ctx);
       res.json(expenses);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch expenses" });
@@ -1857,6 +1868,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated expenses endpoint with RBAC
   app.get("/api/expenses/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -1870,7 +1882,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getExpensesPaginated(query);
+      const result = await storage.getExpensesPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1883,11 +1895,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export expenses endpoint
   app.get("/api/expenses/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       if (!hasModuleAccess(role, "expenses")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
       const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
-      const result = await storage.getExpensesPaginated(query);
+      const result = await storage.getExpensesPaginated(ctx, query);
       const columns: ExportColumn[] = [
         { id: 'category', title: 'Category' },
         { id: 'vendor', title: 'Vendor' },
@@ -1905,18 +1918,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/expenses/stats", async (req, res) => {
+  app.get("/api/expenses/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getExpenseStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getExpenseStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch expense stats" });
     }
   });
 
-  app.get("/api/expenses/:id", async (req, res) => {
+  app.get("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
-      const expense = await storage.getExpense(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const expense = await storage.getExpense(ctx, req.params.id);
       if (!expense) {
         return res.status(404).json({ error: "Expense not found" });
       }
@@ -1927,9 +1942,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Download individual expense as PDF
-  app.get("/api/expenses/:id/pdf", async (req, res) => {
+  app.get("/api/expenses/:id/pdf", requireAuth, async (req, res) => {
     try {
-      const expense = await storage.getExpense(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const expense = await storage.getExpense(ctx, req.params.id);
       if (!expense) {
         return res.status(404).json({ error: "Expense not found" });
       }
@@ -1967,10 +1983,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/expenses", async (req, res) => {
+  app.post("/api/expenses", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertExpenseSchema.parse(req.body);
-      const expense = await storage.createExpense(validatedData);
+      const expense = await storage.createExpense(ctx, validatedData);
       res.status(201).json(expense);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1980,10 +1997,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/expenses/:id", async (req, res) => {
+  app.put("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertExpenseSchema.partial().parse(req.body);
-      const expense = await storage.updateExpense(req.params.id, validatedData);
+      const expense = await storage.updateExpense(ctx, req.params.id, validatedData);
       if (!expense) {
         return res.status(404).json({ error: "Expense not found" });
       }
@@ -1996,9 +2014,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/expenses/:id", async (req, res) => {
+  app.delete("/api/expenses/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteExpense(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteExpense(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Expense not found" });
       }
@@ -2114,13 +2133,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/recurring-invoices/bulk-delete", async (req, res) => {
+  app.post("/api/recurring-invoices/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
       }
-      const deletedCount = await storage.bulkDeleteRecurringInvoices(ids);
+      const deletedCount = await storage.bulkDeleteRecurringInvoices(ctx, ids);
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete recurring invoices" });
@@ -2140,24 +2160,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/expenses/bulk-delete", async (req, res) => {
+  app.post("/api/expenses/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
       }
-      const deletedCount = await storage.bulkDeleteExpenses(ids);
+      const deletedCount = await storage.bulkDeleteExpenses(ctx, ids);
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete expenses" });
     }
   });
 
-  app.get("/api/dashboard/stats", async (req, res) => {
+  app.get("/api/dashboard/stats", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const [invoiceStats, expenseStats] = await Promise.all([
-        storage.getInvoiceStats(),
-        storage.getExpenseStats()
+        storage.getInvoiceStats(ctx),
+        storage.getExpenseStats(ctx)
       ]);
 
       res.json({
@@ -2169,13 +2191,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/analytics", async (req, res) => {
+  app.get("/api/reports/analytics", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const [invoiceStats, expenseStats, revenueByClient, expensesByCategory] = await Promise.all([
-        storage.getInvoiceStats(),
-        storage.getExpenseStats(),
-        storage.getRevenueByClient(),
-        storage.getExpensesByCategory()
+        storage.getInvoiceStats(ctx),
+        storage.getExpenseStats(ctx),
+        storage.getRevenueByClient(ctx),
+        storage.getExpensesByCategory(ctx)
       ]);
 
       const totalRevenue = parseFloat(invoiceStats.totalRevenue);
@@ -2772,9 +2795,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/recurring-invoices", async (req, res) => {
+  app.get("/api/recurring-invoices", requireAuth, async (req, res) => {
     try {
-      const recurringInvoices = await storage.getAllRecurringInvoices();
+      const ctx = createRLSContext(req.user);
+      const recurringInvoices = await storage.getAllRecurringInvoices(ctx);
       res.json(recurringInvoices);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch recurring invoices" });
@@ -2784,6 +2808,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated recurring invoices endpoint with RBAC
   app.get("/api/recurring-invoices/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -2797,7 +2822,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getRecurringInvoicesPaginated(query);
+      const result = await storage.getRecurringInvoicesPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -2810,11 +2835,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export recurring invoices endpoint
   app.get("/api/recurring-invoices/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       if (!hasModuleAccess(role, "recurring-invoices")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
       const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
-      const result = await storage.getRecurringInvoicesPaginated(query);
+      const result = await storage.getRecurringInvoicesPaginated(ctx, query);
       const columns: ExportColumn[] = [
         { id: 'clientName', title: 'Client' },
         { id: 'frequency', title: 'Frequency' },
@@ -2833,8 +2859,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create recurring invoice with items
-  app.post("/api/recurring-invoices", async (req, res) => {
+  app.post("/api/recurring-invoices", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { items, ...recurringInvoiceData } = req.body;
       const validatedRecurringInvoice = insertRecurringInvoiceSchema.parse(recurringInvoiceData);
       
@@ -2846,7 +2873,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const requestItemSchema = insertRecurringInvoiceItemSchema.omit({ recurringInvoiceId: true });
       const validatedItems = z.array(requestItemSchema).min(1).parse(items);
 
-      const recurringInvoice = await storage.createRecurringInvoice(validatedRecurringInvoice, validatedItems);
+      const recurringInvoice = await storage.createRecurringInvoice(ctx, validatedRecurringInvoice, validatedItems);
       res.json(recurringInvoice);
     } catch (error) {
       console.error("Error creating recurring invoice:", error);
@@ -2858,10 +2885,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update recurring invoice
-  app.put("/api/recurring-invoices/:id", async (req, res) => {
+  app.put("/api/recurring-invoices/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validated = insertRecurringInvoiceSchema.partial().parse(req.body);
-      const recurringInvoice = await storage.updateRecurringInvoice(req.params.id, validated);
+      const recurringInvoice = await storage.updateRecurringInvoice(ctx, req.params.id, validated);
       if (!recurringInvoice) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
@@ -2875,9 +2903,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete recurring invoice
-  app.delete("/api/recurring-invoices/:id", async (req, res) => {
+  app.delete("/api/recurring-invoices/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteRecurringInvoice(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteRecurringInvoice(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
@@ -2887,18 +2916,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/recurring-invoices/stats", async (req, res) => {
+  app.get("/api/recurring-invoices/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getRecurringInvoiceStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getRecurringInvoiceStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch recurring invoice stats" });
     }
   });
 
-  app.get("/api/recurring-invoices/:id", async (req, res) => {
+  app.get("/api/recurring-invoices/:id", requireAuth, async (req, res) => {
     try {
-      const result = await storage.getRecurringInvoiceWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const result = await storage.getRecurringInvoiceWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
@@ -2906,7 +2937,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Fetch related client
       let client = null;
       if (result.recurringInvoice.clientId) {
-        client = await storage.getClient(result.recurringInvoice.clientId);
+        client = await storage.getClient(ctx, result.recurringInvoice.clientId);
       }
 
       res.json({ recurringInvoice: result.recurringInvoice, items: result.items, client });
@@ -2916,14 +2947,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Download individual recurring invoice as PDF
-  app.get("/api/recurring-invoices/:id/pdf", async (req, res) => {
+  app.get("/api/recurring-invoices/:id/pdf", requireAuth, async (req, res) => {
     try {
-      const recurringInvoice = await storage.getRecurringInvoice(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const recurringInvoice = await storage.getRecurringInvoice(ctx, req.params.id);
       if (!recurringInvoice) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
 
-      const client = recurringInvoice.clientId ? await storage.getClient(recurringInvoice.clientId) : null;
+      const client = recurringInvoice.clientId ? await storage.getClient(ctx, recurringInvoice.clientId) : null;
 
       const columns: ExportColumn[] = [
         { id: 'label', title: 'Field' },
@@ -2973,6 +3005,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Paginated delivery notes endpoint with RBAC
   app.get("/api/delivery-notes/paginated", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
@@ -2986,7 +3019,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userRole: role,
       });
       
-      const result = await storage.getDeliveryNotesPaginated(query);
+      const result = await storage.getDeliveryNotesPaginated(ctx, query);
       res.json(result);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -2999,11 +3032,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export delivery notes endpoint
   app.get("/api/delivery-notes/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { userId, role } = req.user;
       if (!hasModuleAccess(role, "delivery-notes")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
       const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
-      const result = await storage.getDeliveryNotesPaginated(query);
+      const result = await storage.getDeliveryNotesPaginated(ctx, query);
       const columns: ExportColumn[] = [
         { id: 'deliveryNoteNumber', title: 'Delivery #' },
         { id: 'clientName', title: 'Client' },
@@ -4235,9 +4269,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate Expense PDF
-  app.post("/api/expenses/:id/generate-pdf", async (req, res) => {
+  app.post("/api/expenses/:id/generate-pdf", requireAuth, async (req, res) => {
     try {
-      const expense = await storage.getExpense(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const expense = await storage.getExpense(ctx, req.params.id);
       if (!expense) {
         return res.status(404).json({ error: "Expense not found" });
       }
