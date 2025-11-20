@@ -134,21 +134,21 @@ export class TenantProvisioningService {
       // Step 1: Create tenant
       const tenantData: InsertTenant = {
         name: data.companyName,
+        slug: data.subdomain.toLowerCase(), // slug is required and unique
         subdomain: data.subdomain.toLowerCase(),
         email: data.adminEmail,
         phone: data.phone,
         address: data.address,
-        website: data.website,
         
         // Trial period (15 days)
-        subscriptionTier: "trial",
-        subscriptionStatus: "active",
+        status: "trial", // Tenant status enum: trial, active, suspended, cancelled, expired
         trialEndsAt: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
         
-        // Defaults
-        status: "active",
+        // Defaults for trial tier
         maxUsers: 5, // Trial limit
-        isActive: true,
+        maxClients: 100,
+        maxInvoicesPerMonth: 50,
+        storageLimit: 1000, // 1GB
       };
 
       const tenant = await storage.createTenant(tenantData);

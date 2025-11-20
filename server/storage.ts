@@ -2,6 +2,7 @@ import { eq, desc, asc, and, or, gte, lte, sql, inArray } from "drizzle-orm";
 import { db } from "./db";
 import * as schema from "@shared/schema";
 import type {
+  Tenant, InsertTenant,
   User, InsertUser,
   Client, InsertClient,
   Item, InsertItem,
@@ -37,10 +38,22 @@ import type {
 import type { PaginationQuery } from "./services/pagination";
 
 export interface IStorage {
+  // Tenant operations
+  getAllTenants(): Promise<Tenant[]>;
+  getTenant(id: string): Promise<Tenant | undefined>;
+  getTenantBySubdomain(subdomain: string): Promise<Tenant | undefined>;
+  createTenant(tenant: InsertTenant): Promise<Tenant>;
+  updateTenant(id: string, tenant: Partial<InsertTenant>): Promise<Tenant | undefined>;
+  deleteTenant(id: string): Promise<boolean>;
+
+  // User operations
+  getAllUsers(): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByGoogleId(googleId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
 
   getAllClients(): Promise<Client[]>;
@@ -356,8 +369,54 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // ========== TENANT OPERATIONS ==========
+
+  async getAllTenants(): Promise<Tenant[]> {
+    return await db.select().from(schema.tenants).orderBy(desc(schema.tenants.createdAt));
+  }
+
+  async getTenant(id: string): Promise<Tenant | undefined> {
+    const result = await db.select().from(schema.tenants).where(eq(schema.tenants.id, id));
+    return result[0];
+  }
+
+  async getTenantBySubdomain(subdomain: string): Promise<Tenant | undefined> {
+    const result = await db.select().from(schema.tenants).where(eq(schema.tenants.subdomain, subdomain));
+    return result[0];
+  }
+
+  async createTenant(tenant: InsertTenant): Promise<Tenant> {
+    const result = await db.insert(schema.tenants).values(tenant).returning();
+    return result[0];
+  }
+
+  async updateTenant(id: string, tenant: Partial<InsertTenant>): Promise<Tenant | undefined> {
+    const result = await db
+      .update(schema.tenants)
+      .set({ ...tenant, updatedAt: new Date() })
+      .where(eq(schema.tenants.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteTenant(id: string): Promise<boolean> {
+    const result = await db.delete(schema.tenants).where(eq(schema.tenants.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // ========== USER OPERATIONS ==========
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(schema.users);
+  }
+
   async getUser(id: string): Promise<User | undefined> {
     const result = await db.select().from(schema.users).where(eq(schema.users.id, id));
+    return result[0];
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.select().from(schema.users).where(eq(schema.users.email, email));
     return result[0];
   }
 
@@ -379,6 +438,26 @@ export class DatabaseStorage implements IStorage {
     const result = await db.insert(schema.users).values(insertUser).returning();
     return result[0];
   }
+
+  async updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined> {
+    // Security: Prevent direct password updates through this method
+    // Passwords should only be updated through dedicated password change methods with hashing
+    const { password, ...updateData } = user;
+    
+    if (Object.keys(updateData).length === 0) {
+      // If only password was provided, return the existing user without update
+      return this.getUser(id);
+    }
+    
+    const result = await db
+      .update(schema.users)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(schema.users.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ========== CLIENT OPERATIONS ==========
 
   async getAllClients(): Promise<Client[]> {
     return await db.select().from(schema.clients).orderBy(desc(schema.clients.createdAt));
@@ -2371,29 +2450,6 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return result[0];
-  }
-
-  // User Management
-  async getUserByEmail(email: string): Promise<User | undefined> {
-    const result = await db.select().from(schema.users).where(eq(schema.users.email, email));
-    return result[0];
-  }
-
-  async updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined> {
-    const result = await db
-      .update(schema.users)
-      .set({ ...user, updatedAt: new Date() })
-      .where(eq(schema.users.id, id))
-      .returning();
-    return result[0];
-  }
-
-  async deleteUser(id: string): Promise<boolean> {
-    const result = await db
-      .delete(schema.users)
-      .where(eq(schema.users.id, id))
-      .returning();
-    return result.length > 0;
   }
 
   // Audit Log
