@@ -735,9 +735,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/clients", async (req, res) => {
+  app.get("/api/clients", requireAuth, async (req, res) => {
     try {
-      const clients = await storage.getAllClients();
+      const ctx = createRLSContext(req.user);
+      const clients = await storage.getAllClients(ctx);
       res.json(clients);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch clients" });
@@ -824,18 +825,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/clients/stats", async (req, res) => {
+  app.get("/api/clients/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getClientStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getClientStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch client stats" });
     }
   });
 
-  app.get("/api/clients/:id/ledger", async (req, res) => {
+  app.get("/api/clients/:id/ledger", requireAuth, async (req, res) => {
     try {
-      const ledger = await storage.getClientLedger(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const ledger = await storage.getClientLedger(ctx, req.params.id);
       res.json(ledger);
     } catch (error) {
       if (error instanceof Error && error.message === "Client not found") {
@@ -845,9 +848,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/clients/:id", async (req, res) => {
+  app.get("/api/clients/:id", requireAuth, async (req, res) => {
     try {
-      const client = await storage.getClient(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const client = await storage.getClient(ctx, req.params.id);
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }
@@ -857,10 +861,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/clients", async (req, res) => {
+  app.post("/api/clients", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertClientSchema.parse(req.body);
-      const client = await storage.createClient(validatedData);
+      const client = await storage.createClient(ctx, validatedData);
       res.status(201).json(client);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -870,10 +875,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/clients/:id", async (req, res) => {
+  app.put("/api/clients/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertClientSchema.partial().parse(req.body);
-      const client = await storage.updateClient(req.params.id, validatedData);
+      const client = await storage.updateClient(ctx, req.params.id, validatedData);
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }
@@ -886,9 +892,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/clients/:id", async (req, res) => {
+  app.delete("/api/clients/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteClient(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteClient(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Client not found" });
       }
@@ -898,9 +905,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/items", async (req, res) => {
+  app.get("/api/items", requireAuth, async (req, res) => {
     try {
-      const items = await storage.getAllItems();
+      const ctx = createRLSContext(req.user);
+      const items = await storage.getAllItems(ctx);
       res.json(items);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch items" });
@@ -984,18 +992,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/items/stats", async (req, res) => {
+  app.get("/api/items/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getItemStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getItemStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch item stats" });
     }
   });
 
-  app.get("/api/items/:id", async (req, res) => {
+  app.get("/api/items/:id", requireAuth, async (req, res) => {
     try {
-      const item = await storage.getItem(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const item = await storage.getItem(ctx, req.params.id);
       if (!item) {
         return res.status(404).json({ error: "Item not found" });
       }
@@ -1005,10 +1015,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/items", async (req, res) => {
+  app.post("/api/items", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertItemSchema.parse(req.body);
-      const item = await storage.createItem(validatedData);
+      const item = await storage.createItem(ctx, validatedData);
       res.status(201).json(item);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1018,10 +1029,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/items/:id", async (req, res) => {
+  app.put("/api/items/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertItemSchema.partial().parse(req.body);
-      const item = await storage.updateItem(req.params.id, validatedData);
+      const item = await storage.updateItem(ctx, req.params.id, validatedData);
       if (!item) {
         return res.status(404).json({ error: "Item not found" });
       }
@@ -1034,9 +1046,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/items/:id", async (req, res) => {
+  app.delete("/api/items/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteItem(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteItem(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Item not found" });
       }
@@ -1046,9 +1059,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/invoices", async (req, res) => {
+  app.get("/api/invoices", requireAuth, async (req, res) => {
     try {
-      const invoices = await storage.getAllInvoices();
+      const ctx = createRLSContext(req.user);
+      const invoices = await storage.getAllInvoices(ctx);
       res.json(invoices);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch invoices" });
@@ -1132,18 +1146,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/invoices/stats", async (req, res) => {
+  app.get("/api/invoices/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getInvoiceStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getInvoiceStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch invoice stats" });
     }
   });
 
-  app.get("/api/invoices/:id", async (req, res) => {
+  app.get("/api/invoices/:id", requireAuth, async (req, res) => {
     try {
-      const invoiceWithItems = await storage.getInvoiceWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const invoiceWithItems = await storage.getInvoiceWithItems(ctx, req.params.id);
       if (!invoiceWithItems) {
         return res.status(404).json({ error: "Invoice not found" });
       }
@@ -1154,15 +1170,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Download individual invoice as PDF
-  app.get("/api/invoices/:id/pdf", async (req, res) => {
+  app.get("/api/invoices/:id/pdf", requireAuth, async (req, res) => {
     try {
-      const invoiceWithItems = await storage.getInvoiceWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const invoiceWithItems = await storage.getInvoiceWithItems(ctx, req.params.id);
       if (!invoiceWithItems) {
         return res.status(404).json({ error: "Invoice not found" });
       }
 
       const { invoice, items } = invoiceWithItems;
-      const client = invoice.clientId ? await storage.getClient(invoice.clientId) : null;
+      const client = invoice.clientId ? await storage.getClient(ctx, invoice.clientId) : null;
       
       const columns: ExportColumn[] = [
         { id: 'itemName', title: 'Item' },
@@ -1201,8 +1218,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/invoices", async (req, res) => {
+  app.post("/api/invoices", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { items, ...invoiceData } = req.body;
       const validatedInvoice = insertInvoiceSchema.parse(invoiceData);
       
@@ -1210,11 +1228,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invoice must have at least one item" });
       }
 
-      const invoice = await storage.createInvoice(validatedInvoice, items);
+      const invoice = await storage.createInvoice(ctx, validatedInvoice, items);
       
       // Send automated email if email integration is enabled
       try {
-        const client = await storage.getClient(invoice.clientId);
+        const client = await storage.getClient(ctx, invoice.clientId);
         if (client && client.email) {
           const emailIntegrations = await getEnabledEmailIntegrations();
           const enrichedInvoice = { ...invoice, clientName: client.name };
@@ -1273,10 +1291,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/invoices/:id", async (req, res) => {
+  app.put("/api/invoices/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertInvoiceSchema.partial().parse(req.body);
-      const invoice = await storage.updateInvoice(req.params.id, validatedData);
+      const invoice = await storage.updateInvoice(ctx, req.params.id, validatedData);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
@@ -1289,10 +1308,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/invoices/:id", async (req, res) => {
+  app.patch("/api/invoices/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertInvoiceSchema.partial().parse(req.body);
-      const invoice = await storage.updateInvoice(req.params.id, validatedData);
+      const invoice = await storage.updateInvoice(ctx, req.params.id, validatedData);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
@@ -1305,9 +1325,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/invoices/:id", async (req, res) => {
+  app.delete("/api/invoices/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteInvoice(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteInvoice(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Invoice not found" });
       }
@@ -1317,9 +1338,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/estimates", async (req, res) => {
+  app.get("/api/estimates", requireAuth, async (req, res) => {
     try {
-      const estimates = await storage.getAllEstimates();
+      const ctx = createRLSContext(req.user);
+      const estimates = await storage.getAllEstimates(ctx);
       res.json(estimates);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch estimates" });
@@ -1381,18 +1403,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/estimates/stats", async (req, res) => {
+  app.get("/api/estimates/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getEstimateStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getEstimateStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch estimate stats" });
     }
   });
 
-  app.get("/api/estimates/:id", async (req, res) => {
+  app.get("/api/estimates/:id", requireAuth, async (req, res) => {
     try {
-      const estimateWithItems = await storage.getEstimateWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const estimateWithItems = await storage.getEstimateWithItems(ctx, req.params.id);
       if (!estimateWithItems) {
         return res.status(404).json({ error: "Estimate not found" });
       }
@@ -1403,15 +1427,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Download individual estimate as PDF
-  app.get("/api/estimates/:id/pdf", async (req, res) => {
+  app.get("/api/estimates/:id/pdf", requireAuth, async (req, res) => {
     try {
-      const estimateWithItems = await storage.getEstimateWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const estimateWithItems = await storage.getEstimateWithItems(ctx, req.params.id);
       if (!estimateWithItems) {
         return res.status(404).json({ error: "Estimate not found" });
       }
 
       const { estimate, items } = estimateWithItems;
-      const client = estimate.clientId ? await storage.getClient(estimate.clientId) : null;
+      const client = estimate.clientId ? await storage.getClient(ctx, estimate.clientId) : null;
       
       const columns: ExportColumn[] = [
         { id: 'itemName', title: 'Item' },
@@ -1446,8 +1471,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/estimates", async (req, res) => {
+  app.post("/api/estimates", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { items, ...estimateData } = req.body;
       const validatedEstimate = insertEstimateSchema.parse(estimateData);
       
@@ -1455,11 +1481,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Estimate must have at least one item" });
       }
 
-      const estimate = await storage.createEstimate(validatedEstimate, items);
+      const estimate = await storage.createEstimate(ctx, validatedEstimate, items);
       
       // Send automated email if email integration is enabled
       try {
-        const client = await storage.getClient(estimate.clientId);
+        const client = await storage.getClient(ctx, estimate.clientId);
         if (client && client.email) {
           const emailIntegrations = await getEnabledEmailIntegrations();
           const enrichedEstimate = { ...estimate, clientName: client.name };
@@ -1518,10 +1544,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/estimates/:id", async (req, res) => {
+  app.put("/api/estimates/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertEstimateSchema.partial().parse(req.body);
-      const estimate = await storage.updateEstimate(req.params.id, validatedData);
+      const estimate = await storage.updateEstimate(ctx, req.params.id, validatedData);
       if (!estimate) {
         return res.status(404).json({ error: "Estimate not found" });
       }
@@ -1534,10 +1561,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/estimates/:id", async (req, res) => {
+  app.patch("/api/estimates/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertEstimateSchema.partial().parse(req.body);
-      const estimate = await storage.updateEstimate(req.params.id, validatedData);
+      const estimate = await storage.updateEstimate(ctx, req.params.id, validatedData);
       if (!estimate) {
         return res.status(404).json({ error: "Estimate not found" });
       }
@@ -1550,9 +1578,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/estimates/:id", async (req, res) => {
+  app.delete("/api/estimates/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteEstimate(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteEstimate(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Estimate not found" });
       }
@@ -1562,8 +1591,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/estimates/:id/convert", async (req, res) => {
+  app.post("/api/estimates/:id/convert", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { invoiceData, invoiceItems } = req.body;
       console.log('Convert estimate - invoiceData:', JSON.stringify(invoiceData, null, 2));
       console.log('Convert estimate - invoiceItems:', JSON.stringify(invoiceItems, null, 2));
@@ -1574,7 +1604,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invoice must have at least one item" });
       }
 
-      const invoice = await storage.convertEstimateToInvoice(req.params.id, validatedInvoice, invoiceItems);
+      const invoice = await storage.convertEstimateToInvoice(ctx, req.params.id, validatedInvoice, invoiceItems);
       res.status(201).json(invoice);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -1586,18 +1616,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/payments", async (req, res) => {
+  app.get("/api/payments", requireAuth, async (req, res) => {
     try {
-      const payments = await storage.getAllPayments();
+      const ctx = createRLSContext(req.user);
+      const payments = await storage.getAllPayments(ctx);
       res.json(payments);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payments" });
     }
   });
 
-  app.get("/api/partial-payments", async (req, res) => {
+  app.get("/api/partial-payments", requireAuth, async (req, res) => {
     try {
-      const partialPayments = await storage.getPartialPayments();
+      const ctx = createRLSContext(req.user);
+      const partialPayments = await storage.getPartialPayments(ctx);
       res.json(partialPayments);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch partial payments" });
@@ -1656,21 +1688,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/invoices/:id/payments", async (req, res) => {
+  app.get("/api/invoices/:id/payments", requireAuth, async (req, res) => {
     try {
-      const payments = await storage.getPaymentsByInvoice(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const payments = await storage.getPaymentsByInvoice(ctx, req.params.id);
       res.json(payments);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payments" });
     }
   });
 
-  app.post("/api/payments", async (req, res) => {
+  app.post("/api/payments", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const validatedData = insertPaymentSchema.parse(req.body);
       
       // Get the invoice to validate payment amount
-      const invoice = await storage.getInvoice(validatedData.invoiceId);
+      const invoice = await storage.getInvoice(ctx, validatedData.invoiceId);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
@@ -1688,10 +1722,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Create the payment
-      const payment = await storage.createPayment(validatedData);
+      const payment = await storage.createPayment(ctx, validatedData);
       
       // Update invoice payment status
-      await storage.updateInvoicePaymentStatus(validatedData.invoiceId);
+      await storage.updateInvoicePaymentStatus(ctx, validatedData.invoiceId);
       
       res.status(201).json(payment);
     } catch (error) {
@@ -1702,9 +1736,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/payments/stats", async (req, res) => {
+  app.get("/api/payments/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getPaymentStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getPaymentStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payment stats" });
@@ -1712,9 +1747,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get individual payment
-  app.get("/api/payments/:id", async (req, res) => {
+  app.get("/api/payments/:id", requireAuth, async (req, res) => {
     try {
-      const payment = await storage.getPayment(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const payment = await storage.getPayment(ctx, req.params.id);
       if (!payment) {
         return res.status(404).json({ error: "Payment not found" });
       }
@@ -1724,9 +1760,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let client = null;
 
       if (payment.invoiceId) {
-        invoice = await storage.getInvoice(payment.invoiceId);
+        invoice = await storage.getInvoice(ctx, payment.invoiceId);
         if (invoice && invoice.clientId) {
-          client = await storage.getClient(invoice.clientId);
+          client = await storage.getClient(ctx, invoice.clientId);
         }
       }
 
@@ -1737,9 +1773,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Download individual payment as PDF
-  app.get("/api/payments/:id/pdf", async (req, res) => {
+  app.get("/api/payments/:id/pdf", requireAuth, async (req, res) => {
     try {
-      const payment = await storage.getPayment(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const payment = await storage.getPayment(ctx, req.params.id);
       if (!payment) {
         return res.status(404).json({ error: "Payment not found" });
       }
@@ -1749,9 +1786,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let client = null;
       
       if (payment.invoiceId) {
-        invoice = await storage.getInvoice(payment.invoiceId);
+        invoice = await storage.getInvoice(ctx, payment.invoiceId);
         if (invoice && invoice.clientId) {
-          client = await storage.getClient(invoice.clientId);
+          client = await storage.getClient(ctx, invoice.clientId);
         }
       }
 
@@ -1795,9 +1832,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/payments/:id", async (req, res) => {
+  app.delete("/api/payments/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deletePayment(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deletePayment(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Payment not found" });
       }
@@ -2034,39 +2072,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Bulk Delete Endpoints
-  app.post("/api/invoices/bulk-delete", async (req, res) => {
+  app.post("/api/invoices/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
       }
-      const deletedCount = await storage.bulkDeleteInvoices(ids);
+      const deletedCount = await storage.bulkDeleteInvoices(ctx, ids);
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete invoices" });
     }
   });
 
-  app.post("/api/estimates/bulk-delete", async (req, res) => {
+  app.post("/api/estimates/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
       }
-      const deletedCount = await storage.bulkDeleteEstimates(ids);
+      const deletedCount = await storage.bulkDeleteEstimates(ctx, ids);
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete estimates" });
     }
   });
 
-  app.post("/api/payments/bulk-delete", async (req, res) => {
+  app.post("/api/payments/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
       }
-      const deletedCount = await storage.bulkDeletePayments(ids);
+      const deletedCount = await storage.bulkDeletePayments(ctx, ids);
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete payments" });
@@ -3306,18 +3347,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Credit Notes
-  app.get("/api/credit-notes", async (req, res) => {
+  app.get("/api/credit-notes", requireAuth, async (req, res) => {
     try {
-      const creditNotes = await storage.getAllCreditNotes();
+      const ctx = createRLSContext(req.user);
+      const creditNotes = await storage.getAllCreditNotes(ctx);
       res.json(creditNotes);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch credit notes" });
     }
   });
 
-  app.get("/api/credit-notes/paginated", async (req, res) => {
+  app.get("/api/credit-notes/paginated", requireAuth, async (req, res) => {
     try {
-      const creditNotes = await storage.getAllCreditNotes();
+      const ctx = createRLSContext(req.user);
+      const creditNotes = await storage.getAllCreditNotes(ctx);
       const page = parseInt(req.query.page as string) || 1;
       const perPage = parseInt(req.query.perPage as string) || 10;
       const search = (req.query.search as string) || "";
@@ -3354,10 +3397,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/credit-notes/export", async (req, res) => {
+  app.get("/api/credit-notes/export", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const format = (req.query.format as string) || 'csv';
-      const creditNotes = await storage.getAllCreditNotes();
+      const creditNotes = await storage.getAllCreditNotes(ctx);
       
       const columns: ExportColumn[] = [
         { id: 'creditNoteNumber', title: 'Credit Note #' },
@@ -3389,8 +3433,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/credit-notes/bulk-delete", async (req, res) => {
+  app.post("/api/credit-notes/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "No IDs provided for deletion" });
@@ -3398,7 +3443,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let deletedCount = 0;
       for (const id of ids) {
-        const success = await storage.deleteCreditNote(id);
+        const success = await storage.deleteCreditNote(ctx, id);
         if (success) deletedCount++;
       }
 
@@ -3408,18 +3453,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/credit-notes/stats", async (req, res) => {
+  app.get("/api/credit-notes/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getCreditNoteStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getCreditNoteStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch credit note stats" });
     }
   });
 
-  app.get("/api/credit-notes/:id", async (req, res) => {
+  app.get("/api/credit-notes/:id", requireAuth, async (req, res) => {
     try {
-      const creditNoteWithItems = await storage.getCreditNoteWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const creditNoteWithItems = await storage.getCreditNoteWithItems(ctx, req.params.id);
       if (!creditNoteWithItems) {
         return res.status(404).json({ error: "Credit note not found" });
       }
@@ -3429,8 +3476,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/credit-notes", async (req, res) => {
+  app.post("/api/credit-notes", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { insertCreditNoteSchema, insertCreditNoteItemSchema } = await import("@shared/schema");
       const { items, ...creditNoteData } = req.body;
       
@@ -3440,7 +3488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedCreditNote = insertCreditNoteSchema.parse(creditNoteData);
       const validatedItems = items.map((item: any) => insertCreditNoteItemSchema.parse(item));
       
-      const creditNote = await storage.createCreditNote(validatedCreditNote, validatedItems);
+      const creditNote = await storage.createCreditNote(ctx, validatedCreditNote, validatedItems);
       res.status(201).json(creditNote);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -3452,11 +3500,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/credit-notes/:id", async (req, res) => {
+  app.put("/api/credit-notes/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { insertCreditNoteSchema } = await import("@shared/schema");
       const validatedData = insertCreditNoteSchema.partial().parse(req.body);
-      const creditNote = await storage.updateCreditNote(req.params.id, validatedData);
+      const creditNote = await storage.updateCreditNote(ctx, req.params.id, validatedData);
       if (!creditNote) {
         return res.status(404).json({ error: "Credit note not found" });
       }
@@ -3469,9 +3518,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/credit-notes/:id", async (req, res) => {
+  app.delete("/api/credit-notes/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteCreditNote(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteCreditNote(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Credit note not found" });
       }
@@ -3481,9 +3531,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/credit-notes/:id/generate-pdf", async (req, res) => {
+  app.post("/api/credit-notes/:id/generate-pdf", requireAuth, async (req, res) => {
     try {
-      const creditNoteWithItems = await storage.getCreditNoteWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const creditNoteWithItems = await storage.getCreditNoteWithItems(ctx, req.params.id);
       if (!creditNoteWithItems) {
         return res.status(404).json({ error: "Credit note not found" });
       }
@@ -3988,9 +4039,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/invoices/:id/reminder-logs", async (req, res) => {
+  app.get("/api/invoices/:id/reminder-logs", requireAuth, async (req, res) => {
     try {
-      const logs = await storage.getPaymentReminderLogsByInvoice(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const logs = await storage.getPaymentReminderLogsByInvoice(ctx, req.params.id);
       res.json(logs);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch reminder logs" });
@@ -4002,14 +4054,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const pdfGenerator = pdfGeneratorModule.pdfGenerator;
 
   // Generate Invoice PDF
-  app.post("/api/invoices/:id/generate-pdf", async (req, res) => {
+  app.post("/api/invoices/:id/generate-pdf", requireAuth, async (req, res) => {
     try {
-      const invoice = await storage.getInvoice(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const invoice = await storage.getInvoice(ctx, req.params.id);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
 
-      const result = await storage.getInvoiceWithItems(req.params.id);
+      const result = await storage.getInvoiceWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Invoice details not found" });
       }
@@ -4070,14 +4123,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate Estimate PDF
-  app.post("/api/estimates/:id/generate-pdf", async (req, res) => {
+  app.post("/api/estimates/:id/generate-pdf", requireAuth, async (req, res) => {
     try {
-      const estimate = await storage.getEstimate(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const estimate = await storage.getEstimate(ctx, req.params.id);
       if (!estimate) {
         return res.status(404).json({ error: "Estimate not found" });
       }
 
-      const result = await storage.getEstimateWithItems(req.params.id);
+      const result = await storage.getEstimateWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Estimate details not found" });
       }
@@ -4134,19 +4188,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate Payment Receipt PDF
-  app.post("/api/payments/:id/generate-receipt-pdf", async (req, res) => {
+  app.post("/api/payments/:id/generate-receipt-pdf", requireAuth, async (req, res) => {
     try {
-      const payment = await storage.getPayment(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const payment = await storage.getPayment(ctx, req.params.id);
       if (!payment) {
         return res.status(404).json({ error: "Payment not found" });
       }
 
-      const invoice = await storage.getInvoice(payment.invoiceId);
+      const invoice = await storage.getInvoice(ctx, payment.invoiceId);
       if (!invoice) {
         return res.status(404).json({ error: "Invoice not found" });
       }
 
-      const client = await storage.getClient(invoice.clientId);
+      const client = await storage.getClient(ctx, invoice.clientId);
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }

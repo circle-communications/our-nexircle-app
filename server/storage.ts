@@ -63,48 +63,51 @@ export interface IStorage {
   createUserForProvisioning(user: InsertUser): Promise<User>; // Used during signup/invitation before tenant context exists
   getUserByUsernameGlobal(username: string): Promise<User | undefined>; // Used during signup validation
 
-  getAllClients(): Promise<Client[]>;
-  getClient(id: string): Promise<Client | undefined>;
-  createClient(client: InsertClient): Promise<Client>;
-  updateClient(id: string, client: Partial<InsertClient>): Promise<Client | undefined>;
-  deleteClient(id: string): Promise<boolean>;
-  getClientStats(): Promise<{
+  // Clients - Tenant-scoped CRUD
+  getAllClients(ctx: RLSContext): Promise<Client[]>;
+  getClient(ctx: RLSContext, id: string): Promise<Client | undefined>;
+  createClient(ctx: RLSContext, client: InsertClient): Promise<Client>;
+  updateClient(ctx: RLSContext, id: string, client: Partial<InsertClient>): Promise<Client | undefined>;
+  deleteClient(ctx: RLSContext, id: string): Promise<boolean>;
+  getClientStats(ctx: RLSContext): Promise<{
     total: number;
     withInvoices: number;
     totalRevenue: string;
     averageRevenue: string;
   }>;
-  getClientLedger(clientId: string): Promise<{
+  getClientLedger(ctx: RLSContext, clientId: string): Promise<{
     client: Client;
     totalInvoiced: string;
     totalPaid: string;
     outstandingBalance: string;
     invoices: Array<Invoice & { paymentHistory: Payment[] }>;
   }>;
-  getPartialPayments(): Promise<Array<Invoice & { clientName: string }>>;
+  getPartialPayments(ctx: RLSContext): Promise<Array<Invoice & { clientName: string }>>;
 
-  getAllItems(): Promise<Item[]>;
-  getItem(id: string): Promise<Item | undefined>;
-  createItem(item: InsertItem): Promise<Item>;
-  updateItem(id: string, item: Partial<InsertItem>): Promise<Item | undefined>;
-  deleteItem(id: string): Promise<boolean>;
-  getItemStats(): Promise<{
+  // Items - Tenant-scoped CRUD
+  getAllItems(ctx: RLSContext): Promise<Item[]>;
+  getItem(ctx: RLSContext, id: string): Promise<Item | undefined>;
+  createItem(ctx: RLSContext, item: InsertItem): Promise<Item>;
+  updateItem(ctx: RLSContext, id: string, item: Partial<InsertItem>): Promise<Item | undefined>;
+  deleteItem(ctx: RLSContext, id: string): Promise<boolean>;
+  getItemStats(ctx: RLSContext): Promise<{
     total: number;
     totalValue: string;
     averagePrice: string;
     mostUsed: Array<{ itemId: string; itemName: string; usageCount: number }>;
   }>;
 
-  getAllInvoices(): Promise<Invoice[]>;
-  getInvoice(id: string): Promise<Invoice | undefined>;
-  getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[]; client: Client | null } | undefined>;
-  createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice>;
-  updateInvoice(id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined>;
-  updateInvoiceStatus(id: string, status: string, amountPaid: string, amountDue: string): Promise<void>;
-  updateInvoicePaymentStatus(invoiceId: string): Promise<void>;
-  deleteInvoice(id: string): Promise<boolean>;
-  getInvoicesByClient(clientId: string): Promise<Invoice[]>;
-  getInvoiceStats(): Promise<{
+  // Invoices - Tenant-scoped CRUD
+  getAllInvoices(ctx: RLSContext): Promise<Invoice[]>;
+  getInvoice(ctx: RLSContext, id: string): Promise<Invoice | undefined>;
+  getInvoiceWithItems(ctx: RLSContext, id: string): Promise<{ invoice: Invoice; items: InvoiceItem[]; client: Client | null } | undefined>;
+  createInvoice(ctx: RLSContext, invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice>;
+  updateInvoice(ctx: RLSContext, id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined>;
+  updateInvoiceStatus(ctx: RLSContext, id: string, status: string, amountPaid: string, amountDue: string): Promise<void>;
+  updateInvoicePaymentStatus(ctx: RLSContext, invoiceId: string): Promise<void>;
+  deleteInvoice(ctx: RLSContext, id: string): Promise<boolean>;
+  getInvoicesByClient(ctx: RLSContext, clientId: string): Promise<Invoice[]>;
+  getInvoiceStats(ctx: RLSContext): Promise<{
     total: number;
     paid: number;
     overdue: number;
@@ -112,14 +115,15 @@ export interface IStorage {
     totalRevenue: string;
   }>;
 
-  getAllEstimates(): Promise<Estimate[]>;
-  getEstimate(id: string): Promise<Estimate | undefined>;
-  getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[]; client: Client | null } | undefined>;
-  createEstimate(estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate>;
-  updateEstimate(id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined>;
-  deleteEstimate(id: string): Promise<boolean>;
-  convertEstimateToInvoice(estimateId: string, invoiceData: InsertInvoice, invoiceItems: InsertInvoiceItem[]): Promise<Invoice>;
-  getEstimateStats(): Promise<{
+  // Estimates - Tenant-scoped CRUD
+  getAllEstimates(ctx: RLSContext): Promise<Estimate[]>;
+  getEstimate(ctx: RLSContext, id: string): Promise<Estimate | undefined>;
+  getEstimateWithItems(ctx: RLSContext, id: string): Promise<{ estimate: Estimate; items: EstimateItem[]; client: Client | null } | undefined>;
+  createEstimate(ctx: RLSContext, estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate>;
+  updateEstimate(ctx: RLSContext, id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined>;
+  deleteEstimate(ctx: RLSContext, id: string): Promise<boolean>;
+  convertEstimateToInvoice(ctx: RLSContext, estimateId: string, invoiceData: InsertInvoice, invoiceItems: InsertInvoiceItem[]): Promise<Invoice>;
+  getEstimateStats(ctx: RLSContext): Promise<{
     total: number;
     draft: number;
     sent: number;
@@ -129,20 +133,21 @@ export interface IStorage {
     totalValue: string;
   }>;
 
-  getAllPayments(): Promise<Payment[]>;
-  getPayment(id: string): Promise<Payment | undefined>;
-  getPaymentsByInvoice(invoiceId: string): Promise<Payment[]>;
-  createPayment(payment: InsertPayment): Promise<Payment>;
-  deletePayment(id: string): Promise<boolean>;
-  getPaymentStats(): Promise<{
+  // Payments - Tenant-scoped CRUD
+  getAllPayments(ctx: RLSContext): Promise<Payment[]>;
+  getPayment(ctx: RLSContext, id: string): Promise<Payment | undefined>;
+  getPaymentsByInvoice(ctx: RLSContext, invoiceId: string): Promise<Payment[]>;
+  createPayment(ctx: RLSContext, payment: InsertPayment): Promise<Payment>;
+  deletePayment(ctx: RLSContext, id: string): Promise<boolean>;
+  getPaymentStats(ctx: RLSContext): Promise<{
     total: number;
     totalAmount: string;
     byMethod: Record<string, { count: number; amount: string }>;
   }>;
 
-  createPaymentLink(link: any): Promise<any>;
-  getPaymentLinksByInvoice(invoiceId: string): Promise<any[]>;
-  getAllPaymentLinks(): Promise<any[]>;
+  createPaymentLink(ctx: RLSContext, link: any): Promise<any>;
+  getPaymentLinksByInvoice(ctx: RLSContext, invoiceId: string): Promise<any[]>;
+  getAllPaymentLinks(ctx: RLSContext): Promise<any[]>;
 
   getAllExpenses(): Promise<Expense[]>;
   getExpense(id: string): Promise<Expense | undefined>;
@@ -194,14 +199,15 @@ export interface IStorage {
   getDeliveryQrCodeByToken(qrData: string): Promise<DeliveryQrCode | undefined>;
   validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }>;
 
-  getAllCreditNotes(): Promise<CreditNote[]>;
-  getCreditNote(id: string): Promise<CreditNote | undefined>;
-  getCreditNoteWithItems(id: string): Promise<{ creditNote: CreditNote; items: CreditNoteItem[]; client: Client | null } | undefined>;
-  createCreditNote(creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote>;
-  updateCreditNote(id: string, creditNote: Partial<InsertCreditNote>): Promise<CreditNote | undefined>;
-  deleteCreditNote(id: string): Promise<boolean>;
-  getCreditNotesByClient(clientId: string): Promise<CreditNote[]>;
-  getCreditNoteStats(): Promise<{
+  // Credit Notes - Tenant-scoped CRUD
+  getAllCreditNotes(ctx: RLSContext): Promise<CreditNote[]>;
+  getCreditNote(ctx: RLSContext, id: string): Promise<CreditNote | undefined>;
+  getCreditNoteWithItems(ctx: RLSContext, id: string): Promise<{ creditNote: CreditNote; items: CreditNoteItem[]; client: Client | null } | undefined>;
+  createCreditNote(ctx: RLSContext, creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote>;
+  updateCreditNote(ctx: RLSContext, id: string, creditNote: Partial<InsertCreditNote>): Promise<CreditNote | undefined>;
+  deleteCreditNote(ctx: RLSContext, id: string): Promise<boolean>;
+  getCreditNotesByClient(ctx: RLSContext, clientId: string): Promise<CreditNote[]>;
+  getCreditNoteStats(ctx: RLSContext): Promise<{
     total: number;
     draft: number;
     issued: number;
@@ -210,8 +216,9 @@ export interface IStorage {
     totalValue: string;
   }>;
 
-  getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
-  getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>>;
+  // Analytics - Tenant-scoped
+  getRevenueByClient(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
+  getExpensesByCategory(ctx: RLSContext): Promise<Array<{ category: string; totalAmount: string }>>;
 
   getAllIntegrations(): Promise<Integration[]>;
   getIntegration(id: string): Promise<Integration | undefined>;
@@ -549,98 +556,130 @@ export class DatabaseStorage implements IStorage {
 
   // ========== CLIENT OPERATIONS ==========
 
-  async getAllClients(): Promise<Client[]> {
-    return await db.select().from(schema.clients).orderBy(desc(schema.clients.createdAt));
+  async getAllClients(ctx: RLSContext): Promise<Client[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.clients)
+      .where(eq(schema.clients.tenantId, tenantId))
+      .orderBy(desc(schema.clients.createdAt));
   }
 
-  async getClient(id: string): Promise<Client | undefined> {
-    const result = await db.select().from(schema.clients).where(eq(schema.clients.id, id));
+  async getClient(ctx: RLSContext, id: string): Promise<Client | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.clients)
+      .where(and(eq(schema.clients.id, id), eq(schema.clients.tenantId, tenantId)));
     return result[0];
   }
 
-  async createClient(client: InsertClient): Promise<Client> {
-    const result = await db.insert(schema.clients).values(client).returning();
+  async createClient(ctx: RLSContext, client: InsertClient): Promise<Client> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.clients).values({ ...client, tenantId }).returning();
     return result[0];
   }
 
-  async updateClient(id: string, client: Partial<InsertClient>): Promise<Client | undefined> {
+  async updateClient(ctx: RLSContext, id: string, client: Partial<InsertClient>): Promise<Client | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.clients)
       .set({ ...client, updatedAt: new Date() })
-      .where(eq(schema.clients.id, id))
+      .where(and(eq(schema.clients.id, id), eq(schema.clients.tenantId, tenantId)))
       .returning();
     return result[0];
   }
 
-  async deleteClient(id: string): Promise<boolean> {
-    const result = await db.delete(schema.clients).where(eq(schema.clients.id, id)).returning();
+  async deleteClient(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.clients)
+      .where(and(eq(schema.clients.id, id), eq(schema.clients.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getAllItems(): Promise<Item[]> {
-    return await db.select().from(schema.items).orderBy(desc(schema.items.createdAt));
+  async getAllItems(ctx: RLSContext): Promise<Item[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.items)
+      .where(eq(schema.items.tenantId, tenantId))
+      .orderBy(desc(schema.items.createdAt));
   }
 
-  async getItem(id: string): Promise<Item | undefined> {
-    const result = await db.select().from(schema.items).where(eq(schema.items.id, id));
+  async getItem(ctx: RLSContext, id: string): Promise<Item | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.items)
+      .where(and(eq(schema.items.id, id), eq(schema.items.tenantId, tenantId)));
     return result[0];
   }
 
-  async createItem(item: InsertItem): Promise<Item> {
-    const result = await db.insert(schema.items).values(item).returning();
+  async createItem(ctx: RLSContext, item: InsertItem): Promise<Item> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.items).values({ ...item, tenantId }).returning();
     return result[0];
   }
 
-  async updateItem(id: string, item: Partial<InsertItem>): Promise<Item | undefined> {
+  async updateItem(ctx: RLSContext, id: string, item: Partial<InsertItem>): Promise<Item | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.items)
       .set({ ...item, updatedAt: new Date() })
-      .where(eq(schema.items.id, id))
+      .where(and(eq(schema.items.id, id), eq(schema.items.tenantId, tenantId)))
       .returning();
     return result[0];
   }
 
-  async deleteItem(id: string): Promise<boolean> {
-    const result = await db.delete(schema.items).where(eq(schema.items.id, id)).returning();
+  async deleteItem(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.items)
+      .where(and(eq(schema.items.id, id), eq(schema.items.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getAllInvoices(): Promise<Invoice[]> {
-    return await db.select().from(schema.invoices).orderBy(desc(schema.invoices.invoiceDate));
+  async getAllInvoices(ctx: RLSContext): Promise<Invoice[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.invoices)
+      .where(eq(schema.invoices.tenantId, tenantId))
+      .orderBy(desc(schema.invoices.invoiceDate));
   }
 
-  async getInvoice(id: string): Promise<Invoice | undefined> {
-    const result = await db.select().from(schema.invoices).where(eq(schema.invoices.id, id));
+  async getInvoice(ctx: RLSContext, id: string): Promise<Invoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.invoices)
+      .where(and(eq(schema.invoices.id, id), eq(schema.invoices.tenantId, tenantId)));
     return result[0];
   }
 
-  async getInvoiceWithItems(id: string): Promise<{ invoice: Invoice; items: InvoiceItem[]; client: Client | null } | undefined> {
-    const invoice = await this.getInvoice(id);
+  async getInvoiceWithItems(ctx: RLSContext, id: string): Promise<{ invoice: Invoice; items: InvoiceItem[]; client: Client | null } | undefined> {
+    const tenantId = requireTenant(ctx);
+    const invoice = await this.getInvoice(ctx, id);
     if (!invoice) return undefined;
 
     const items = await db
       .select()
       .from(schema.invoiceItems)
-      .where(eq(schema.invoiceItems.invoiceId, id));
+      .where(and(
+        eq(schema.invoiceItems.invoiceId, id),
+        eq(schema.invoiceItems.tenantId, tenantId)
+      ));
 
     // Fetch client information
-    const client = invoice.clientId ? await this.getClient(invoice.clientId) : null;
+    const client = invoice.clientId ? await this.getClient(ctx, invoice.clientId) : null;
 
     return { invoice, items, client: client || null };
   }
 
-  private async generateInvoiceNumber(): Promise<string> {
+  private async generateInvoiceNumber(tenantId: string): Promise<string> {
     const today = new Date();
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const day = String(today.getDate()).padStart(2, '0');
     const datePrefix = `${year}${month}${day}`;
     
-    // Find all invoices with today's date prefix
+    // Find all invoices with today's date prefix for this tenant
     const todayInvoices = await db
       .select({ invoiceNumber: schema.invoices.invoiceNumber })
       .from(schema.invoices)
-      .where(sql`${schema.invoices.invoiceNumber} LIKE ${`${datePrefix}-%`}`)
+      .where(and(
+        sql`${schema.invoices.invoiceNumber} LIKE ${`${datePrefix}-%`}`,
+        eq(schema.invoices.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.invoices.invoiceNumber));
     
     // Extract the highest serial number for today
@@ -657,19 +696,22 @@ export class DatabaseStorage implements IStorage {
     return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
   }
 
-  async createInvoice(invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice> {
+  async createInvoice(ctx: RLSContext, invoice: InsertInvoice, items: InsertInvoiceItem[]): Promise<Invoice> {
+    const tenantId = requireTenant(ctx);
     // Auto-generate invoice number
-    const invoiceNumber = await this.generateInvoiceNumber();
+    const invoiceNumber = await this.generateInvoiceNumber(tenantId);
     
     const result = await db.insert(schema.invoices).values({
       ...invoice,
       invoiceNumber,
+      tenantId,
     }).returning();
     const createdInvoice = result[0];
 
     const itemsWithInvoiceId = items.map(item => ({
       ...item,
-      invoiceId: createdInvoice.id
+      invoiceId: createdInvoice.id,
+      tenantId,
     }));
 
     await db.insert(schema.invoiceItems).values(itemsWithInvoiceId);
@@ -677,16 +719,18 @@ export class DatabaseStorage implements IStorage {
     return createdInvoice;
   }
 
-  async updateInvoice(id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined> {
+  async updateInvoice(ctx: RLSContext, id: string, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.invoices)
       .set({ ...invoice, updatedAt: new Date() })
-      .where(eq(schema.invoices.id, id))
+      .where(and(eq(schema.invoices.id, id), eq(schema.invoices.tenantId, tenantId)))
       .returning();
     return result[0];
   }
 
-  async updateInvoiceStatus(id: string, status: string, amountPaid: string, amountDue: string): Promise<void> {
+  async updateInvoiceStatus(ctx: RLSContext, id: string, status: string, amountPaid: string, amountDue: string): Promise<void> {
+    const tenantId = requireTenant(ctx);
     await db
       .update(schema.invoices)
       .set({ 
@@ -695,16 +739,17 @@ export class DatabaseStorage implements IStorage {
         amountDue,
         updatedAt: new Date()
       })
-      .where(eq(schema.invoices.id, id));
+      .where(and(eq(schema.invoices.id, id), eq(schema.invoices.tenantId, tenantId)));
   }
 
-  async updateInvoicePaymentStatus(invoiceId: string): Promise<void> {
+  async updateInvoicePaymentStatus(ctx: RLSContext, invoiceId: string): Promise<void> {
+    const tenantId = requireTenant(ctx);
     // Get the invoice
-    const invoice = await this.getInvoice(invoiceId);
+    const invoice = await this.getInvoice(ctx, invoiceId);
     if (!invoice) return;
 
     // Get all payments for this invoice
-    const payments = await this.getPaymentsByInvoice(invoiceId);
+    const payments = await this.getPaymentsByInvoice(ctx, invoiceId);
     
     // Calculate total paid
     const totalPaid = payments.reduce((sum, payment) => {
@@ -737,6 +782,7 @@ export class DatabaseStorage implements IStorage {
 
     // Update invoice
     await this.updateInvoiceStatus(
+      ctx,
       invoiceId,
       newStatus,
       totalPaid.toFixed(2),
@@ -744,27 +790,35 @@ export class DatabaseStorage implements IStorage {
     );
   }
 
-  async deleteInvoice(id: string): Promise<boolean> {
-    const result = await db.delete(schema.invoices).where(eq(schema.invoices.id, id)).returning();
+  async deleteInvoice(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.invoices)
+      .where(and(eq(schema.invoices.id, id), eq(schema.invoices.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
-  async getInvoicesByClient(clientId: string): Promise<Invoice[]> {
+  async getInvoicesByClient(ctx: RLSContext, clientId: string): Promise<Invoice[]> {
+    const tenantId = requireTenant(ctx);
     return await db
       .select()
       .from(schema.invoices)
-      .where(eq(schema.invoices.clientId, clientId))
+      .where(and(
+        eq(schema.invoices.clientId, clientId),
+        eq(schema.invoices.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.invoices.invoiceDate));
   }
 
-  async getInvoiceStats(): Promise<{
+  async getInvoiceStats(ctx: RLSContext): Promise<{
     total: number;
     paid: number;
     overdue: number;
     draft: number;
     totalRevenue: string;
   }> {
-    const allInvoices = await this.getAllInvoices();
+    const tenantId = requireTenant(ctx);
+    const allInvoices = await this.getAllInvoices(ctx);
     const now = new Date();
     
     // Exclude draft invoices from dashboard statistics
@@ -786,42 +840,54 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAllEstimates(): Promise<Estimate[]> {
-    return await db.select().from(schema.estimates).orderBy(desc(schema.estimates.estimateDate));
+  async getAllEstimates(ctx: RLSContext): Promise<Estimate[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.estimates)
+      .where(eq(schema.estimates.tenantId, tenantId))
+      .orderBy(desc(schema.estimates.estimateDate));
   }
 
-  async getEstimate(id: string): Promise<Estimate | undefined> {
-    const result = await db.select().from(schema.estimates).where(eq(schema.estimates.id, id));
+  async getEstimate(ctx: RLSContext, id: string): Promise<Estimate | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.estimates)
+      .where(and(eq(schema.estimates.id, id), eq(schema.estimates.tenantId, tenantId)));
     return result[0];
   }
 
-  async getEstimateWithItems(id: string): Promise<{ estimate: Estimate; items: EstimateItem[]; client: Client | null } | undefined> {
-    const estimate = await this.getEstimate(id);
+  async getEstimateWithItems(ctx: RLSContext, id: string): Promise<{ estimate: Estimate; items: EstimateItem[]; client: Client | null } | undefined> {
+    const tenantId = requireTenant(ctx);
+    const estimate = await this.getEstimate(ctx, id);
     if (!estimate) return undefined;
 
     const items = await db
       .select()
       .from(schema.estimateItems)
-      .where(eq(schema.estimateItems.estimateId, id));
+      .where(and(
+        eq(schema.estimateItems.estimateId, id),
+        eq(schema.estimateItems.tenantId, tenantId)
+      ));
 
     // Fetch client information
-    const client = estimate.clientId ? await this.getClient(estimate.clientId) : null;
+    const client = estimate.clientId ? await this.getClient(ctx, estimate.clientId) : null;
 
     return { estimate, items, client: client || null };
   }
 
-  private async generateEstimateNumber(): Promise<string> {
+  private async generateEstimateNumber(tenantId: string): Promise<string> {
     const today = new Date();
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, '0');
     const day = String(today.getDate()).padStart(2, '0');
     const datePrefix = `${year}${month}${day}`;
     
-    // Find all estimates with today's date prefix
+    // Find all estimates with today's date prefix for this tenant
     const todayEstimates = await db
       .select({ estimateNumber: schema.estimates.estimateNumber })
       .from(schema.estimates)
-      .where(sql`${schema.estimates.estimateNumber} LIKE ${`${datePrefix}-%`}`)
+      .where(and(
+        sql`${schema.estimates.estimateNumber} LIKE ${`${datePrefix}-%`}`,
+        eq(schema.estimates.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.estimates.estimateNumber));
     
     // Extract the highest serial number for today
@@ -838,19 +904,22 @@ export class DatabaseStorage implements IStorage {
     return `${datePrefix}-${String(nextSerial).padStart(3, '0')}`;
   }
 
-  async createEstimate(estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate> {
+  async createEstimate(ctx: RLSContext, estimate: InsertEstimate, items: InsertEstimateItem[]): Promise<Estimate> {
+    const tenantId = requireTenant(ctx);
     // Auto-generate estimate number if not provided
-    const estimateNumber = estimate.estimateNumber || await this.generateEstimateNumber();
+    const estimateNumber = estimate.estimateNumber || await this.generateEstimateNumber(tenantId);
     
     const result = await db.insert(schema.estimates).values({
       ...estimate,
       estimateNumber,
+      tenantId,
     }).returning();
     const createdEstimate = result[0];
 
     const itemsWithEstimateId = items.map(item => ({
       ...item,
-      estimateId: createdEstimate.id
+      estimateId: createdEstimate.id,
+      tenantId,
     }));
 
     await db.insert(schema.estimateItems).values(itemsWithEstimateId);
@@ -858,26 +927,32 @@ export class DatabaseStorage implements IStorage {
     return createdEstimate;
   }
 
-  async updateEstimate(id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined> {
+  async updateEstimate(ctx: RLSContext, id: string, estimate: Partial<InsertEstimate>): Promise<Estimate | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.estimates)
       .set({ ...estimate, updatedAt: new Date() })
-      .where(eq(schema.estimates.id, id))
+      .where(and(eq(schema.estimates.id, id), eq(schema.estimates.tenantId, tenantId)))
       .returning();
     return result[0];
   }
 
-  async deleteEstimate(id: string): Promise<boolean> {
-    const result = await db.delete(schema.estimates).where(eq(schema.estimates.id, id)).returning();
+  async deleteEstimate(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.estimates)
+      .where(and(eq(schema.estimates.id, id), eq(schema.estimates.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
   async convertEstimateToInvoice(
+    ctx: RLSContext,
     estimateId: string,
     invoiceData: InsertInvoice,
     invoiceItems: InsertInvoiceItem[]
   ): Promise<Invoice> {
-    const invoice = await this.createInvoice(invoiceData, invoiceItems);
+    const tenantId = requireTenant(ctx);
+    const invoice = await this.createInvoice(ctx, invoiceData, invoiceItems);
 
     await db
       .update(schema.estimates)
@@ -886,37 +961,49 @@ export class DatabaseStorage implements IStorage {
         convertedToInvoiceId: invoice.id,
         updatedAt: new Date()
       })
-      .where(eq(schema.estimates.id, estimateId));
+      .where(and(eq(schema.estimates.id, estimateId), eq(schema.estimates.tenantId, tenantId)));
 
     return invoice;
   }
 
-  async getAllPayments(): Promise<Payment[]> {
-    return await db.select().from(schema.payments).orderBy(desc(schema.payments.paymentDate));
+  async getAllPayments(ctx: RLSContext): Promise<Payment[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.payments)
+      .where(eq(schema.payments.tenantId, tenantId))
+      .orderBy(desc(schema.payments.paymentDate));
   }
 
-  async getPayment(id: string): Promise<Payment | undefined> {
+  async getPayment(ctx: RLSContext, id: string): Promise<Payment | undefined> {
+    const tenantId = requireTenant(ctx);
     const results = await db
       .select()
       .from(schema.payments)
-      .where(eq(schema.payments.id, id))
+      .where(and(
+        eq(schema.payments.id, id),
+        eq(schema.payments.tenantId, tenantId)
+      ))
       .limit(1);
     return results[0];
   }
 
-  async getPaymentsByInvoice(invoiceId: string): Promise<Payment[]> {
+  async getPaymentsByInvoice(ctx: RLSContext, invoiceId: string): Promise<Payment[]> {
+    const tenantId = requireTenant(ctx);
     return await db
       .select()
       .from(schema.payments)
-      .where(eq(schema.payments.invoiceId, invoiceId))
+      .where(and(
+        eq(schema.payments.invoiceId, invoiceId),
+        eq(schema.payments.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.payments.paymentDate));
   }
 
-  async createPayment(payment: InsertPayment): Promise<Payment> {
-    const result = await db.insert(schema.payments).values(payment).returning();
+  async createPayment(ctx: RLSContext, payment: InsertPayment): Promise<Payment> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.payments).values({ ...payment, tenantId }).returning();
     const createdPayment = result[0];
 
-    const invoice = await this.getInvoice(payment.invoiceId);
+    const invoice = await this.getInvoice(ctx, payment.invoiceId);
     if (invoice) {
       const currentAmountPaid = invoice.amountPaid || "0";
       const newAmountPaid = (parseFloat(currentAmountPaid) + parseFloat(payment.amount as string)).toFixed(2);
@@ -929,14 +1016,17 @@ export class DatabaseStorage implements IStorage {
         newStatus = 'partially_paid';
       }
 
-      await this.updateInvoiceStatus(payment.invoiceId, newStatus, newAmountPaid, newAmountDue);
+      await this.updateInvoiceStatus(ctx, payment.invoiceId, newStatus, newAmountPaid, newAmountDue);
     }
 
     return createdPayment;
   }
 
-  async deletePayment(id: string): Promise<boolean> {
-    const result = await db.delete(schema.payments).where(eq(schema.payments.id, id)).returning();
+  async deletePayment(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.payments)
+      .where(and(eq(schema.payments.id, id), eq(schema.payments.tenantId, tenantId)))
+      .returning();
     return result.length > 0;
   }
 
@@ -978,7 +1068,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getEstimateStats(): Promise<{
+  async getEstimateStats(ctx: RLSContext): Promise<{
     total: number;
     draft: number;
     sent: number;
@@ -987,7 +1077,8 @@ export class DatabaseStorage implements IStorage {
     converted: number;
     totalValue: string;
   }> {
-    const allEstimates = await this.getAllEstimates();
+    const tenantId = requireTenant(ctx);
+    const allEstimates = await this.getAllEstimates(ctx);
     return {
       total: allEstimates.length,
       draft: allEstimates.filter(e => e.status === 'draft').length,
@@ -1001,12 +1092,13 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getPaymentStats(): Promise<{
+  async getPaymentStats(ctx: RLSContext): Promise<{
     total: number;
     totalAmount: string;
     byMethod: Record<string, { count: number; amount: string }>;
   }> {
-    const allPayments = await this.getAllPayments();
+    const tenantId = requireTenant(ctx);
+    const allPayments = await this.getAllPayments(ctx);
     const byMethod: Record<string, { count: number; amount: number }> = {};
     
     allPayments.forEach(payment => {
@@ -1035,31 +1127,40 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createPaymentLink(link: any): Promise<any> {
-    const result = await db.insert(schema.paymentLinks).values(link).returning();
+  async createPaymentLink(ctx: RLSContext, link: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.paymentLinks).values({ ...link, tenantId }).returning();
     return result[0];
   }
 
-  async getPaymentLinksByInvoice(invoiceId: string): Promise<any[]> {
+  async getPaymentLinksByInvoice(ctx: RLSContext, invoiceId: string): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
     return await db
       .select()
       .from(schema.paymentLinks)
-      .where(eq(schema.paymentLinks.invoiceId, invoiceId))
+      .where(and(
+        eq(schema.paymentLinks.invoiceId, invoiceId),
+        eq(schema.paymentLinks.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.paymentLinks.createdAt));
   }
 
-  async getAllPaymentLinks(): Promise<any[]> {
-    return await db.select().from(schema.paymentLinks).orderBy(desc(schema.paymentLinks.createdAt));
+  async getAllPaymentLinks(ctx: RLSContext): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.paymentLinks)
+      .where(eq(schema.paymentLinks.tenantId, tenantId))
+      .orderBy(desc(schema.paymentLinks.createdAt));
   }
 
-  async getClientStats(): Promise<{
+  async getClientStats(ctx: RLSContext): Promise<{
     total: number;
     withInvoices: number;
     totalRevenue: string;
     averageRevenue: string;
   }> {
-    const allClients = await this.getAllClients();
-    const allInvoices = await this.getAllInvoices();
+    const tenantId = requireTenant(ctx);
+    const allClients = await this.getAllClients(ctx);
+    const allInvoices = await this.getAllInvoices(ctx);
     
     const clientsWithInvoices = new Set(
       allInvoices
@@ -1083,24 +1184,25 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getClientLedger(clientId: string): Promise<{
+  async getClientLedger(ctx: RLSContext, clientId: string): Promise<{
     client: Client;
     totalInvoiced: string;
     totalPaid: string;
     outstandingBalance: string;
     invoices: Array<Invoice & { paymentHistory: Payment[] }>;
   }> {
-    const client = await this.getClient(clientId);
+    const tenantId = requireTenant(ctx);
+    const client = await this.getClient(ctx, clientId);
     if (!client) {
       throw new Error("Client not found");
     }
 
-    const invoices = await this.getInvoicesByClient(clientId);
+    const invoices = await this.getInvoicesByClient(ctx, clientId);
     
     // Get payment history for each invoice
     const invoicesWithPayments = await Promise.all(
       invoices.map(async (invoice) => {
-        const paymentHistory = await this.getPaymentsByInvoice(invoice.id);
+        const paymentHistory = await this.getPaymentsByInvoice(ctx, invoice.id);
         return { ...invoice, paymentHistory };
       })
     );
@@ -1124,16 +1226,20 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getPartialPayments(): Promise<Array<Invoice & { clientName: string }>> {
+  async getPartialPayments(ctx: RLSContext): Promise<Array<Invoice & { clientName: string }>> {
+    const tenantId = requireTenant(ctx);
     const partiallyPaidInvoices = await db
       .select()
       .from(schema.invoices)
-      .where(eq(schema.invoices.status, "partially_paid"))
+      .where(and(
+        eq(schema.invoices.status, "partially_paid"),
+        eq(schema.invoices.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.invoices.dueDate));
 
     const enrichedInvoices = await Promise.all(
       partiallyPaidInvoices.map(async (invoice) => {
-        const client = await this.getClient(invoice.clientId);
+        const client = await this.getClient(ctx, invoice.clientId);
         return {
           ...invoice,
           clientName: client?.name || "Unknown Client",
@@ -1144,16 +1250,18 @@ export class DatabaseStorage implements IStorage {
     return enrichedInvoices;
   }
 
-  async getItemStats(): Promise<{
+  async getItemStats(ctx: RLSContext): Promise<{
     total: number;
     totalValue: string;
     averagePrice: string;
     mostUsed: Array<{ itemId: string; itemName: string; usageCount: number }>;
   }> {
-    const allItems = await this.getAllItems();
+    const tenantId = requireTenant(ctx);
+    const allItems = await this.getAllItems(ctx);
     
-    // Get usage count from invoice items
-    const invoiceItems = await db.select().from(schema.invoiceItems);
+    // Get usage count from invoice items (filtered by tenant)
+    const invoiceItems = await db.select().from(schema.invoiceItems)
+      .where(eq(schema.invoiceItems.tenantId, tenantId));
     const usageMap = new Map<string, number>();
     
     invoiceItems.forEach(item => {
@@ -1228,37 +1336,48 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAllCreditNotes(): Promise<CreditNote[]> {
-    return await db.select().from(schema.creditNotes).orderBy(desc(schema.creditNotes.createdAt));
+  async getAllCreditNotes(ctx: RLSContext): Promise<CreditNote[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.creditNotes)
+      .where(eq(schema.creditNotes.tenantId, tenantId))
+      .orderBy(desc(schema.creditNotes.createdAt));
   }
 
-  async getCreditNote(id: string): Promise<CreditNote | undefined> {
-    const result = await db.select().from(schema.creditNotes).where(eq(schema.creditNotes.id, id));
+  async getCreditNote(ctx: RLSContext, id: string): Promise<CreditNote | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.creditNotes)
+      .where(and(eq(schema.creditNotes.id, id), eq(schema.creditNotes.tenantId, tenantId)));
     return result[0];
   }
 
-  async getCreditNoteWithItems(id: string): Promise<{ creditNote: CreditNote; items: CreditNoteItem[]; client: Client | null } | undefined> {
-    const creditNote = await this.getCreditNote(id);
+  async getCreditNoteWithItems(ctx: RLSContext, id: string): Promise<{ creditNote: CreditNote; items: CreditNoteItem[]; client: Client | null } | undefined> {
+    const tenantId = requireTenant(ctx);
+    const creditNote = await this.getCreditNote(ctx, id);
     if (!creditNote) return undefined;
 
     const items = await db
       .select()
       .from(schema.creditNoteItems)
-      .where(eq(schema.creditNoteItems.creditNoteId, id));
+      .where(and(
+        eq(schema.creditNoteItems.creditNoteId, id),
+        eq(schema.creditNoteItems.tenantId, tenantId)
+      ));
 
-    const client = await this.getClient(creditNote.clientId);
+    const client = await this.getClient(ctx, creditNote.clientId);
 
     return { creditNote, items, client: client || null };
   }
 
-  async createCreditNote(creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote> {
-    const creditNoteNumber = await this.generateCreditNoteNumber();
+  async createCreditNote(ctx: RLSContext, creditNote: InsertCreditNote, items: InsertCreditNoteItem[]): Promise<CreditNote> {
+    const tenantId = requireTenant(ctx);
+    const creditNoteNumber = await this.generateCreditNoteNumber(tenantId);
 
     const [newCreditNote] = await db
       .insert(schema.creditNotes)
       .values({
         ...creditNote,
         creditNoteNumber,
+        tenantId,
       })
       .returning();
 
@@ -1266,6 +1385,7 @@ export class DatabaseStorage implements IStorage {
       const itemsWithCreditNoteId = items.map(item => ({
         ...item,
         creditNoteId: newCreditNote.id,
+        tenantId,
       }));
 
       await db.insert(schema.creditNoteItems).values(itemsWithCreditNoteId);
@@ -1274,33 +1394,40 @@ export class DatabaseStorage implements IStorage {
     return newCreditNote;
   }
 
-  async updateCreditNote(id: string, creditNote: Partial<InsertCreditNote>): Promise<CreditNote | undefined> {
+  async updateCreditNote(ctx: RLSContext, id: string, creditNote: Partial<InsertCreditNote>): Promise<CreditNote | undefined> {
+    const tenantId = requireTenant(ctx);
     const [updated] = await db
       .update(schema.creditNotes)
       .set({
         ...creditNote,
         updatedAt: new Date(),
       })
-      .where(eq(schema.creditNotes.id, id))
+      .where(and(eq(schema.creditNotes.id, id), eq(schema.creditNotes.tenantId, tenantId)))
       .returning();
 
     return updated;
   }
 
-  async deleteCreditNote(id: string): Promise<boolean> {
-    const result = await db.delete(schema.creditNotes).where(eq(schema.creditNotes.id, id));
+  async deleteCreditNote(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.creditNotes)
+      .where(and(eq(schema.creditNotes.id, id), eq(schema.creditNotes.tenantId, tenantId)));
     return result.rowCount! > 0;
   }
 
-  async getCreditNotesByClient(clientId: string): Promise<CreditNote[]> {
+  async getCreditNotesByClient(ctx: RLSContext, clientId: string): Promise<CreditNote[]> {
+    const tenantId = requireTenant(ctx);
     return await db
       .select()
       .from(schema.creditNotes)
-      .where(eq(schema.creditNotes.clientId, clientId))
+      .where(and(
+        eq(schema.creditNotes.clientId, clientId),
+        eq(schema.creditNotes.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.creditNotes.createdAt));
   }
 
-  async getCreditNoteStats(): Promise<{
+  async getCreditNoteStats(ctx: RLSContext): Promise<{
     total: number;
     draft: number;
     issued: number;
@@ -1308,7 +1435,8 @@ export class DatabaseStorage implements IStorage {
     cancelled: number;
     totalValue: string;
   }> {
-    const allCreditNotes = await this.getAllCreditNotes();
+    const tenantId = requireTenant(ctx);
+    const allCreditNotes = await this.getAllCreditNotes(ctx);
     const totalValue = allCreditNotes.reduce(
       (sum, creditNote) => sum + parseFloat(creditNote.total),
       0
@@ -1324,14 +1452,17 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  private async generateCreditNoteNumber(): Promise<string> {
+  private async generateCreditNoteNumber(tenantId: string): Promise<string> {
     const today = new Date();
     const datePrefix = today.toISOString().slice(0, 10).replace(/-/g, '');
     
     const existingCreditNotes = await db
       .select()
       .from(schema.creditNotes)
-      .where(sql`${schema.creditNotes.creditNoteNumber} LIKE ${datePrefix + '-%'}`);
+      .where(and(
+        sql`${schema.creditNotes.creditNoteNumber} LIKE ${datePrefix + '-%'}`,
+        eq(schema.creditNotes.tenantId, tenantId)
+      ));
     
     const dailySequence = existingCreditNotes.length + 1;
     const sequenceNumber = dailySequence.toString().padStart(3, '0');
@@ -1662,9 +1793,10 @@ export class DatabaseStorage implements IStorage {
     return { valid: true, deliveryNoteId: qrCode.deliveryNoteId };
   }
 
-  async getRevenueByClient(): Promise<Array<{ clientId: string; clientName: string; revenue: string }>> {
-    const invoices = await this.getAllInvoices();
-    const clients = await this.getAllClients();
+  async getRevenueByClient(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; revenue: string }>> {
+    const tenantId = requireTenant(ctx);
+    const invoices = await this.getAllInvoices(ctx);
+    const clients = await this.getAllClients(ctx);
     
     const revenueMap = new Map<string, number>();
     
@@ -1687,8 +1819,9 @@ export class DatabaseStorage implements IStorage {
       .sort((a, b) => parseFloat(b.revenue) - parseFloat(a.revenue));
   }
 
-  async getExpensesByCategory(): Promise<Array<{ category: string; totalAmount: string }>> {
-    const expenses = await this.getAllExpenses();
+  async getExpensesByCategory(ctx: RLSContext): Promise<Array<{ category: string; totalAmount: string }>> {
+    const tenantId = requireTenant(ctx);
+    const expenses = await this.getAllExpenses(ctx);
     
     const categoryMap = new Map<string, number>();
     
