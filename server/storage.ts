@@ -170,15 +170,15 @@ export interface IStorage {
     byFrequency: Record<string, number>;
   }>;
 
-  getAllDeliveryNotes(): Promise<DeliveryNote[]>;
-  getDeliveryNote(id: string): Promise<DeliveryNote | undefined>;
-  getDeliveryNoteWithItems(id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined>;
-  createDeliveryNote(deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
-  updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined>;
-  updateDeliveryNoteWithItems(id: string, deliveryNote: Partial<InsertDeliveryNote>, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
-  deleteDeliveryNote(id: string): Promise<boolean>;
-  getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]>;
-  getDeliveryNoteStats(): Promise<{
+  getAllDeliveryNotes(ctx: RLSContext): Promise<DeliveryNote[]>;
+  getDeliveryNote(ctx: RLSContext, id: string): Promise<DeliveryNote | undefined>;
+  getDeliveryNoteWithItems(ctx: RLSContext, id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined>;
+  createDeliveryNote(ctx: RLSContext, deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
+  updateDeliveryNote(ctx: RLSContext, id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined>;
+  updateDeliveryNoteWithItems(ctx: RLSContext, id: string, deliveryNote: Partial<InsertDeliveryNote>, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
+  deleteDeliveryNote(ctx: RLSContext, id: string): Promise<boolean>;
+  getDeliveryNotesByClient(ctx: RLSContext, clientId: string): Promise<DeliveryNote[]>;
+  getDeliveryNoteStats(ctx: RLSContext): Promise<{
     total: number;
     pending: number;
     inTransit: number;
@@ -186,18 +186,18 @@ export interface IStorage {
     failed: number;
   }>;
 
-  createDeliveryProof(proof: InsertDeliveryProof): Promise<DeliveryProof>;
-  getDeliveryProofs(deliveryNoteId: string): Promise<DeliveryProof[]>;
-  deleteDeliveryProof(id: string): Promise<boolean>;
+  createDeliveryProof(ctx: RLSContext, proof: InsertDeliveryProof): Promise<DeliveryProof>;
+  getDeliveryProofs(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryProof[]>;
+  deleteDeliveryProof(ctx: RLSContext, id: string): Promise<boolean>;
 
-  createDeliveryEvent(event: InsertDeliveryEvent): Promise<DeliveryEvent>;
-  getDeliveryEvents(deliveryNoteId: string): Promise<DeliveryEvent[]>;
-  getDeliveryEventTimeline(deliveryNoteId: string): Promise<DeliveryEvent[]>;
+  createDeliveryEvent(ctx: RLSContext, event: InsertDeliveryEvent): Promise<DeliveryEvent>;
+  getDeliveryEvents(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryEvent[]>;
+  getDeliveryEventTimeline(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryEvent[]>;
 
-  createDeliveryQrCode(qrCode: InsertDeliveryQrCode): Promise<DeliveryQrCode>;
-  getDeliveryQrCode(deliveryNoteId: string): Promise<DeliveryQrCode | undefined>;
-  getDeliveryQrCodeByToken(qrData: string): Promise<DeliveryQrCode | undefined>;
-  validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }>;
+  createDeliveryQrCode(ctx: RLSContext, qrCode: InsertDeliveryQrCode): Promise<DeliveryQrCode>;
+  getDeliveryQrCode(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryQrCode | undefined>;
+  getDeliveryQrCodeByToken(ctx: RLSContext, qrData: string): Promise<DeliveryQrCode | undefined>;
+  validateDeliveryQrCode(ctx: RLSContext, qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }>;
 
   // Credit Notes - Tenant-scoped CRUD
   getAllCreditNotes(ctx: RLSContext): Promise<CreditNote[]>;
@@ -1330,14 +1330,14 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getDeliveryNoteStats(): Promise<{
+  async getDeliveryNoteStats(ctx: RLSContext): Promise<{
     total: number;
     pending: number;
     inTransit: number;
     delivered: number;
     failed: number;
   }> {
-    const allDeliveries = await this.getAllDeliveryNotes();
+    const allDeliveries = await this.getAllDeliveryNotes(ctx);
     return {
       total: allDeliveries.length,
       pending: allDeliveries.filter(d => d.status === 'draft').length,
@@ -1642,17 +1642,29 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  async getAllDeliveryNotes(): Promise<DeliveryNote[]> {
-    return await db.select().from(schema.deliveryNotes).orderBy(desc(schema.deliveryNotes.deliveryDate));
+  async getAllDeliveryNotes(ctx: RLSContext): Promise<DeliveryNote[]> {
+    const tenantId = requireTenant(ctx);
+    return await db
+      .select()
+      .from(schema.deliveryNotes)
+      .where(eq(schema.deliveryNotes.tenantId, tenantId))
+      .orderBy(desc(schema.deliveryNotes.deliveryDate));
   }
 
-  async getDeliveryNote(id: string): Promise<DeliveryNote | undefined> {
-    const result = await db.select().from(schema.deliveryNotes).where(eq(schema.deliveryNotes.id, id));
+  async getDeliveryNote(ctx: RLSContext, id: string): Promise<DeliveryNote | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.deliveryNotes)
+      .where(and(
+        eq(schema.deliveryNotes.id, id),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async getDeliveryNoteWithItems(id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined> {
-    const deliveryNote = await this.getDeliveryNote(id);
+  async getDeliveryNoteWithItems(ctx: RLSContext, id: string): Promise<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] } | undefined> {
+    const deliveryNote = await this.getDeliveryNote(ctx, id);
     if (!deliveryNote) return undefined;
 
     const items = await db
@@ -1663,8 +1675,12 @@ export class DatabaseStorage implements IStorage {
     return { deliveryNote, items };
   }
 
-  async createDeliveryNote(deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
-    const result = await db.insert(schema.deliveryNotes).values(deliveryNote).returning();
+  async createDeliveryNote(ctx: RLSContext, deliveryNote: InsertDeliveryNote, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.deliveryNotes).values({
+      ...deliveryNote,
+      tenantId,
+    }).returning();
     const createdDeliveryNote = result[0];
 
     const itemsWithDeliveryNoteId = items.map(item => ({
@@ -1677,21 +1693,30 @@ export class DatabaseStorage implements IStorage {
     return createdDeliveryNote;
   }
 
-  async updateDeliveryNote(id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined> {
+  async updateDeliveryNote(ctx: RLSContext, id: string, deliveryNote: Partial<InsertDeliveryNote>): Promise<DeliveryNote | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.deliveryNotes)
       .set({ ...deliveryNote, updatedAt: new Date() })
-      .where(eq(schema.deliveryNotes.id, id))
+      .where(and(
+        eq(schema.deliveryNotes.id, id),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ))
       .returning();
     return result[0];
   }
 
-  async updateDeliveryNoteWithItems(id: string, deliveryNote: Partial<InsertDeliveryNote>, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
+  async updateDeliveryNoteWithItems(ctx: RLSContext, id: string, deliveryNote: Partial<InsertDeliveryNote>, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
+    const tenantId = requireTenant(ctx);
+    
     // Update delivery note
     const result = await db
       .update(schema.deliveryNotes)
       .set({ ...deliveryNote, updatedAt: new Date() })
-      .where(eq(schema.deliveryNotes.id, id))
+      .where(and(
+        eq(schema.deliveryNotes.id, id),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ))
       .returning();
     
     const updatedDeliveryNote = result[0];
@@ -1714,25 +1739,48 @@ export class DatabaseStorage implements IStorage {
     return updatedDeliveryNote;
   }
 
-  async deleteDeliveryNote(id: string): Promise<boolean> {
-    const result = await db.delete(schema.deliveryNotes).where(eq(schema.deliveryNotes.id, id)).returning();
+  async deleteDeliveryNote(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .delete(schema.deliveryNotes)
+      .where(and(
+        eq(schema.deliveryNotes.id, id),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ))
+      .returning();
     return result.length > 0;
   }
 
-  async getDeliveryNotesByClient(clientId: string): Promise<DeliveryNote[]> {
+  async getDeliveryNotesByClient(ctx: RLSContext, clientId: string): Promise<DeliveryNote[]> {
+    const tenantId = requireTenant(ctx);
     return await db
       .select()
       .from(schema.deliveryNotes)
-      .where(eq(schema.deliveryNotes.clientId, clientId))
+      .where(and(
+        eq(schema.deliveryNotes.clientId, clientId),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.deliveryNotes.deliveryDate));
   }
 
-  async createDeliveryProof(proof: InsertDeliveryProof): Promise<DeliveryProof> {
+  async createDeliveryProof(ctx: RLSContext, proof: InsertDeliveryProof): Promise<DeliveryProof> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, proof.deliveryNoteId);
+    if (!deliveryNote) {
+      throw new Error("Delivery note not found or access denied");
+    }
+    
     const result = await db.insert(schema.deliveryProofs).values(proof).returning();
     return result[0];
   }
 
-  async getDeliveryProofs(deliveryNoteId: string): Promise<DeliveryProof[]> {
+  async getDeliveryProofs(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryProof[]> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, deliveryNoteId);
+    if (!deliveryNote) {
+      return [];
+    }
+    
     return await db
       .select()
       .from(schema.deliveryProofs)
@@ -1740,17 +1788,38 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(schema.deliveryProofs.createdAt));
   }
 
-  async deleteDeliveryProof(id: string): Promise<boolean> {
+  async deleteDeliveryProof(ctx: RLSContext, id: string): Promise<boolean> {
+    // First get the proof to validate tenant access via delivery note
+    const proof = await db.select().from(schema.deliveryProofs).where(eq(schema.deliveryProofs.id, id));
+    if (proof.length === 0) return false;
+    
+    const deliveryNote = await this.getDeliveryNote(ctx, proof[0].deliveryNoteId);
+    if (!deliveryNote) {
+      throw new Error("Access denied");
+    }
+    
     const result = await db.delete(schema.deliveryProofs).where(eq(schema.deliveryProofs.id, id)).returning();
     return result.length > 0;
   }
 
-  async createDeliveryEvent(event: InsertDeliveryEvent): Promise<DeliveryEvent> {
+  async createDeliveryEvent(ctx: RLSContext, event: InsertDeliveryEvent): Promise<DeliveryEvent> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, event.deliveryNoteId);
+    if (!deliveryNote) {
+      throw new Error("Delivery note not found or access denied");
+    }
+    
     const result = await db.insert(schema.deliveryEvents).values(event).returning();
     return result[0];
   }
 
-  async getDeliveryEvents(deliveryNoteId: string): Promise<DeliveryEvent[]> {
+  async getDeliveryEvents(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryEvent[]> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, deliveryNoteId);
+    if (!deliveryNote) {
+      return [];
+    }
+    
     return await db
       .select()
       .from(schema.deliveryEvents)
@@ -1758,7 +1827,13 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(schema.deliveryEvents.timestamp));
   }
 
-  async getDeliveryEventTimeline(deliveryNoteId: string): Promise<DeliveryEvent[]> {
+  async getDeliveryEventTimeline(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryEvent[]> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, deliveryNoteId);
+    if (!deliveryNote) {
+      return [];
+    }
+    
     return await db
       .select()
       .from(schema.deliveryEvents)
@@ -1766,12 +1841,24 @@ export class DatabaseStorage implements IStorage {
       .orderBy(schema.deliveryEvents.timestamp);
   }
 
-  async createDeliveryQrCode(qrCode: InsertDeliveryQrCode): Promise<DeliveryQrCode> {
+  async createDeliveryQrCode(ctx: RLSContext, qrCode: InsertDeliveryQrCode): Promise<DeliveryQrCode> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, qrCode.deliveryNoteId);
+    if (!deliveryNote) {
+      throw new Error("Delivery note not found or access denied");
+    }
+    
     const result = await db.insert(schema.deliveryQrCodes).values(qrCode).returning();
     return result[0];
   }
 
-  async getDeliveryQrCode(deliveryNoteId: string): Promise<DeliveryQrCode | undefined> {
+  async getDeliveryQrCode(ctx: RLSContext, deliveryNoteId: string): Promise<DeliveryQrCode | undefined> {
+    // Validate that delivery note exists and belongs to tenant
+    const deliveryNote = await this.getDeliveryNote(ctx, deliveryNoteId);
+    if (!deliveryNote) {
+      return undefined;
+    }
+    
     const result = await db
       .select()
       .from(schema.deliveryQrCodes)
@@ -1781,33 +1868,30 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async getDeliveryQrCodeByToken(qrData: string): Promise<DeliveryQrCode | undefined> {
+  async getDeliveryQrCodeByToken(ctx: RLSContext, qrData: string): Promise<DeliveryQrCode | undefined> {
+    const tenantId = requireTenant(ctx);
+    
+    // Join with delivery notes to ensure tenant isolation
     const result = await db
-      .select()
+      .select({
+        id: schema.deliveryQrCodes.id,
+        deliveryNoteId: schema.deliveryQrCodes.deliveryNoteId,
+        qrData: schema.deliveryQrCodes.qrData,
+        createdAt: schema.deliveryQrCodes.createdAt,
+        expiresAt: schema.deliveryQrCodes.expiresAt,
+      })
       .from(schema.deliveryQrCodes)
-      .where(eq(schema.deliveryQrCodes.qrData, qrData));
+      .innerJoin(schema.deliveryNotes, eq(schema.deliveryQrCodes.deliveryNoteId, schema.deliveryNotes.id))
+      .where(and(
+        eq(schema.deliveryQrCodes.qrData, qrData),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ));
+    
     return result[0];
   }
 
-  async getDeliveryNoteByQrToken(qrToken: string): Promise<DeliveryNote | undefined> {
-    // First find the QR code by token (qrData field contains the token)
-    const qrCode = await this.getDeliveryQrCodeByToken(qrToken);
-    
-    if (!qrCode) {
-      return undefined;
-    }
-    
-    // Check if QR code is expired
-    if (qrCode.expiresAt && new Date(qrCode.expiresAt) < new Date()) {
-      return undefined;
-    }
-    
-    // Get the delivery note
-    return await this.getDeliveryNote(qrCode.deliveryNoteId);
-  }
-
-  async validateDeliveryQrCode(qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }> {
-    const qrCode = await this.getDeliveryQrCodeByToken(qrData);
+  async validateDeliveryQrCode(ctx: RLSContext, qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }> {
+    const qrCode = await this.getDeliveryQrCodeByToken(ctx, qrData);
     
     if (!qrCode) {
       return { valid: false };

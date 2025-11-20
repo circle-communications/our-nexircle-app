@@ -2147,13 +2147,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/delivery-notes/bulk-delete", async (req, res) => {
+  app.post("/api/delivery-notes/bulk-delete", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
       }
-      const deletedCount = await storage.bulkDeleteDeliveryNotes(ids);
+      const deletedCount = await storage.bulkDeleteDeliveryNotes(ctx, ids);
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete delivery notes" });
@@ -2993,9 +2994,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/delivery-notes", async (req, res) => {
+  app.get("/api/delivery-notes", requireAuth, async (req, res) => {
     try {
-      const deliveryNotes = await storage.getAllDeliveryNotes();
+      const ctx = createRLSContext(req.user);
+      const deliveryNotes = await storage.getAllDeliveryNotes(ctx);
       res.json(deliveryNotes);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch delivery notes" });
@@ -3056,18 +3058,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/delivery-notes/stats", async (req, res) => {
+  app.get("/api/delivery-notes/stats", requireAuth, async (req, res) => {
     try {
-      const stats = await storage.getDeliveryNoteStats();
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getDeliveryNoteStats(ctx);
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch delivery note stats" });
     }
   });
 
-  app.get("/api/delivery-notes/:id", async (req, res) => {
+  app.get("/api/delivery-notes/:id", requireAuth, async (req, res) => {
     try {
-      const result = await storage.getDeliveryNoteWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const result = await storage.getDeliveryNoteWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Delivery note not found" });
       }
@@ -3077,8 +3081,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/delivery-notes", async (req, res) => {
+  app.post("/api/delivery-notes", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { items, ...deliveryNoteData } = req.body;
       
       if (!items || items.length === 0) {
@@ -3090,7 +3095,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         insertDeliveryNoteItemSchema.parse(item)
       );
 
-      const deliveryNote = await storage.createDeliveryNote(validatedDeliveryNote, validatedItems);
+      const deliveryNote = await storage.createDeliveryNote(ctx, validatedDeliveryNote, validatedItems);
       res.status(201).json(deliveryNote);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -3100,8 +3105,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/delivery-notes/:id", async (req, res) => {
+  app.put("/api/delivery-notes/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { items, ...deliveryNoteData } = req.body;
       
       // If items are provided, update both delivery note and items
@@ -3115,12 +3121,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           insertDeliveryNoteItemSchema.parse(item)
         );
 
-        const deliveryNote = await storage.updateDeliveryNoteWithItems(req.params.id, validatedDeliveryNote, validatedItems);
+        const deliveryNote = await storage.updateDeliveryNoteWithItems(ctx, req.params.id, validatedDeliveryNote, validatedItems);
         return res.json(deliveryNote);
       } else {
         // If no items, just update delivery note (for status changes, etc.)
         const validatedData = insertDeliveryNoteSchema.partial().parse(deliveryNoteData);
-        const deliveryNote = await storage.updateDeliveryNote(req.params.id, validatedData);
+        const deliveryNote = await storage.updateDeliveryNote(ctx, req.params.id, validatedData);
         if (!deliveryNote) {
           return res.status(404).json({ error: "Delivery note not found" });
         }
@@ -3134,9 +3140,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/delivery-notes/:id", async (req, res) => {
+  app.delete("/api/delivery-notes/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteDeliveryNote(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteDeliveryNote(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Delivery note not found" });
       }
@@ -3147,17 +3154,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delivery Proofs
-  app.get("/api/delivery-notes/:id/proofs", async (req, res) => {
+  app.get("/api/delivery-notes/:id/proofs", requireAuth, async (req, res) => {
     try {
-      const proofs = await storage.getDeliveryProofs(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const proofs = await storage.getDeliveryProofs(ctx, req.params.id);
       res.json(proofs);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch delivery proofs" });
     }
   });
 
-  app.post("/api/delivery-notes/:id/proof", async (req, res) => {
+  app.post("/api/delivery-notes/:id/proof", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { proofType, signature, photoData, remarks, gpsLat, gpsLng } = req.body;
       
       // Validate proof type
@@ -3209,7 +3218,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         fileUrl = photoData;
       }
 
-      const proof = await storage.createDeliveryProof({
+      const proof = await storage.createDeliveryProof(ctx, {
         deliveryNoteId: req.params.id,
         proofType,
         fileUrl,
@@ -3225,15 +3234,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delivery Events
-  app.post("/api/delivery-notes/:id/event", async (req, res) => {
+  app.post("/api/delivery-notes/:id/event", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { insertDeliveryEventSchema } = await import("@shared/schema");
       const eventData = {
         ...req.body,
         deliveryNoteId: req.params.id
       };
       const validatedEvent = insertDeliveryEventSchema.parse(eventData);
-      const event = await storage.createDeliveryEvent(validatedEvent);
+      const event = await storage.createDeliveryEvent(ctx, validatedEvent);
       res.status(201).json(event);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -3243,9 +3253,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/delivery-notes/:id/events", async (req, res) => {
+  app.get("/api/delivery-notes/:id/events", requireAuth, async (req, res) => {
     try {
-      const events = await storage.getDeliveryEventTimeline(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const events = await storage.getDeliveryEventTimeline(ctx, req.params.id);
       res.json(events);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch delivery events" });
@@ -3253,8 +3264,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delivery QR Codes
-  app.post("/api/delivery-notes/:id/qr", async (req, res) => {
+  app.post("/api/delivery-notes/:id/qr", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const QRCode = (await import("qrcode")).default;
       const { nanoid } = await import("nanoid");
       
@@ -3275,7 +3287,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 30);
 
-      const qrCode = await storage.createDeliveryQrCode({
+      const qrCode = await storage.createDeliveryQrCode(ctx, {
         deliveryNoteId: req.params.id,
         qrData,
         qrImageUrl,
@@ -3288,9 +3300,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/delivery-notes/:id/qr", async (req, res) => {
+  app.get("/api/delivery-notes/:id/qr", requireAuth, async (req, res) => {
     try {
-      const qrCode = await storage.getDeliveryQrCode(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const qrCode = await storage.getDeliveryQrCode(ctx, req.params.id);
       if (!qrCode) {
         return res.status(404).json({ error: "QR code not found" });
       }
@@ -3301,12 +3314,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dedicated status update endpoints
-  app.post("/api/delivery-notes/:id/mark-delivered", async (req, res) => {
+  app.post("/api/delivery-notes/:id/mark-delivered", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { receivedBy, receivedDate, remarks } = req.body;
       
       // Update delivery note status
-      const deliveryNote = await storage.updateDeliveryNote(req.params.id, {
+      const deliveryNote = await storage.updateDeliveryNote(ctx, req.params.id, {
         status: "delivered",
         receivedBy,
         receivedDate: receivedDate || new Date(),
@@ -3317,7 +3331,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Create delivered event
-      await storage.createDeliveryEvent({
+      await storage.createDeliveryEvent(ctx, {
         deliveryNoteId: req.params.id,
         eventType: "delivered",
         timestamp: new Date(),
@@ -3332,12 +3346,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/delivery-notes/:id/mark-returned", async (req, res) => {
+  app.post("/api/delivery-notes/:id/mark-returned", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { remarks, reason } = req.body;
       
       // Update delivery note status
-      const deliveryNote = await storage.updateDeliveryNote(req.params.id, {
+      const deliveryNote = await storage.updateDeliveryNote(ctx, req.params.id, {
         status: "returned",
       });
       
@@ -3346,7 +3361,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Create returned event
-      await storage.createDeliveryEvent({
+      await storage.createDeliveryEvent(ctx, {
         deliveryNoteId: req.params.id,
         eventType: "returned",
         timestamp: new Date(),
@@ -3361,21 +3376,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Public tracking endpoint (no auth required)
+  // Public tracking endpoint (no auth required) - Uses token to derive tenant context
   app.get("/api/track/:token", async (req, res) => {
     try {
-      const deliveryNote = await storage.getDeliveryNoteByQrToken(req.params.token);
-      if (!deliveryNote) {
+      // First, lookup the QR code and delivery note to get tenant context
+      const result = await db
+        .select({
+          qrCodeId: schema.deliveryQrCodes.id,
+          qrData: schema.deliveryQrCodes.qrData,
+          expiresAt: schema.deliveryQrCodes.expiresAt,
+          deliveryNoteId: schema.deliveryNotes.id,
+          tenantId: schema.deliveryNotes.tenantId,
+        })
+        .from(schema.deliveryQrCodes)
+        .innerJoin(schema.deliveryNotes, eq(schema.deliveryQrCodes.deliveryNoteId, schema.deliveryNotes.id))
+        .where(eq(schema.deliveryQrCodes.qrData, req.params.token));
+
+      if (result.length === 0) {
         return res.status(404).json({ error: "Delivery not found or tracking link expired" });
       }
 
-      const events = await storage.getDeliveryEventTimeline(deliveryNote.id);
+      const { expiresAt, deliveryNoteId, tenantId } = result[0];
+
+      // Check if QR code is expired
+      if (expiresAt && new Date(expiresAt) < new Date()) {
+        return res.status(404).json({ error: "Tracking link has expired" });
+      }
+
+      // Create RLS context from the tenant found via QR token
+      const ctx: RLSContext = { tenantId, isSuperAdmin: false };
+
+      // Now use standard RLS methods
+      const deliveryNote = await storage.getDeliveryNote(ctx, deliveryNoteId);
+      const events = await storage.getDeliveryEventTimeline(ctx, deliveryNoteId);
       
       res.json({
         deliveryNote,
         events
       });
     } catch (error) {
+      console.error("Public tracking error:", error);
       res.status(500).json({ error: "Failed to fetch tracking information" });
     }
   });
@@ -4306,16 +4346,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate Delivery Note PDF
-  app.post("/api/delivery-notes/:id/generate-pdf", async (req, res) => {
+  app.post("/api/delivery-notes/:id/generate-pdf", requireAuth, async (req, res) => {
     try {
-      const result = await storage.getDeliveryNoteWithItems(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const result = await storage.getDeliveryNoteWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Delivery note not found" });
       }
 
       const { deliveryNote, items } = result;
 
-      const client = await storage.getClient(deliveryNote.clientId);
+      const client = await storage.getClient(ctx, deliveryNote.clientId);
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }
