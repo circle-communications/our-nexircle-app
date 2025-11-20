@@ -1,0 +1,222 @@
+import jwt from 'jsonwebtoken';
+import { Request, Response, NextFunction } from 'express';
+import { createRLSContext, RLSContext } from '../rls-context';
+
+/**
+ * Extended Request interface with user and RLS context
+ */
+export interface AuthenticatedRequest extends Request {
+  user: {
+    userId: string;
+    email: string;
+    role: string;
+    tenantId?: string | null;
+    isSuperAdmin?: boolean;
+  };
+  rlsContext: RLSContext;
+}
+
+/**
+ * Tenant-aware authentication middleware
+ * 
+ * Verifies JWT, extracts user + tenant info, and creates RLS context
+ * for database queries with tenant isolation.
+ */
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const token = req.cookies?.authToken;
+    
+    if (!token) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+
+    const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+    const decoded = jwt.verify(token, secret) as {
+      userId: string;
+      email: string;
+      role: string;
+      tenantId?: string | null;
+      isSuperAdmin?: boolean;
+    };
+    
+    // Attach user info to request (including tenant info)
+    (req as any).user = {
+      userId: decoded.userId,
+      email: decoded.email,
+      role: decoded.role,
+      tenantId: decoded.tenantId || null,
+      isSuperAdmin: decoded.isSuperAdmin || false,
+    };
+
+    // Create and attach RLS context for database queries
+    (req as any).rlsContext = createRLSContext({
+      tenantId: decoded.tenantId || null,
+      isSuperAdmin: decoded.isSuperAdmin || false,
+      id: decoded.userId,
+    });
+
+    next();
+  } catch (error) {
+    console.error("Auth middleware error:", error);
+    res.status(401).json({ error: "Invalid or expired session" });
+  }
+}
+
+/**
+ * Optional authentication - sets user context if token exists,
+ * but doesn't require it. Useful for public endpoints that show
+ * different data when authenticated.
+ */
+export function optionalAuth(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const token = req.cookies?.authToken;
+    
+    if (!token) {
+      // No token - continue without user context
+      (req as any).user = null;
+      (req as any).rlsContext = createRLSContext({
+        tenantId: null,
+        isSuperAdmin: false,
+        id: undefined,
+      });
+      next();
+      return;
+    }
+
+    const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+    const decoded = jwt.verify(token, secret) as {
+      userId: string;
+      email: string;
+      role: string;
+      tenantId?: string | null;
+      isSuperAdmin?: boolean;
+    };
+    
+    (req as any).user = {
+      userId: decoded.userId,
+      email: decoded.email,
+      role: decoded.role,
+      tenantId: decoded.tenantId || null,
+      isSuperAdmin: decoded.isSuperAdmin || false,
+    };
+
+    (req as any).rlsContext = createRLSContext({
+      tenantId: decoded.tenantId || null,
+      isSuperAdmin: decoded.isSuperAdmin || false,
+      id: decoded.userId,
+    });
+
+    next();
+  } catch (error) {
+    // Invalid token - continue without user context
+    (req as any).user = null;
+    (req as any).rlsContext = createRLSContext({
+      tenantId: null,
+      isSuperAdmin: false,
+      id: undefined,
+    });
+    next();
+  }
+}
+
+/**
+ * Super admin only middleware
+ * Requires authentication AND super admin role
+ */
+export function requireSuperAdmin(req: Request, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    const user = (req as any).user;
+    
+    if (!user?.isSuperAdmin) {
+      res.status(403).json({ 
+        error: "Forbidden. Super admin access required." 
+      });
+      return;
+    }
+    
+    next();
+  });
+}
+
+/**
+ * Tenant admin only middleware
+ * Requires authentication AND admin role within tenant
+ */
+export function requireTenantAdmin(req: Request, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    const user = (req as any).user;
+    
+    if (!user?.tenantId && !user?.isSuperAdmin) {
+      res.status(403).json({ 
+        error: "Forbidden. Tenant admin access required." 
+      });
+      return;
+    }
+    
+    if (user.role !== 'admin' && !user.isSuperAdmin) {
+      res.status(403).json({ 
+        error: "Forbidden. Admin role required." 
+      });
+      return;
+    }
+    
+    next();
+  });
+}
+
+/**
+ * Tenant-scoped middleware
+ * Ensures user belongs to a specific tenant (no super admins)
+ */
+export function requireTenantMember(req: Request, res: Response, next: NextFunction): void {
+  requireAuth(req, res, () => {
+    const user = (req as any).user;
+    
+    if (!user?.tenantId) {
+      res.status(403).json({ 
+        error: "Forbidden. You must belong to a tenant to access this resource." 
+      });
+      return;
+    }
+    
+    next();
+  });
+}
+
+/**
+ * Generate JWT token with tenant info
+ */
+export function generateAuthToken(user: {
+  id: string;
+  email: string;
+  role: string;
+  tenantId?: string | null;
+  isSuperAdmin?: boolean;
+}): string {
+  const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+  
+  return jwt.sign(
+    {
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenantId || null,
+      isSuperAdmin: user.isSuperAdmin || false,
+    },
+    secret,
+    { expiresIn: '7d' }
+  );
+}
+
+/**
+ * Set auth cookie with token
+ */
+export function setAuthCookie(res: Response, token: string): void {
+  res.cookie('authToken', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  });
+}

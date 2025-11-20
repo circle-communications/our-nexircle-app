@@ -10,13 +10,22 @@ import { paginationQuerySchema } from "./services/pagination";
 import { exportToCSV, exportToExcel, exportToPDF, type ExportColumn } from "./services/export";
 import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptData, type ExpenseData, type DeliveryNoteData } from "./services/pdfGenerator";
 import { tenantProvisioning } from "./services/tenant-provisioning";
+import { 
+  requireAuth, 
+  requireSuperAdmin, 
+  requireTenantAdmin, 
+  requireTenantMember,
+  optionalAuth,
+  generateAuthToken,
+  setAuthCookie
+} from "./middleware/auth";
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
-// Extend Express Request to include user
+// Extend Express Request to include user and RLS context
 declare global {
   namespace Express {
     interface Request {
@@ -24,7 +33,10 @@ declare global {
         userId: string;
         email: string;
         role: string;
+        tenantId?: string | null;
+        isSuperAdmin?: boolean;
       };
+      rlsContext?: import('./rls-context').RLSContext;
     }
   }
 }
@@ -93,62 +105,6 @@ function hasModuleAccess(userRole: string, module: string): boolean {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
-  // ===== AUTHENTICATION MIDDLEWARE =====
-  
-  // Middleware to check if user is authenticated
-  function requireAuth(req: any, res: any, next: any) {
-    try {
-      const token = req.cookies?.authToken;
-      
-      if (!token) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
-
-      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-      const decoded = jwt.verify(token, secret) as { userId: string; email: string; role: string };
-      
-      // Attach user info to request
-      req.user = decoded;
-      next();
-    } catch (error) {
-      console.error("Auth middleware error:", error);
-      return res.status(401).json({ error: "Invalid or expired session" });
-    }
-  }
-
-  // Update getUserContext to use real authentication
-  function getUserContext(req: any): { userId: string; userRole: string } {
-    // If user is authenticated via middleware, use that
-    if (req.user) {
-      return {
-        userId: req.user.userId,
-        userRole: req.user.role,
-      };
-    }
-    
-    // DEVELOPMENT ONLY: Allow role override via X-User-Role header for testing RBAC
-    const isDevelopment = process.env.NODE_ENV === "development";
-    const roleOverride = req.headers["x-user-role"];
-    
-    if (isDevelopment && roleOverride) {
-      const validRoles = ["admin", "manager", "user"];
-      const role = String(roleOverride).toLowerCase();
-      
-      if (validRoles.includes(role)) {
-        return {
-          userId: `mock-${role}-user`,
-          userRole: role,
-        };
-      }
-    }
-    
-    // Default for development
-    return {
-      userId: "mock-admin-user",
-      userRole: "admin",
-    };
-  }
-
   // ===== AUTHENTICATION ROUTES =====
 
   // Get current user
@@ -230,25 +186,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      // Generate JWT token
-      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-      const authToken = jwt.sign(
-        { 
-          userId: newUser.id,
-          email: newUser.email,
-          role: newUser.role,
-        },
-        secret,
-        { expiresIn: '7d' }
-      );
+      // Generate JWT token with tenant info
+      const authToken = generateAuthToken({
+        id: newUser.id,
+        email: newUser.email,
+        role: newUser.role,
+        tenantId: newUser.tenantId,
+        isSuperAdmin: newUser.isSuperAdmin,
+      });
 
       // Set secure httpOnly cookie
-      res.cookie('authToken', authToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
+      setAuthCookie(res, authToken);
 
       // Don't send password hash
       const { password: _, ...userWithoutPassword } = newUser;
@@ -310,25 +258,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Account is suspended or inactive" });
       }
 
-      // Generate JWT token
-      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-      const authToken = jwt.sign(
-        { 
-          userId: user.id,
-          email: user.email,
-          role: user.role,
-        },
-        secret,
-        { expiresIn: '7d' }
-      );
+      // Generate JWT token with tenant info
+      const authToken = generateAuthToken({
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        tenantId: user.tenantId,
+        isSuperAdmin: user.isSuperAdmin,
+      });
 
       // Set secure httpOnly cookie
-      res.cookie('authToken', authToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
+      setAuthCookie(res, authToken);
 
       // Don't send password hash
       const { password: _, ...userWithoutPassword } = user;
@@ -458,25 +398,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
             return res.redirect("/login?error=authentication_failed");
           }
 
-          // Generate JWT token
-          const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-          const authToken = jwt.sign(
-            { 
-              userId: user.id,
-              email: user.email,
-              role: user.role,
-            },
-            secret,
-            { expiresIn: '7d' }
-          );
+          // Generate JWT token with tenant info
+          const authToken = generateAuthToken({
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            tenantId: user.tenantId,
+            isSuperAdmin: user.isSuperAdmin,
+          });
 
           // Set secure httpOnly cookie
-          res.cookie('authToken', authToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-          });
+          setAuthCookie(res, authToken);
 
           // Redirect to dashboard
           res.redirect("/");
@@ -543,26 +475,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Provision the tenant
       const provisionedTenant = await tenantProvisioning.provisionTenant(data);
 
-      // Generate JWT token for the admin user
-      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-      const authToken = jwt.sign(
-        {
-          userId: provisionedTenant.adminUser.id,
-          email: provisionedTenant.adminUser.email,
-          role: provisionedTenant.adminUser.role,
-          tenantId: provisionedTenant.tenant.id, // Important: Include tenant ID
-        },
-        secret,
-        { expiresIn: '7d' }
-      );
+      // Generate JWT token for the admin user with tenant info
+      const authToken = generateAuthToken({
+        id: provisionedTenant.adminUser.id,
+        email: provisionedTenant.adminUser.email,
+        role: provisionedTenant.adminUser.role,
+        tenantId: provisionedTenant.tenant.id,
+        isSuperAdmin: provisionedTenant.adminUser.isSuperAdmin || false,
+      });
 
       // Set secure httpOnly cookie
-      res.cookie('authToken', authToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
+      setAuthCookie(res, authToken);
 
       res.status(201).json({
         tenant: provisionedTenant.tenant,
