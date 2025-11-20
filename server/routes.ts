@@ -4049,18 +4049,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ===== Payment Reminder Rules API =====
-  app.get("/api/payment-reminder-rules", async (req, res) => {
+  app.get("/api/payment-reminder-rules", requireAuth, async (req, res) => {
     try {
-      const rules = await storage.getAllPaymentReminderRules();
+      const ctx = createRLSContext(req.user);
+      const rules = await storage.getAllPaymentReminderRules(ctx);
       res.json(rules);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch payment reminder rules" });
     }
   });
 
-  app.get("/api/payment-reminder-rules/:id", async (req, res) => {
+  app.get("/api/payment-reminder-rules/:id", requireAuth, async (req, res) => {
     try {
-      const rule = await storage.getPaymentReminderRule(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const rule = await storage.getPaymentReminderRule(ctx, req.params.id);
       if (!rule) {
         return res.status(404).json({ error: "Payment reminder rule not found" });
       }
@@ -4070,11 +4072,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/payment-reminder-rules", async (req, res) => {
+  app.post("/api/payment-reminder-rules", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { insertPaymentReminderRuleSchema } = await import("@shared/schema");
       const validatedData = insertPaymentReminderRuleSchema.parse(req.body);
-      const rule = await storage.createPaymentReminderRule(validatedData);
+      const rule = await storage.createPaymentReminderRule(ctx, validatedData);
       res.status(201).json(rule);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -4084,11 +4087,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/payment-reminder-rules/:id", async (req, res) => {
+  app.put("/api/payment-reminder-rules/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { insertPaymentReminderRuleSchema } = await import("@shared/schema");
       const validatedData = insertPaymentReminderRuleSchema.partial().parse(req.body);
-      const rule = await storage.updatePaymentReminderRule(req.params.id, validatedData);
+      const rule = await storage.updatePaymentReminderRule(ctx, req.params.id, validatedData);
       if (!rule) {
         return res.status(404).json({ error: "Payment reminder rule not found" });
       }
@@ -4101,9 +4105,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/payment-reminder-rules/:id", async (req, res) => {
+  app.delete("/api/payment-reminder-rules/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deletePaymentReminderRule(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deletePaymentReminderRule(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Payment reminder rule not found" });
       }
@@ -5063,9 +5068,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ===== PROJECTS & TIME TRACKING ROUTES =====
 
   // Projects CRUD
-  app.get("/api/projects", async (req, res) => {
+  app.get("/api/projects", requireAuth, async (req, res) => {
     try {
-      const projects = await storage.getAllProjects();
+      const ctx = createRLSContext(req.user);
+      const projects = await storage.getAllProjects(ctx);
       res.json(projects);
     } catch (error) {
       console.error("Error fetching projects:", error);
@@ -5073,10 +5079,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/projects/:id", async (req, res) => {
+  app.get("/api/projects/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const result = await storage.getProjectWithClient(id);
+      const result = await storage.getProjectWithClient(ctx, id);
       
       if (!result) {
         return res.status(404).json({ error: "Project not found" });
@@ -5089,10 +5096,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/projects", async (req, res) => {
+  app.post("/api/projects", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const projectData = insertProjectSchema.parse(req.body);
-      const project = await storage.createProject(projectData);
+      const project = await storage.createProject(ctx, projectData);
       res.status(201).json(project);
     } catch (error: any) {
       console.error("Error creating project:", error);
@@ -5103,11 +5111,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/projects/:id", async (req, res) => {
+  app.patch("/api/projects/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
       const projectData = insertProjectSchema.partial().parse(req.body);
-      const project = await storage.updateProject(id, projectData);
+      const project = await storage.updateProject(ctx, id, projectData);
       
       if (!project) {
         return res.status(404).json({ error: "Project not found" });
@@ -5123,10 +5132,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/projects/:id", async (req, res) => {
+  app.delete("/api/projects/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const success = await storage.deleteProject(id);
+      const success = await storage.deleteProject(ctx, id);
       
       if (!success) {
         return res.status(404).json({ error: "Project not found" });
@@ -5139,10 +5149,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/projects/:id/stats", async (req, res) => {
+  app.get("/api/projects/:id/stats", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const stats = await storage.getProjectStats(id);
+      const stats = await storage.getProjectStats(ctx, id);
       res.json(stats);
     } catch (error) {
       console.error("Error fetching project stats:", error);
@@ -5150,10 +5161,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/clients/:id/projects", async (req, res) => {
+  app.get("/api/clients/:id/projects", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const projects = await storage.getProjectsByClient(id);
+      const projects = await storage.getProjectsByClient(ctx, id);
       res.json(projects);
     } catch (error) {
       console.error("Error fetching client projects:", error);
@@ -5162,9 +5174,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Time Entries CRUD
-  app.get("/api/time-entries", async (req, res) => {
+  app.get("/api/time-entries", requireAuth, async (req, res) => {
     try {
-      const timeEntries = await storage.getAllTimeEntries();
+      const ctx = createRLSContext(req.user);
+      const timeEntries = await storage.getAllTimeEntries(ctx);
       res.json(timeEntries);
     } catch (error) {
       console.error("Error fetching time entries:", error);
@@ -5172,10 +5185,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/time-entries/:id", async (req, res) => {
+  app.get("/api/time-entries/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const timeEntry = await storage.getTimeEntry(id);
+      const timeEntry = await storage.getTimeEntry(ctx, id);
       
       if (!timeEntry) {
         return res.status(404).json({ error: "Time entry not found" });
@@ -5188,10 +5202,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/time-entries", async (req, res) => {
+  app.post("/api/time-entries", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const timeEntryData = insertTimeEntrySchema.parse(req.body);
-      const timeEntry = await storage.createTimeEntry(timeEntryData);
+      const timeEntry = await storage.createTimeEntry(ctx, timeEntryData);
       res.status(201).json(timeEntry);
     } catch (error: any) {
       console.error("Error creating time entry:", error);
@@ -5202,11 +5217,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/time-entries/:id", async (req, res) => {
+  app.patch("/api/time-entries/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
       const timeEntryData = insertTimeEntrySchema.partial().parse(req.body);
-      const timeEntry = await storage.updateTimeEntry(id, timeEntryData);
+      const timeEntry = await storage.updateTimeEntry(ctx, id, timeEntryData);
       
       if (!timeEntry) {
         return res.status(404).json({ error: "Time entry not found" });
@@ -5222,10 +5238,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/time-entries/:id", async (req, res) => {
+  app.delete("/api/time-entries/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const success = await storage.deleteTimeEntry(id);
+      const success = await storage.deleteTimeEntry(ctx, id);
       
       if (!success) {
         return res.status(404).json({ error: "Time entry not found" });
@@ -5238,10 +5255,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/projects/:id/time-entries", async (req, res) => {
+  app.get("/api/projects/:id/time-entries", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { id } = req.params;
-      const timeEntries = await storage.getTimeEntriesByProject(id);
+      const timeEntries = await storage.getTimeEntriesByProject(ctx, id);
       res.json(timeEntries);
     } catch (error) {
       console.error("Error fetching project time entries:", error);
@@ -5249,10 +5267,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/time-entries/unbilled", async (req, res) => {
+  app.get("/api/time-entries/unbilled", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { projectId } = req.query;
-      const timeEntries = await storage.getUnbilledTimeEntries(projectId as string | undefined);
+      const timeEntries = await storage.getUnbilledTimeEntries(ctx, projectId as string | undefined);
       res.json(timeEntries);
     } catch (error) {
       console.error("Error fetching unbilled time entries:", error);
@@ -5260,15 +5279,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/time-entries/mark-billed", async (req, res) => {
+  app.post("/api/time-entries/mark-billed", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { timeEntryIds, invoiceId } = req.body;
       
       if (!Array.isArray(timeEntryIds) || !invoiceId) {
         return res.status(400).json({ error: "Invalid request data" });
       }
 
-      await storage.markTimeEntriesAsBilled(timeEntryIds, invoiceId);
+      await storage.markTimeEntriesAsBilled(ctx, timeEntryIds, invoiceId);
       res.json({ success: true });
     } catch (error) {
       console.error("Error marking time entries as billed:", error);

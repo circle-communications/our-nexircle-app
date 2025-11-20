@@ -2979,102 +2979,200 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Payment Reminder Rules Methods
-  async getAllPaymentReminderRules(): Promise<PaymentReminderRule[]> {
-    return await db.select().from(schema.paymentReminderRules).orderBy(asc(schema.paymentReminderRules.ruleName));
+  async getAllPaymentReminderRules(ctx: RLSContext): Promise<PaymentReminderRule[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.paymentReminderRules)
+      .where(eq(schema.paymentReminderRules.tenantId, tenantId))
+      .orderBy(asc(schema.paymentReminderRules.ruleName));
   }
 
-  async getPaymentReminderRule(id: string): Promise<PaymentReminderRule | undefined> {
-    const result = await db.select().from(schema.paymentReminderRules)
-      .where(eq(schema.paymentReminderRules.id, id));
+  async getPaymentReminderRule(ctx: RLSContext, id: string): Promise<PaymentReminderRule | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.paymentReminderRules)
+      .where(and(
+        eq(schema.paymentReminderRules.id, id),
+        eq(schema.paymentReminderRules.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async createPaymentReminderRule(rule: InsertPaymentReminderRule): Promise<PaymentReminderRule> {
-    const result = await db.insert(schema.paymentReminderRules).values(rule).returning();
-    return result[0];
-  }
-
-  async updatePaymentReminderRule(id: string, rule: Partial<InsertPaymentReminderRule>): Promise<PaymentReminderRule | undefined> {
-    const result = await db.update(schema.paymentReminderRules)
-      .set({ ...rule, updatedAt: new Date() })
-      .where(eq(schema.paymentReminderRules.id, id))
+  async createPaymentReminderRule(ctx: RLSContext, rule: InsertPaymentReminderRule): Promise<PaymentReminderRule> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.paymentReminderRules)
+      .values({ ...rule, tenantId })
       .returning();
     return result[0];
   }
 
-  async deletePaymentReminderRule(id: string): Promise<boolean> {
-    const result = await db.delete(schema.paymentReminderRules)
-      .where(eq(schema.paymentReminderRules.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
-  }
-
-  async createPaymentReminderLog(log: InsertPaymentReminderLog): Promise<PaymentReminderLog> {
-    const result = await db.insert(schema.paymentReminderLogs).values(log).returning();
+  async updatePaymentReminderRule(ctx: RLSContext, id: string, rule: Partial<InsertPaymentReminderRule>): Promise<PaymentReminderRule | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.paymentReminderRules)
+      .set({ ...rule, updatedAt: new Date() })
+      .where(and(
+        eq(schema.paymentReminderRules.id, id),
+        eq(schema.paymentReminderRules.tenantId, tenantId)
+      ))
+      .returning();
     return result[0];
   }
 
-  async getPaymentReminderLogsByInvoice(invoiceId: string): Promise<PaymentReminderLog[]> {
-    return await db.select().from(schema.paymentReminderLogs)
-      .where(eq(schema.paymentReminderLogs.invoiceId, invoiceId))
+  async deletePaymentReminderRule(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.paymentReminderRules)
+      .where(and(
+        eq(schema.paymentReminderRules.id, id),
+        eq(schema.paymentReminderRules.tenantId, tenantId)
+      ));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async createPaymentReminderLog(ctx: RLSContext, log: InsertPaymentReminderLog): Promise<PaymentReminderLog> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the invoice belongs to the tenant
+    const invoice = await this.getInvoice(ctx, log.invoiceId);
+    if (!invoice) {
+      throw new Error("Invoice not found or access denied");
+    }
+    // If ruleId is provided, validate it belongs to the tenant
+    if (log.ruleId) {
+      const rule = await this.getPaymentReminderRule(ctx, log.ruleId);
+      if (!rule) {
+        throw new Error("Payment reminder rule not found or access denied");
+      }
+    }
+    const result = await db.insert(schema.paymentReminderLogs)
+      .values({ ...log, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async getPaymentReminderLogsByInvoice(ctx: RLSContext, invoiceId: string): Promise<PaymentReminderLog[]> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the invoice belongs to the tenant
+    const invoice = await this.getInvoice(ctx, invoiceId);
+    if (!invoice) {
+      return [];
+    }
+    return await db.select()
+      .from(schema.paymentReminderLogs)
+      .where(and(
+        eq(schema.paymentReminderLogs.invoiceId, invoiceId),
+        eq(schema.paymentReminderLogs.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.paymentReminderLogs.sentAt));
   }
 
   // Webhook Management Methods
-  async getAllWebhookSubscriptions(): Promise<any[]> {
-    return await db.select().from(schema.webhookSubscriptions).orderBy(desc(schema.webhookSubscriptions.createdAt));
+  async getAllWebhookSubscriptions(ctx: RLSContext): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.webhookSubscriptions)
+      .where(eq(schema.webhookSubscriptions.tenantId, tenantId))
+      .orderBy(desc(schema.webhookSubscriptions.createdAt));
   }
 
-  async getWebhookSubscription(id: string): Promise<any | undefined> {
-    const result = await db.select().from(schema.webhookSubscriptions).where(eq(schema.webhookSubscriptions.id, id));
+  async getWebhookSubscription(ctx: RLSContext, id: string): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.webhookSubscriptions)
+      .where(and(
+        eq(schema.webhookSubscriptions.id, id),
+        eq(schema.webhookSubscriptions.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async createWebhookSubscription(subscription: any): Promise<any> {
-    const result = await db.insert(schema.webhookSubscriptions).values(subscription).returning();
-    return result[0];
-  }
-
-  async updateWebhookSubscription(id: string, subscription: any): Promise<any | undefined> {
-    const result = await db.update(schema.webhookSubscriptions)
-      .set({ ...subscription, updatedAt: new Date() })
-      .where(eq(schema.webhookSubscriptions.id, id))
+  async createWebhookSubscription(ctx: RLSContext, subscription: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.webhookSubscriptions)
+      .values({ ...subscription, tenantId })
       .returning();
     return result[0];
   }
 
-  async deleteWebhookSubscription(id: string): Promise<boolean> {
-    const result = await db.delete(schema.webhookSubscriptions).where(eq(schema.webhookSubscriptions.id, id)).returning();
-    return result.length > 0;
-  }
-
-  async createWebhookLog(log: any): Promise<any> {
-    const result = await db.insert(schema.webhookLogs).values(log).returning();
+  async updateWebhookSubscription(ctx: RLSContext, id: string, subscription: any): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.webhookSubscriptions)
+      .set({ ...subscription, updatedAt: new Date() })
+      .where(and(
+        eq(schema.webhookSubscriptions.id, id),
+        eq(schema.webhookSubscriptions.tenantId, tenantId)
+      ))
+      .returning();
     return result[0];
   }
 
-  async getWebhookLogs(subscriptionId: string): Promise<any[]> {
+  async deleteWebhookSubscription(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.webhookSubscriptions)
+      .where(and(
+        eq(schema.webhookSubscriptions.id, id),
+        eq(schema.webhookSubscriptions.tenantId, tenantId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async createWebhookLog(ctx: RLSContext, log: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the subscription belongs to the tenant
+    const subscription = await this.getWebhookSubscription(ctx, log.subscriptionId);
+    if (!subscription) {
+      throw new Error("Webhook subscription not found or access denied");
+    }
+    const result = await db.insert(schema.webhookLogs)
+      .values({ ...log, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async getWebhookLogs(ctx: RLSContext, subscriptionId: string): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the subscription belongs to the tenant
+    const subscription = await this.getWebhookSubscription(ctx, subscriptionId);
+    if (!subscription) {
+      return [];
+    }
     return await db.select()
       .from(schema.webhookLogs)
-      .where(eq(schema.webhookLogs.subscriptionId, subscriptionId))
+      .where(and(
+        eq(schema.webhookLogs.subscriptionId, subscriptionId),
+        eq(schema.webhookLogs.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.webhookLogs.createdAt))
       .limit(100);
   }
 
   // Short Link Methods
-  async createShortLink(link: any): Promise<any> {
-    const result = await db.insert(schema.shortLinks).values(link).returning();
+  async createShortLink(ctx: RLSContext, link: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.shortLinks)
+      .values({ ...link, tenantId })
+      .returning();
     return result[0];
   }
 
-  async getShortLinkByToken(token: string): Promise<any | undefined> {
-    const result = await db.select().from(schema.shortLinks).where(eq(schema.shortLinks.token, token));
+  async getShortLinkByToken(ctx: RLSContext, token: string): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.shortLinks)
+      .where(and(
+        eq(schema.shortLinks.token, token),
+        eq(schema.shortLinks.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async incrementShortLinkAccess(id: string): Promise<void> {
+  async incrementShortLinkAccess(ctx: RLSContext, id: string): Promise<void> {
+    const tenantId = requireTenant(ctx);
     await db.update(schema.shortLinks)
       .set({ accessCount: sql`${schema.shortLinks.accessCount} + 1` })
-      .where(eq(schema.shortLinks.id, id));
+      .where(and(
+        eq(schema.shortLinks.id, id),
+        eq(schema.shortLinks.tenantId, tenantId)
+      ));
   }
 
   // Document Send Log Methods
@@ -3374,55 +3472,99 @@ export class DatabaseStorage implements IStorage {
 
   // ===== PROJECTS & TIME TRACKING IMPLEMENTATION =====
 
-  async getAllProjects(): Promise<schema.Project[]> {
-    return await db.select().from(schema.projects).orderBy(desc(schema.projects.createdAt));
+  async getAllProjects(ctx: RLSContext): Promise<schema.Project[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.projects)
+      .where(eq(schema.projects.tenantId, tenantId))
+      .orderBy(desc(schema.projects.createdAt));
   }
 
-  async getProject(id: string): Promise<schema.Project | undefined> {
-    const result = await db.select().from(schema.projects).where(eq(schema.projects.id, id));
+  async getProject(ctx: RLSContext, id: string): Promise<schema.Project | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.projects)
+      .where(and(
+        eq(schema.projects.id, id),
+        eq(schema.projects.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async getProjectWithClient(id: string): Promise<{ project: schema.Project; client: Client | null } | undefined> {
-    const project = await this.getProject(id);
+  async getProjectWithClient(ctx: RLSContext, id: string): Promise<{ project: schema.Project; client: Client | null } | undefined> {
+    const project = await this.getProject(ctx, id);
     if (!project) return undefined;
 
-    const client = await this.getClient(project.clientId);
+    const client = await this.getClient(ctx, project.clientId);
     return { project, client: client || null };
   }
 
-  async createProject(project: schema.InsertProject): Promise<schema.Project> {
-    const result = await db.insert(schema.projects).values(project).returning();
-    return result[0];
-  }
-
-  async updateProject(id: string, project: Partial<schema.InsertProject>): Promise<schema.Project | undefined> {
-    const result = await db
-      .update(schema.projects)
-      .set({ ...project, updatedAt: new Date() })
-      .where(eq(schema.projects.id, id))
+  async createProject(ctx: RLSContext, project: schema.InsertProject): Promise<schema.Project> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the client belongs to the tenant
+    const client = await this.getClient(ctx, project.clientId);
+    if (!client) {
+      throw new Error("Client not found or access denied");
+    }
+    const result = await db.insert(schema.projects)
+      .values({ ...project, tenantId })
       .returning();
     return result[0];
   }
 
-  async deleteProject(id: string): Promise<boolean> {
-    const result = await db.delete(schema.projects).where(eq(schema.projects.id, id));
+  async updateProject(ctx: RLSContext, id: string, project: Partial<schema.InsertProject>): Promise<schema.Project | undefined> {
+    const tenantId = requireTenant(ctx);
+    // If updating clientId, validate new client belongs to tenant
+    if (project.clientId) {
+      const client = await this.getClient(ctx, project.clientId);
+      if (!client) {
+        throw new Error("Client not found or access denied");
+      }
+    }
+    const result = await db
+      .update(schema.projects)
+      .set({ ...project, updatedAt: new Date() })
+      .where(and(
+        eq(schema.projects.id, id),
+        eq(schema.projects.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteProject(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.projects)
+      .where(and(
+        eq(schema.projects.id, id),
+        eq(schema.projects.tenantId, tenantId)
+      ));
     return result.rowCount ? result.rowCount > 0 : false;
   }
 
-  async getProjectsByClient(clientId: string): Promise<schema.Project[]> {
-    return await db.select().from(schema.projects)
-      .where(eq(schema.projects.clientId, clientId))
+  async getProjectsByClient(ctx: RLSContext, clientId: string): Promise<schema.Project[]> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the client belongs to the tenant
+    const client = await this.getClient(ctx, clientId);
+    if (!client) {
+      return [];
+    }
+    return await db.select()
+      .from(schema.projects)
+      .where(and(
+        eq(schema.projects.clientId, clientId),
+        eq(schema.projects.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.projects.createdAt));
   }
 
-  async getProjectStats(projectId: string): Promise<{
+  async getProjectStats(ctx: RLSContext, projectId: string): Promise<{
     totalHours: string;
     billableHours: string;
     unbilledHours: string;
     totalCost: string;
   }> {
-    const project = await this.getProject(projectId);
+    const project = await this.getProject(ctx, projectId);
     if (!project) {
       return {
         totalHours: "0",
@@ -3432,7 +3574,7 @@ export class DatabaseStorage implements IStorage {
       };
     }
 
-    const timeEntries = await this.getTimeEntriesByProject(projectId);
+    const timeEntries = await this.getTimeEntriesByProject(ctx, projectId);
     
     const totalHours = timeEntries.reduce((sum, entry) => sum + parseFloat(entry.hours), 0);
     const billableHours = timeEntries
@@ -3453,34 +3595,66 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAllTimeEntries(): Promise<schema.TimeEntry[]> {
-    return await db.select().from(schema.timeEntries).orderBy(desc(schema.timeEntries.date));
+  async getAllTimeEntries(ctx: RLSContext): Promise<schema.TimeEntry[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.timeEntries)
+      .where(eq(schema.timeEntries.tenantId, tenantId))
+      .orderBy(desc(schema.timeEntries.date));
   }
 
-  async getTimeEntry(id: string): Promise<schema.TimeEntry | undefined> {
-    const result = await db.select().from(schema.timeEntries).where(eq(schema.timeEntries.id, id));
+  async getTimeEntry(ctx: RLSContext, id: string): Promise<schema.TimeEntry | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.timeEntries)
+      .where(and(
+        eq(schema.timeEntries.id, id),
+        eq(schema.timeEntries.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async getTimeEntriesByProject(projectId: string): Promise<schema.TimeEntry[]> {
-    return await db.select().from(schema.timeEntries)
-      .where(eq(schema.timeEntries.projectId, projectId))
+  async getTimeEntriesByProject(ctx: RLSContext, projectId: string): Promise<schema.TimeEntry[]> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the project belongs to the tenant
+    const project = await this.getProject(ctx, projectId);
+    if (!project) {
+      return [];
+    }
+    return await db.select()
+      .from(schema.timeEntries)
+      .where(and(
+        eq(schema.timeEntries.projectId, projectId),
+        eq(schema.timeEntries.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.timeEntries.date));
   }
 
-  async getTimeEntriesByUser(userId: string): Promise<schema.TimeEntry[]> {
-    return await db.select().from(schema.timeEntries)
-      .where(eq(schema.timeEntries.userId, userId))
+  async getTimeEntriesByUser(ctx: RLSContext, userId: string): Promise<schema.TimeEntry[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.timeEntries)
+      .where(and(
+        eq(schema.timeEntries.userId, userId),
+        eq(schema.timeEntries.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.timeEntries.date));
   }
 
-  async getUnbilledTimeEntries(projectId?: string): Promise<schema.TimeEntry[]> {
+  async getUnbilledTimeEntries(ctx: RLSContext, projectId?: string): Promise<schema.TimeEntry[]> {
+    const tenantId = requireTenant(ctx);
     const conditions = [
       eq(schema.timeEntries.billable, true),
-      sql`${schema.timeEntries.invoiceId} IS NULL`
+      sql`${schema.timeEntries.invoiceId} IS NULL`,
+      eq(schema.timeEntries.tenantId, tenantId)
     ];
     
     if (projectId) {
+      // Validate that the project belongs to the tenant
+      const project = await this.getProject(ctx, projectId);
+      if (!project) {
+        return [];
+      }
       conditions.push(eq(schema.timeEntries.projectId, projectId));
     }
 
@@ -3489,30 +3663,77 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(schema.timeEntries.date));
   }
 
-  async createTimeEntry(timeEntry: schema.InsertTimeEntry): Promise<schema.TimeEntry> {
-    const result = await db.insert(schema.timeEntries).values(timeEntry).returning();
-    return result[0];
-  }
-
-  async updateTimeEntry(id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined> {
-    const result = await db
-      .update(schema.timeEntries)
-      .set({ ...timeEntry, updatedAt: new Date() })
-      .where(eq(schema.timeEntries.id, id))
+  async createTimeEntry(ctx: RLSContext, timeEntry: schema.InsertTimeEntry): Promise<schema.TimeEntry> {
+    const tenantId = requireTenant(ctx);
+    // Validate that the project belongs to the tenant
+    const project = await this.getProject(ctx, timeEntry.projectId);
+    if (!project) {
+      throw new Error("Project not found or access denied");
+    }
+    // If invoiceId is provided, validate it belongs to tenant
+    if (timeEntry.invoiceId) {
+      const invoice = await this.getInvoice(ctx, timeEntry.invoiceId);
+      if (!invoice) {
+        throw new Error("Invoice not found or access denied");
+      }
+    }
+    const result = await db.insert(schema.timeEntries)
+      .values({ ...timeEntry, tenantId })
       .returning();
     return result[0];
   }
 
-  async deleteTimeEntry(id: string): Promise<boolean> {
-    const result = await db.delete(schema.timeEntries).where(eq(schema.timeEntries.id, id));
+  async updateTimeEntry(ctx: RLSContext, id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined> {
+    const tenantId = requireTenant(ctx);
+    // If updating projectId, validate new project belongs to tenant
+    if (timeEntry.projectId) {
+      const project = await this.getProject(ctx, timeEntry.projectId);
+      if (!project) {
+        throw new Error("Project not found or access denied");
+      }
+    }
+    // If updating invoiceId, validate it belongs to tenant
+    if (timeEntry.invoiceId) {
+      const invoice = await this.getInvoice(ctx, timeEntry.invoiceId);
+      if (!invoice) {
+        throw new Error("Invoice not found or access denied");
+      }
+    }
+    const result = await db
+      .update(schema.timeEntries)
+      .set({ ...timeEntry, updatedAt: new Date() })
+      .where(and(
+        eq(schema.timeEntries.id, id),
+        eq(schema.timeEntries.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteTimeEntry(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.timeEntries)
+      .where(and(
+        eq(schema.timeEntries.id, id),
+        eq(schema.timeEntries.tenantId, tenantId)
+      ));
     return result.rowCount ? result.rowCount > 0 : false;
   }
 
-  async markTimeEntriesAsBilled(timeEntryIds: string[], invoiceId: string): Promise<boolean> {
+  async markTimeEntriesAsBilled(ctx: RLSContext, timeEntryIds: string[], invoiceId: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    // Validate invoice belongs to tenant
+    const invoice = await this.getInvoice(ctx, invoiceId);
+    if (!invoice) {
+      throw new Error("Invoice not found or access denied");
+    }
     await db
       .update(schema.timeEntries)
       .set({ invoiceId, updatedAt: new Date() })
-      .where(inArray(schema.timeEntries.id, timeEntryIds));
+      .where(and(
+        inArray(schema.timeEntries.id, timeEntryIds),
+        eq(schema.timeEntries.tenantId, tenantId)
+      ));
     return true;
   }
 }
