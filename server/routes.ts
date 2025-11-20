@@ -19,6 +19,7 @@ import {
   generateAuthToken,
   setAuthCookie
 } from "./middleware/auth";
+import { createRLSContext } from './rls-context';
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
@@ -53,35 +54,6 @@ async function getEnabledEmailIntegrations() {
   return integrations;
 }
 
-// TODO: Replace with actual session-based authentication
-// This is a temporary mock until full authentication is implemented
-function getUserContext(req: any): { userId: string; userRole: string } {
-  // DEVELOPMENT ONLY: Allow role override via X-User-Role header for testing RBAC
-  // Remove this in production and use req.session or req.user instead
-  const isDevelopment = process.env.NODE_ENV === "development";
-  const roleOverride = req.headers["x-user-role"];
-  
-  if (isDevelopment && roleOverride) {
-    // Validate role is one of the allowed values (updated to new three-role system)
-    const validRoles = ["admin", "manager", "user"];
-    const role = String(roleOverride).toLowerCase();
-    
-    if (validRoles.includes(role)) {
-      return {
-        userId: `mock-${role}-user`,
-        userRole: role,
-      };
-    }
-  }
-  
-  // In production or without override, this should extract from req.session or req.user
-  // For now, default to admin for development
-  return {
-    userId: "mock-admin-user",
-    userRole: "admin",
-  };
-}
-
 // Role-based module access control matrix
 // Returns true if the given role has access to the specified module
 function hasModuleAccess(userRole: string, module: string): boolean {
@@ -107,10 +79,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // ===== AUTHENTICATION ROUTES =====
 
-  // Get current user
+  // Get current user (works for all users including super admins)
   app.get("/api/auth/me", requireAuth, async (req, res) => {
     try {
-      const user = await storage.getUser(req.user.userId);
+      // Use getUserById to fetch current user's profile without tenant filtering
+      // This works for both regular users and super admins (tenantId can be null)
+      const user = await storage.getUserById(req.user.userId);
       
       if (!user) {
         return res.status(404).json({ error: "User not found" });
@@ -125,89 +99,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Register new user
+  // DEPRECATED: Legacy signup route removed in favor of multi-tenant architecture
+  // Use /api/tenants/signup instead, which creates a tenant + admin user together
   app.post("/api/auth/signup", async (req, res) => {
-    try {
-      const signupSchema = z.object({
-        name: z.string().min(1, "Name is required"),
-        email: z.string().email("Invalid email address"),
-        username: z.string().min(3, "Username must be at least 3 characters"),
-        password: z.string().min(8, "Password must be at least 8 characters"),
-        company: z.string().optional(),
-      });
-
-      const validationResult = signupSchema.safeParse(req.body);
-      if (!validationResult.success) {
-        return res.status(400).json({ 
-          error: "Validation failed", 
-          details: validationResult.error.errors 
-        });
-      }
-
-      const { name, email, username, password, company } = validationResult.data;
-
-      // Check if user already exists
-      const existingUserByEmail = await storage.getUserByEmail(email);
-      if (existingUserByEmail) {
-        return res.status(400).json({ error: "Email already registered" });
-      }
-
-      const existingUserByUsername = await storage.getUserByUsername(username);
-      if (existingUserByUsername) {
-        return res.status(400).json({ error: "Username already taken" });
-      }
-
-      // Hash password
-      const hashedPassword = await bcrypt.hash(password, 10);
-
-      // Calculate trial end date (15 days from now)
-      const trialEndsAt = new Date();
-      trialEndsAt.setDate(trialEndsAt.getDate() + 15);
-
-      // Create user with trial subscription
-      const newUser = await storage.createUser({
-        name,
-        email,
-        username,
-        password: hashedPassword,
-        role: "admin", // First user is admin, subsequent users via invites
-        status: "active",
-        subscriptionStatus: "trial",
-        trialEndsAt,
-      });
-
-      // If company name provided, update company settings
-      if (company) {
-        const settings = await storage.getCompanySettings();
-        if (settings) {
-          await storage.updateCompanySettings({
-            name: company,
-          });
-        }
-      }
-
-      // Generate JWT token with tenant info
-      const authToken = generateAuthToken({
-        id: newUser.id,
-        email: newUser.email,
-        role: newUser.role,
-        tenantId: newUser.tenantId,
-        isSuperAdmin: newUser.isSuperAdmin,
-      });
-
-      // Set secure httpOnly cookie
-      setAuthCookie(res, authToken);
-
-      // Don't send password hash
-      const { password: _, ...userWithoutPassword } = newUser;
-      res.status(201).json({
-        user: userWithoutPassword,
-        message: "Account created successfully. Your 15-day free trial has started!",
-      });
-    } catch (error) {
-      console.error("Signup error:", error);
-      res.status(500).json({ error: "Failed to create account" });
-    }
+    res.status(410).json({ 
+      error: "This endpoint is deprecated. Please use /api/tenants/signup for multi-tenant signup.",
+      redirectTo: "/api/tenants/signup",
+      message: "This application requires all users to belong to a tenant organization. Use the tenant signup endpoint to create both a tenant and admin user."
+    });
   });
 
   // Login
@@ -229,7 +128,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { email, password } = validationResult.data;
 
       // Find user by email
-      const user = await storage.getUserByEmail(email);
+      const user = await storage.getUserForLogin(email);
       
       if (!user) {
         return res.status(401).json({ error: "Invalid email or password" });
@@ -296,11 +195,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update user profile
   app.put("/api/profile", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId } = req.user;
       const { name, email, username, currentPassword, newPassword } = req.body;
 
       // Get current user
-      const currentUser = await storage.getUser(userContext.userId);
+      const currentUser = await storage.getUserById(userId);
       if (!currentUser) {
         return res.status(404).json({ error: "User not found" });
       }
@@ -312,15 +211,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // If changing email or username, check if already taken
       if (email !== currentUser.email) {
-        const existingUser = await storage.getUserByEmail(email);
-        if (existingUser && existingUser.id !== userContext.userId) {
+        const existingUser = await storage.getUserForLogin(email);
+        if (existingUser && existingUser.id !== userId) {
           return res.status(400).json({ error: "Email already in use" });
         }
       }
 
       if (username !== currentUser.username) {
-        const existingUser = await storage.getUserByUsername(username);
-        if (existingUser && existingUser.id !== userContext.userId) {
+        const existingUser = await storage.getUserByUsernameGlobal(username);
+        if (existingUser && existingUser.id !== userId) {
           return res.status(400).json({ error: "Username already taken" });
         }
       }
@@ -355,7 +254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Update user
-      const updatedUser = await storage.updateUser(userContext.userId, updateData);
+      const updatedUser = await storage.updateUserById(userId, updateData);
       if (!updatedUser) {
         return res.status(500).json({ error: "Failed to update profile" });
       }
@@ -502,9 +401,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ===== EXISTING ROUTES =====
   
-  app.get("/api/users", async (req, res) => {
+  app.get("/api/users", requireAuth, async (req, res) => {
     try {
-      const users = await storage.getAllUsers();
+      const ctx = createRLSContext(req.user);
+      const users = await storage.getAllUsers(ctx);
       // Don't send password hashes to frontend
       const sanitizedUsers = users.map(({ password, ...user }) => user);
       res.json(sanitizedUsers);
@@ -516,6 +416,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update user role (Admin only)
   app.patch("/api/users/:id/role", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
+      
       // Only admins can update user roles
       if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
@@ -544,14 +446,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check if user exists
-      const user = await storage.getUser(id);
+      const user = await storage.getUser(ctx, id);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
       // Prevent demoting the last admin
       if (user.role === "admin" && role !== "admin") {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await storage.getAllUsers(ctx);
         const adminCount = allUsers.filter(u => u.role === "admin").length;
         if (adminCount <= 1) {
           return res.status(400).json({ error: "Cannot demote the last admin user" });
@@ -559,7 +461,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Update user role
-      const updatedUser = await storage.updateUser(id, { role });
+      const updatedUser = await storage.updateUser(ctx, id, { role });
       if (!updatedUser) {
         return res.status(500).json({ error: "Failed to update user role" });
       }
@@ -576,6 +478,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Delete user (Admin only)
   app.delete("/api/users/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
+      
       // Only admins can delete users
       if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
@@ -589,14 +493,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Check if user exists
-      const user = await storage.getUser(id);
+      const user = await storage.getUser(ctx, id);
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
 
       // Prevent deleting the last admin
       if (user.role === "admin") {
-        const allUsers = await storage.getAllUsers();
+        const allUsers = await storage.getAllUsers(ctx);
         const adminCount = allUsers.filter(u => u.role === "admin").length;
         if (adminCount <= 1) {
           return res.status(400).json({ error: "Cannot delete the last admin user" });
@@ -604,7 +508,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Delete user
-      const success = await storage.deleteUser(id);
+      const success = await storage.deleteUser(ctx, id);
       if (!success) {
         return res.status(500).json({ error: "Failed to delete user" });
       }
@@ -617,12 +521,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Team Invitation Routes (Admin only)
-  app.get("/api/team-invitations", async (req, res) => {
+  app.get("/api/team-invitations", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      
       // Only admins can view invitations
-      if (userContext.userRole !== "admin") {
+      if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
       }
 
@@ -633,12 +535,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/team-invitations", async (req, res) => {
+  app.post("/api/team-invitations", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      
       // Only admins can send invitations
-      if (userContext.userRole !== "admin") {
+      if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
       }
 
@@ -661,7 +561,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { email, name, role } = validationResult.data;
 
       // Check if user already exists
-      const existingUser = await storage.getUserByEmail(email);
+      const existingUser = await storage.getUserForLogin(email);
       if (existingUser) {
         return res.status(400).json({ error: "User with this email already exists" });
       }
@@ -684,7 +584,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         email,
         name,
         role,
-        invitedBy: userContext.userId,
+        invitedBy: req.user.userId,
         status: "pending",
         token,
         expiresAt,
@@ -713,12 +613,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/team-invitations/:id", async (req, res) => {
+  app.delete("/api/team-invitations/:id", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      
       // Only admins can delete invitations
-      if (userContext.userRole !== "admin") {
+      if (req.user.role !== "admin") {
         return res.status(403).json({ error: "Access denied. Admin role required." });
       }
 
@@ -797,8 +695,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invitation has already been used" });
       }
 
-      // Check if username already exists
-      const existingUsername = await storage.getUserByUsername(username);
+      // Check if username already exists (global check, no tenant filtering)
+      const existingUsername = await storage.getUserByUsernameGlobal(username);
       if (existingUsername) {
         return res.status(400).json({ error: "Username already taken" });
       }
@@ -809,13 +707,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Use provided name or fall back to invitation name
       const finalName = name && name.trim() ? name : invitation.name;
 
-      // Create user account
-      const newUser = await storage.createUser({
+      // Create user account with tenant from invitation
+      const newUser = await storage.createUserForProvisioning({
         username,
         email: invitation.email,
         name: finalName,
         password: hashedPassword,
         status: "active",
+        tenantId: invitation.tenantId, // Set tenant from invitation
       });
 
       // Create role assignment
@@ -846,19 +745,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated clients endpoint with RBAC
-  app.get("/api/clients/paginated", async (req, res) => {
+  app.get("/api/clients/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access - clients should be accessible to most roles except driver and client
-      if (userContext.userRole === "driver" || userContext.userRole === "client") {
+      if (role === "driver" || role === "client") {
         return res.status(403).json({ error: "Access denied to clients module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getClientsPaginated(query);
@@ -872,11 +771,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export clients endpoint
-  app.get("/api/clients/export", async (req, res) => {
+  app.get("/api/clients/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
-      if (userContext.userRole === "driver" || userContext.userRole === "client") {
+      if (role === "driver" || role === "client") {
         return res.status(403).json({ error: "Access denied to clients module" });
       }
       
@@ -885,8 +784,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.query,
         page: 1,
         perPage: 10000, // Export all data
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getClientsPaginated(query);
@@ -1009,19 +908,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated items endpoint with RBAC
-  app.get("/api/items/paginated", async (req, res) => {
+  app.get("/api/items/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "items")) {
+      if (!hasModuleAccess(role, "items")) {
         return res.status(403).json({ error: "Access denied to items module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getItemsPaginated(query);
@@ -1035,11 +934,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export items endpoint
-  app.get("/api/items/export", async (req, res) => {
+  app.get("/api/items/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
-      if (!hasModuleAccess(userContext.userRole, "items")) {
+      if (!hasModuleAccess(role, "items")) {
         return res.status(403).json({ error: "Access denied to items module" });
       }
       
@@ -1048,8 +947,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.query,
         page: 1,
         perPage: 10000,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getItemsPaginated(query);
@@ -1157,19 +1056,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated invoices endpoint with RBAC
-  app.get("/api/invoices/paginated", async (req, res) => {
+  app.get("/api/invoices/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "invoices")) {
+      if (!hasModuleAccess(role, "invoices")) {
         return res.status(403).json({ error: "Access denied to invoices module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getInvoicesPaginated(query);
@@ -1183,11 +1082,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export invoices endpoint
-  app.get("/api/invoices/export", async (req, res) => {
+  app.get("/api/invoices/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
-      if (!hasModuleAccess(userContext.userRole, "invoices")) {
+      if (!hasModuleAccess(role, "invoices")) {
         return res.status(403).json({ error: "Access denied to invoices module" });
       }
       
@@ -1196,8 +1095,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.query,
         page: 1,
         perPage: 10000, // Export all data
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getInvoicesPaginated(query);
@@ -1428,19 +1327,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated estimates endpoint with RBAC
-  app.get("/api/estimates/paginated", async (req, res) => {
+  app.get("/api/estimates/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "estimates")) {
+      if (!hasModuleAccess(role, "estimates")) {
         return res.status(403).json({ error: "Access denied to estimates module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getEstimatesPaginated(query);
@@ -1454,14 +1353,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export estimates endpoint
-  app.get("/api/estimates/export", async (req, res) => {
+  app.get("/api/estimates/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      if (!hasModuleAccess(userContext.userRole, "estimates")) {
+      const { userId, role } = req.user;
+      if (!hasModuleAccess(role, "estimates")) {
         return res.status(403).json({ error: "Access denied to estimates module" });
       }
       const format = (req.query.format as string) || 'csv';
-      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
       const result = await storage.getEstimatesPaginated(query);
       const columns: ExportColumn[] = [
         { id: 'estimateNumber', title: 'Estimate #' },
@@ -1706,19 +1605,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated payments endpoint with RBAC
-  app.get("/api/payments/paginated", async (req, res) => {
+  app.get("/api/payments/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "payments")) {
+      if (!hasModuleAccess(role, "payments")) {
         return res.status(403).json({ error: "Access denied to payments module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getPaymentsPaginated(query);
@@ -1732,12 +1631,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export payments endpoint
-  app.get("/api/payments/export", async (req, res) => {
+  app.get("/api/payments/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      if (!hasModuleAccess(userContext.userRole, "payments")) return res.status(403).json({ error: "Access denied" });
+      const { userId, role } = req.user;
+      if (!hasModuleAccess(role, "payments")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
-      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
       const result = await storage.getPaymentsPaginated(query);
       const columns: ExportColumn[] = [
         { id: 'invoiceNumber', title: 'Invoice #' },
@@ -1918,19 +1817,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated expenses endpoint with RBAC
-  app.get("/api/expenses/paginated", async (req, res) => {
+  app.get("/api/expenses/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "expenses")) {
+      if (!hasModuleAccess(role, "expenses")) {
         return res.status(403).json({ error: "Access denied to expenses module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getExpensesPaginated(query);
@@ -1944,12 +1843,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export expenses endpoint
-  app.get("/api/expenses/export", async (req, res) => {
+  app.get("/api/expenses/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      if (!hasModuleAccess(userContext.userRole, "expenses")) return res.status(403).json({ error: "Access denied" });
+      const { userId, role } = req.user;
+      if (!hasModuleAccess(role, "expenses")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
-      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
       const result = await storage.getExpensesPaginated(query);
       const columns: ExportColumn[] = [
         { id: 'category', title: 'Category' },
@@ -2842,19 +2741,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated recurring invoices endpoint with RBAC
-  app.get("/api/recurring-invoices/paginated", async (req, res) => {
+  app.get("/api/recurring-invoices/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "recurring-invoices")) {
+      if (!hasModuleAccess(role, "recurring-invoices")) {
         return res.status(403).json({ error: "Access denied to recurring invoices module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getRecurringInvoicesPaginated(query);
@@ -2868,12 +2767,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export recurring invoices endpoint
-  app.get("/api/recurring-invoices/export", async (req, res) => {
+  app.get("/api/recurring-invoices/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      if (!hasModuleAccess(userContext.userRole, "recurring-invoices")) return res.status(403).json({ error: "Access denied" });
+      const { userId, role } = req.user;
+      if (!hasModuleAccess(role, "recurring-invoices")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
-      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
       const result = await storage.getRecurringInvoicesPaginated(query);
       const columns: ExportColumn[] = [
         { id: 'clientName', title: 'Client' },
@@ -3031,19 +2930,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Paginated delivery notes endpoint with RBAC
-  app.get("/api/delivery-notes/paginated", async (req, res) => {
+  app.get("/api/delivery-notes/paginated", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
+      const { userId, role } = req.user;
       
       // Check module access BEFORE calling storage
-      if (!hasModuleAccess(userContext.userRole, "delivery-notes")) {
+      if (!hasModuleAccess(role, "delivery-notes")) {
         return res.status(403).json({ error: "Access denied to delivery notes module" });
       }
       
       const query = paginationQuerySchema.parse({
         ...req.query,
-        userId: userContext.userId,
-        userRole: userContext.userRole,
+        userId,
+        userRole: role,
       });
       
       const result = await storage.getDeliveryNotesPaginated(query);
@@ -3057,12 +2956,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export delivery notes endpoint
-  app.get("/api/delivery-notes/export", async (req, res) => {
+  app.get("/api/delivery-notes/export", requireAuth, async (req, res) => {
     try {
-      const userContext = getUserContext(req);
-      if (!hasModuleAccess(userContext.userRole, "delivery-notes")) return res.status(403).json({ error: "Access denied" });
+      const { userId, role } = req.user;
+      if (!hasModuleAccess(role, "delivery-notes")) return res.status(403).json({ error: "Access denied" });
       const format = (req.query.format as string) || 'csv';
-      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId: userContext.userId, userRole: userContext.userRole });
+      const query = paginationQuerySchema.parse({ ...req.query, page: 1, perPage: 10000, userId, userRole: role });
       const result = await storage.getDeliveryNotesPaginated(query);
       const columns: ExportColumn[] = [
         { id: 'deliveryNoteNumber', title: 'Delivery #' },

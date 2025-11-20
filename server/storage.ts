@@ -36,9 +36,11 @@ import type {
   PaymentReminderLog, InsertPaymentReminderLog
 } from "@shared/schema";
 import type { PaginationQuery } from "./services/pagination";
+import type { RLSContext } from "./rls-context";
+import { requireTenant } from "./rls-context";
 
 export interface IStorage {
-  // Tenant operations
+  // Tenant operations (Super Admin only - no tenant isolation needed)
   getAllTenants(): Promise<Tenant[]>;
   getTenant(id: string): Promise<Tenant | undefined>;
   getTenantBySubdomain(subdomain: string): Promise<Tenant | undefined>;
@@ -46,15 +48,20 @@ export interface IStorage {
   updateTenant(id: string, tenant: Partial<InsertTenant>): Promise<Tenant | undefined>;
   deleteTenant(id: string): Promise<boolean>;
 
-  // User operations
-  getAllUsers(): Promise<User[]>;
-  getUser(id: string): Promise<User | undefined>;
-  getUserByEmail(email: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  getUserByGoogleId(googleId: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
-  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
-  deleteUser(id: string): Promise<boolean>;
+  // User operations - Tenant-scoped CRUD (require ctx with tenant)
+  getAllUsers(ctx: RLSContext): Promise<User[]>;
+  getUser(ctx: RLSContext, id: string): Promise<User | undefined>;
+  updateUser(ctx: RLSContext, id: string, user: Partial<InsertUser>): Promise<User | undefined>;
+  deleteUser(ctx: RLSContext, id: string): Promise<boolean>;
+  getUserByUsername(ctx: RLSContext, username: string): Promise<User | undefined>;
+  
+  // User operations - Auth/Provisioning helpers (no tenant validation)
+  getUserForLogin(email: string): Promise<User | undefined>;
+  getUserForOAuth(googleId: string): Promise<User | undefined>;
+  getUserById(id: string): Promise<User | undefined>; // Get current user by ID (no tenant filter) - used for /api/auth/me
+  updateUserById(id: string, user: Partial<InsertUser>): Promise<User | undefined>; // Update current user (no tenant filter) - used for /api/profile
+  createUserForProvisioning(user: InsertUser): Promise<User>; // Used during signup/invitation before tenant context exists
+  getUserByUsernameGlobal(username: string): Promise<User | undefined>; // Used during signup validation
 
   getAllClients(): Promise<Client[]>;
   getClient(id: string): Promise<Client | undefined>;
@@ -257,11 +264,6 @@ export interface IStorage {
   deleteTeamInvitation(id: string): Promise<boolean>;
   acceptTeamInvitation(token: string, userId: string): Promise<schema.TeamInvitation | undefined>;
   
-  // User Management
-  getUserByEmail(email: string): Promise<User | undefined>;
-  getAllUsers(): Promise<User[]>;
-  updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined>;
-  
   // Audit Log
   logAudit(log: InsertAuditLog): Promise<AuditLog>;
   getAuditLogs(userId?: string, module?: string, limit?: number): Promise<AuditLog[]>;
@@ -406,47 +408,59 @@ export class DatabaseStorage implements IStorage {
 
   // ========== USER OPERATIONS ==========
 
-  async getAllUsers(): Promise<User[]> {
-    return await db.select().from(schema.users);
+  async getAllUsers(ctx: RLSContext): Promise<User[]> {
+    const tenantId = requireTenant(ctx);
+    return await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.tenantId, tenantId));
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    const result = await db.select().from(schema.users).where(eq(schema.users.id, id));
+  async getUser(ctx: RLSContext, id: string): Promise<User | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(and(
+        eq(schema.users.id, id),
+        eq(schema.users.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async getUserByEmail(email: string): Promise<User | undefined> {
-    const result = await db.select().from(schema.users).where(eq(schema.users.email, email));
+  async getUserForLogin(email: string): Promise<User | undefined> {
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
     return result[0];
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const result = await db.select().from(schema.users).where(eq(schema.users.username, username));
+  async getUserForOAuth(googleId: string): Promise<User | undefined> {
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.googleId, googleId));
     return result[0];
   }
 
-  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
-    const result = await db.select().from(schema.users).where(eq(schema.users.googleId, googleId));
+  async getUserById(id: string): Promise<User | undefined> {
+    // Get user by ID without tenant filtering - used for /api/auth/me
+    // Safe because this is only called for the authenticated user's own profile
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.id, id));
     return result[0];
   }
 
-  async getAllUsers(): Promise<User[]> {
-    return await db.select().from(schema.users);
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const result = await db.insert(schema.users).values(insertUser).returning();
-    return result[0];
-  }
-
-  async updateUser(id: string, user: Partial<InsertUser>): Promise<User | undefined> {
-    // Security: Prevent direct password updates through this method
-    // Passwords should only be updated through dedicated password change methods with hashing
+  async updateUserById(id: string, user: Partial<InsertUser>): Promise<User | undefined> {
+    // Update user by ID without tenant filtering - used for /api/profile
+    // Safe because this is only called for the authenticated user's own profile
     const { password, ...updateData } = user;
     
     if (Object.keys(updateData).length === 0) {
-      // If only password was provided, return the existing user without update
-      return this.getUser(id);
+      return this.getUserById(id);
     }
     
     const result = await db
@@ -454,6 +468,82 @@ export class DatabaseStorage implements IStorage {
       .set({ ...updateData, updatedAt: new Date() })
       .where(eq(schema.users.id, id))
       .returning();
+    return result[0];
+  }
+
+  async getUserByUsername(ctx: RLSContext, username: string): Promise<User | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(and(
+        eq(schema.users.username, username),
+        eq(schema.users.tenantId, tenantId)
+      ));
+    return result[0];
+  }
+
+  async createUser(ctx: RLSContext, insertUser: InsertUser): Promise<User> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .insert(schema.users)
+      .values({ ...insertUser, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async updateUser(ctx: RLSContext, id: string, user: Partial<InsertUser>): Promise<User | undefined> {
+    const tenantId = requireTenant(ctx);
+    const { password, ...updateData } = user;
+    
+    if (Object.keys(updateData).length === 0) {
+      return this.getUser(ctx, id);
+    }
+    
+    const result = await db
+      .update(schema.users)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(and(
+        eq(schema.users.id, id),
+        eq(schema.users.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteUser(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .delete(schema.users)
+      .where(and(
+        eq(schema.users.id, id),
+        eq(schema.users.tenantId, tenantId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  // ========== USER PROVISIONING OPERATIONS (NO TENANT VALIDATION) ==========
+
+  async createUserForProvisioning(user: InsertUser): Promise<User> {
+    // Provisioning helper for signup/invitation - requires tenantId to be set
+    // Validates that user belongs to a tenant (enforces multi-tenant architecture)
+    if (!user.tenantId) {
+      throw new Error(
+        'Cannot create user without tenant. All users must belong to a tenant organization. ' +
+        'Use /api/tenants/signup to create a tenant with admin user, or /api/team-invitations to add users to existing tenants.'
+      );
+    }
+    const result = await db.insert(schema.users).values(user).returning();
+    return result[0];
+  }
+
+  async getUserByUsernameGlobal(username: string): Promise<User | undefined> {
+    // NO tenant filtering - used during signup validation to check global username uniqueness
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.username, username));
     return result[0];
   }
 
