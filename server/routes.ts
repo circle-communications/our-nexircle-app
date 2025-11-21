@@ -3771,7 +3771,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ===== Company Settings Endpoints =====
   app.get("/api/company-settings", async (req, res) => {
     try {
-      const settings = await storage.getCompanySettings();
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const settings = await storage.getCompanySettings(ctx);
       if (!settings) {
         // Return default values if no settings exist yet
         return res.json({
@@ -3798,7 +3799,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { updateCompanySettingsSchema } = await import("@shared/schema");
       const validatedData = updateCompanySettingsSchema.parse(req.body);
-      const settings = await storage.updateCompanySettings(validatedData);
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const settings = await storage.updateCompanySettings(ctx, validatedData);
       res.json(settings);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -4412,7 +4414,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Get invoice details
-      const result = await storage.getInvoiceWithItems(req.params.id);
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const result = await storage.getInvoiceWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Invoice not found" });
       }
@@ -4522,7 +4525,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Email address and subject are required" });
       }
 
-      const result = await storage.getEstimateWithItems(req.params.id);
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const result = await storage.getEstimateWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Estimate not found" });
       }
@@ -4707,9 +4711,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Verify and decode JWT
       const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
-      const decoded = jwt.verify(token, secret) as { clientId: string; portalUserId: string };
+      const decoded = jwt.verify(token, secret) as { clientId: string; portalUserId: string; tenantId?: string };
       
       return decoded.clientId;
+    } catch (error) {
+      console.error("Portal JWT verification error:", error);
+      return null;
+    }
+  }
+
+  function getPortalContext(req: any): { clientId: string; tenantId: string } | null {
+    try {
+      const token = req.cookies?.portalAuthToken;
+      if (!token) {
+        return null;
+      }
+
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const decoded = jwt.verify(token, secret) as { clientId: string; portalUserId: string; tenantId: string };
+      
+      if (!decoded.tenantId || !decoded.clientId) {
+        return null;
+      }
+
+      return { clientId: decoded.clientId, tenantId: decoded.tenantId };
     } catch (error) {
       console.error("Portal JWT verification error:", error);
       return null;
@@ -4748,15 +4773,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Token has expired" });
       }
 
+      // Create RLS context from portal user's tenant
+      const ctx = { user: null, tenant: portalUser.tenantId };
+
       // Update user status to active and clear token
-      await storage.updatePortalUser(portalUser.id, {
+      await storage.updatePortalUser(ctx, portalUser.id, {
         status: "active",
         lastLoginAt: new Date(),
         inviteToken: null,
       });
 
       // Update client portal access time
-      await storage.updateClient(portalUser.clientId, {
+      await storage.updateClient(ctx, portalUser.clientId, {
         portalLastAccessed: new Date(),
       });
 
@@ -4767,6 +4795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           clientId: portalUser.clientId,
           portalUserId: portalUser.id,
           email: portalUser.email,
+          tenantId: portalUser.tenantId,
         },
         secret,
         { expiresIn: '7d' }
@@ -4795,17 +4824,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Get dashboard summary
   app.get("/api/portal/summary", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+
       const [client, invoices, estimates, payments] = await Promise.all([
-        storage.getClient(clientId),
-        storage.getPortalInvoicesByClient(clientId),
-        storage.getPortalEstimatesByClient(clientId),
-        storage.getPortalPaymentsByClient(clientId),
+        storage.getClient(ctx, portalCtx.clientId),
+        storage.getPortalInvoicesByClient(ctx, portalCtx.clientId),
+        storage.getPortalEstimatesByClient(ctx, portalCtx.clientId),
+        storage.getPortalPaymentsByClient(ctx, portalCtx.clientId),
       ]);
 
       if (!client) {
@@ -4842,13 +4873,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Get invoices
   app.get("/api/portal/invoices", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const invoices = await storage.getPortalInvoicesByClient(clientId);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const invoices = await storage.getPortalInvoicesByClient(ctx, portalCtx.clientId);
       res.json(invoices);
     } catch (error) {
       console.error("Error fetching portal invoices:", error);
@@ -4859,15 +4891,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Get single invoice with items
   app.get("/api/portal/invoices/:id", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const invoiceData = await storage.getInvoiceWithItems(req.params.id);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const invoiceData = await storage.getInvoiceWithItems(ctx, req.params.id);
       
-      if (!invoiceData || invoiceData.invoice.clientId !== clientId) {
+      if (!invoiceData || invoiceData.invoice.clientId !== portalCtx.clientId) {
         return res.status(404).json({ error: "Invoice not found" });
       }
 
@@ -4881,13 +4914,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Get estimates
   app.get("/api/portal/estimates", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const estimates = await storage.getPortalEstimatesByClient(clientId);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const estimates = await storage.getPortalEstimatesByClient(ctx, portalCtx.clientId);
       res.json(estimates);
     } catch (error) {
       console.error("Error fetching portal estimates:", error);
@@ -4898,15 +4932,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Get single estimate with items
   app.get("/api/portal/estimates/:id", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const estimateData = await storage.getEstimateWithItems(req.params.id);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const estimateData = await storage.getEstimateWithItems(ctx, req.params.id);
       
-      if (!estimateData || estimateData.estimate.clientId !== clientId) {
+      if (!estimateData || estimateData.estimate.clientId !== portalCtx.clientId) {
         return res.status(404).json({ error: "Estimate not found" });
       }
 
@@ -4920,13 +4955,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Approve estimate
   app.post("/api/portal/estimates/:id/approve", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const estimate = await storage.approveEstimate(req.params.id, clientId);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const estimate = await storage.approveEstimate(ctx, req.params.id, portalCtx.clientId);
       
       if (!estimate) {
         return res.status(404).json({ error: "Estimate not found or already processed" });
@@ -4942,13 +4978,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Decline estimate
   app.post("/api/portal/estimates/:id/decline", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const estimate = await storage.declineEstimate(req.params.id, clientId);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const estimate = await storage.declineEstimate(ctx, req.params.id, portalCtx.clientId);
       
       if (!estimate) {
         return res.status(404).json({ error: "Estimate not found or already processed" });
@@ -4964,13 +5001,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Portal: Get payments
   app.get("/api/portal/payments", async (req, res) => {
     try {
-      const clientId = getPortalClientId(req);
+      const portalCtx = getPortalContext(req);
       
-      if (!clientId) {
+      if (!portalCtx) {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const payments = await storage.getPortalPaymentsByClient(clientId);
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const payments = await storage.getPortalPaymentsByClient(ctx, portalCtx.clientId);
       res.json(payments);
     } catch (error) {
       console.error("Error fetching portal payments:", error);
@@ -4988,7 +5026,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Email is required" });
       }
 
-      const portalUser = await storage.enableClientPortal(id, email);
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const portalUser = await storage.enableClientPortal(ctx, id, email);
 
       // Generate a fresh magic link token
       const token = crypto.randomUUID();
@@ -4996,7 +5035,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiry
 
       // Update portal user with new token
-      await storage.updatePortalUser(portalUser.id, {
+      await storage.updatePortalUser(ctx, portalUser.id, {
         inviteToken: token,
         inviteExpiresAt: expiresAt,
         status: "invited",
@@ -5020,7 +5059,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/clients/:id/disable-portal", async (req, res) => {
     try {
       const { id } = req.params;
-      const success = await storage.disableClientPortal(id);
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const success = await storage.disableClientPortal(ctx, id);
 
       res.json({ success });
     } catch (error) {
@@ -5033,9 +5073,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/clients/:id/regenerate-portal-link", async (req, res) => {
     try {
       const { id } = req.params;
+      const ctx = { user: req.user, tenant: req.user?.tenantId };
 
       // Get existing portal user
-      const portalUser = await storage.getPortalUserByClientId(id);
+      const portalUser = await storage.getPortalUserByClientId(ctx, id);
       
       if (!portalUser) {
         return res.status(404).json({ error: "Portal access not enabled for this client" });
@@ -5047,7 +5088,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiry
 
       // Update portal user with new token
-      await storage.updatePortalUser(portalUser.id, {
+      await storage.updatePortalUser(ctx, portalUser.id, {
         inviteToken: token,
         inviteExpiresAt: expiresAt,
       });
