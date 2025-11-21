@@ -9,6 +9,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 import MobileNav from "@/components/MobileNav";
 import UserMenu from "@/components/UserMenu";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { SuperAdminAuthProvider } from "@/hooks/use-super-admin-auth";
+import ProtectedSuperAdminRoute from "@/components/ProtectedSuperAdminRoute";
 import { Loader2 } from "lucide-react";
 
 import Dashboard from "@/pages/Dashboard";
@@ -170,59 +172,59 @@ function Router() {
       
       {/* Super Admin Control Panel routes */}
       <Route path="/superadmin/dashboard">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <SuperAdminDashboard />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/tenants">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <TenantsManagement />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/enquiries">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <EnquiriesManagement />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/plans">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <PlansManagement />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/billing">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <PlatformBillingCenter />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/usage">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <UsageMonitoring />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/audit-logs">
-        <ProtectedRoute skipOnboardingCheck={true}>
+        <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <AuditLogs />
           </SuperAdminLayout>
-        </ProtectedRoute>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       {/* Onboarding route (protected, no sidebar) */}
@@ -658,10 +660,12 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Router />
-        </TooltipProvider>
+        <SuperAdminAuthProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Router />
+          </TooltipProvider>
+        </SuperAdminAuthProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
