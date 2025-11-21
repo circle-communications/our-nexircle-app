@@ -375,6 +375,63 @@ export interface IStorage {
   updateTimeEntry(ctx: RLSContext, id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined>;
   deleteTimeEntry(ctx: RLSContext, id: string): Promise<boolean>;
   markTimeEntriesAsBilled(ctx: RLSContext, timeEntryIds: string[], invoiceId: string): Promise<boolean>;
+
+  // ========== SUPER ADMIN CONTROL PANEL ==========
+  
+  // Enquiries/Leads Management
+  getAllEnquiries(): Promise<schema.Enquiry[]>;
+  getEnquiry(id: string): Promise<schema.Enquiry | undefined>;
+  createEnquiry(enquiry: schema.InsertEnquiry): Promise<schema.Enquiry>;
+  updateEnquiry(id: string, enquiry: Partial<schema.InsertEnquiry>): Promise<schema.Enquiry | undefined>;
+  deleteEnquiry(id: string): Promise<boolean>;
+  convertEnquiryToTenant(enquiryId: string, tenantData: schema.InsertTenant, adminUserData: schema.InsertUser): Promise<{ tenant: Tenant; user: User }>;
+  
+  // Platform Audit Logs
+  getAllPlatformAuditLogs(limit?: number): Promise<schema.PlatformAuditLog[]>;
+  createPlatformAuditLog(log: schema.InsertPlatformAuditLog): Promise<schema.PlatformAuditLog>;
+  getPlatformAuditLogsByTenant(tenantId: string, limit?: number): Promise<schema.PlatformAuditLog[]>;
+  getPlatformAuditLogsByAction(action: string, limit?: number): Promise<schema.PlatformAuditLog[]>;
+  
+  // Platform Invoices (for billing tenants)
+  getAllPlatformInvoices(): Promise<schema.PlatformInvoice[]>;
+  getPlatformInvoice(id: string): Promise<schema.PlatformInvoice | undefined>;
+  getPlatformInvoicesByTenant(tenantId: string): Promise<schema.PlatformInvoice[]>;
+  createPlatformInvoice(invoice: schema.InsertPlatformInvoice): Promise<schema.PlatformInvoice>;
+  updatePlatformInvoice(id: string, invoice: Partial<schema.InsertPlatformInvoice>): Promise<schema.PlatformInvoice | undefined>;
+  deletePlatformInvoice(id: string): Promise<boolean>;
+  markPlatformInvoicePaid(id: string, paidAmount: string, paidAt: Date): Promise<schema.PlatformInvoice | undefined>;
+  
+  // Tenant Statistics (for Super Admin Dashboard)
+  getTenantStatistics(): Promise<{
+    total: number;
+    active: number;
+    trial: number;
+    suspended: number;
+    cancelled: number;
+    totalRevenue: string;
+    mrr: string; // Monthly Recurring Revenue
+    newThisMonth: number;
+    churnThisMonth: number;
+  }>;
+  
+  // Tenant Management (Super Admin operations)
+  suspendTenant(tenantId: string, reason?: string): Promise<Tenant | undefined>;
+  activateTenant(tenantId: string): Promise<Tenant | undefined>;
+  upgradeTenantPlan(tenantId: string, planId: string): Promise<Tenant | undefined>;
+  getTenantUsageStats(tenantId: string): Promise<{
+    userCount: number;
+    clientCount: number;
+    invoiceCount: number;
+    storageUsed: number; // in MB
+    apiCallsThisMonth: number;
+  }>;
+  
+  // Subscription Plans Management
+  getAllSubscriptionPlans(): Promise<schema.SubscriptionPlan[]>;
+  getSubscriptionPlan(id: string): Promise<schema.SubscriptionPlan | undefined>;
+  createSubscriptionPlan(plan: schema.InsertSubscriptionPlan): Promise<schema.SubscriptionPlan>;
+  updateSubscriptionPlan(id: string, plan: Partial<schema.InsertSubscriptionPlan>): Promise<schema.SubscriptionPlan | undefined>;
+  deleteSubscriptionPlan(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3897,6 +3954,315 @@ export class DatabaseStorage implements IStorage {
         eq(schema.timeEntries.tenantId, tenantId)
       ));
     return true;
+  }
+
+  // ========== SUPER ADMIN CONTROL PANEL METHODS ==========
+
+  // Enquiries/Leads Management
+  async getAllEnquiries(): Promise<schema.Enquiry[]> {
+    return await db.select().from(schema.enquiries).orderBy(desc(schema.enquiries.createdAt));
+  }
+
+  async getEnquiry(id: string): Promise<schema.Enquiry | undefined> {
+    const result = await db.select().from(schema.enquiries)
+      .where(eq(schema.enquiries.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async createEnquiry(enquiry: schema.InsertEnquiry): Promise<schema.Enquiry> {
+    const result = await db.insert(schema.enquiries)
+      .values(enquiry)
+      .returning();
+    return result[0];
+  }
+
+  async updateEnquiry(id: string, enquiry: Partial<schema.InsertEnquiry>): Promise<schema.Enquiry | undefined> {
+    const result = await db.update(schema.enquiries)
+      .set({ ...enquiry, updatedAt: new Date() })
+      .where(eq(schema.enquiries.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteEnquiry(id: string): Promise<boolean> {
+    const result = await db.delete(schema.enquiries)
+      .where(eq(schema.enquiries.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  async convertEnquiryToTenant(enquiryId: string, tenantData: schema.InsertTenant, adminUserData: schema.InsertUser): Promise<{ tenant: Tenant; user: User }> {
+    // Get the enquiry
+    const enquiry = await this.getEnquiry(enquiryId);
+    if (!enquiry) {
+      throw new Error("Enquiry not found");
+    }
+
+    // Create tenant
+    const tenant = await this.createTenant(tenantData);
+
+    // Create admin user with tenant association
+    const user = await this.createUserForProvisioning({
+      ...adminUserData,
+      tenantId: tenant.id,
+      role: "admin",
+    });
+
+    // Update enquiry to mark as converted
+    await this.updateEnquiry(enquiryId, {
+      status: "converted",
+      convertedToTenantId: tenant.id,
+      convertedAt: new Date(),
+    });
+
+    return { tenant, user };
+  }
+
+  // Platform Audit Logs
+  async getAllPlatformAuditLogs(limit: number = 100): Promise<schema.PlatformAuditLog[]> {
+    return await db.select().from(schema.platformAuditLogs)
+      .orderBy(desc(schema.platformAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async createPlatformAuditLog(log: schema.InsertPlatformAuditLog): Promise<schema.PlatformAuditLog> {
+    const result = await db.insert(schema.platformAuditLogs)
+      .values(log)
+      .returning();
+    return result[0];
+  }
+
+  async getPlatformAuditLogsByTenant(tenantId: string, limit: number = 50): Promise<schema.PlatformAuditLog[]> {
+    return await db.select().from(schema.platformAuditLogs)
+      .where(eq(schema.platformAuditLogs.tenantId, tenantId))
+      .orderBy(desc(schema.platformAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async getPlatformAuditLogsByAction(action: string, limit: number = 50): Promise<schema.PlatformAuditLog[]> {
+    return await db.select().from(schema.platformAuditLogs)
+      .where(eq(schema.platformAuditLogs.action, action as any))
+      .orderBy(desc(schema.platformAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  // Platform Invoices
+  async getAllPlatformInvoices(): Promise<schema.PlatformInvoice[]> {
+    return await db.select().from(schema.platformInvoices)
+      .orderBy(desc(schema.platformInvoices.createdAt));
+  }
+
+  async getPlatformInvoice(id: string): Promise<schema.PlatformInvoice | undefined> {
+    const result = await db.select().from(schema.platformInvoices)
+      .where(eq(schema.platformInvoices.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async getPlatformInvoicesByTenant(tenantId: string): Promise<schema.PlatformInvoice[]> {
+    return await db.select().from(schema.platformInvoices)
+      .where(eq(schema.platformInvoices.tenantId, tenantId))
+      .orderBy(desc(schema.platformInvoices.createdAt));
+  }
+
+  async createPlatformInvoice(invoice: schema.InsertPlatformInvoice): Promise<schema.PlatformInvoice> {
+    const result = await db.insert(schema.platformInvoices)
+      .values(invoice)
+      .returning();
+    return result[0];
+  }
+
+  async updatePlatformInvoice(id: string, invoice: Partial<schema.InsertPlatformInvoice>): Promise<schema.PlatformInvoice | undefined> {
+    const result = await db.update(schema.platformInvoices)
+      .set({ ...invoice, updatedAt: new Date() })
+      .where(eq(schema.platformInvoices.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deletePlatformInvoice(id: string): Promise<boolean> {
+    const result = await db.delete(schema.platformInvoices)
+      .where(eq(schema.platformInvoices.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  async markPlatformInvoicePaid(id: string, paidAmount: string, paidAt: Date): Promise<schema.PlatformInvoice | undefined> {
+    const result = await db.update(schema.platformInvoices)
+      .set({
+        status: "paid",
+        paidAmount,
+        paidAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.platformInvoices.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // Tenant Statistics
+  async getTenantStatistics(): Promise<{
+    total: number;
+    active: number;
+    trial: number;
+    suspended: number;
+    cancelled: number;
+    totalRevenue: string;
+    mrr: string;
+    newThisMonth: number;
+    churnThisMonth: number;
+  }> {
+    const tenants = await this.getAllTenants();
+    const total = tenants.length;
+    const active = tenants.filter(t => t.status === "active").length;
+    const trial = tenants.filter(t => t.status === "trial").length;
+    const suspended = tenants.filter(t => t.status === "suspended").length;
+    const cancelled = tenants.filter(t => t.status === "cancelled").length;
+
+    // Calculate revenue from platform invoices
+    const invoices = await this.getAllPlatformInvoices();
+    const paidInvoices = invoices.filter(inv => inv.status === "paid");
+    const totalRevenue = paidInvoices.reduce((sum, inv) => sum + parseFloat(inv.total), 0).toFixed(2);
+
+    // Calculate MRR (Monthly Recurring Revenue)
+    const now = new Date();
+    const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthlyInvoices = paidInvoices.filter(inv => 
+      inv.paidAt && new Date(inv.paidAt) >= thisMonth
+    );
+    const mrr = monthlyInvoices.reduce((sum, inv) => sum + parseFloat(inv.total), 0).toFixed(2);
+
+    // New tenants this month
+    const newThisMonth = tenants.filter(t => 
+      new Date(t.createdAt) >= thisMonth
+    ).length;
+
+    // Churned tenants this month (status changed to cancelled)
+    const churnThisMonth = tenants.filter(t => 
+      t.status === "cancelled" && 
+      t.updatedAt && 
+      new Date(t.updatedAt) >= thisMonth
+    ).length;
+
+    return {
+      total,
+      active,
+      trial,
+      suspended,
+      cancelled,
+      totalRevenue,
+      mrr,
+      newThisMonth,
+      churnThisMonth,
+    };
+  }
+
+  // Tenant Management Operations
+  async suspendTenant(tenantId: string, reason?: string): Promise<Tenant | undefined> {
+    const result = await db.update(schema.tenants)
+      .set({
+        status: "suspended",
+        metadata: reason ? JSON.stringify({ suspensionReason: reason }) : undefined,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.tenants.id, tenantId))
+      .returning();
+    return result[0];
+  }
+
+  async activateTenant(tenantId: string): Promise<Tenant | undefined> {
+    const result = await db.update(schema.tenants)
+      .set({
+        status: "active",
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.tenants.id, tenantId))
+      .returning();
+    return result[0];
+  }
+
+  async upgradeTenantPlan(tenantId: string, planId: string): Promise<Tenant | undefined> {
+    const result = await db.update(schema.tenants)
+      .set({
+        subscriptionPlanId: planId,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.tenants.id, tenantId))
+      .returning();
+    return result[0];
+  }
+
+  async getTenantUsageStats(tenantId: string): Promise<{
+    userCount: number;
+    clientCount: number;
+    invoiceCount: number;
+    storageUsed: number;
+    apiCallsThisMonth: number;
+  }> {
+    // Get user count
+    const users = await db.select().from(schema.users)
+      .where(eq(schema.users.tenantId, tenantId));
+    const userCount = users.length;
+
+    // Get client count
+    const clients = await db.select().from(schema.clients)
+      .where(eq(schema.clients.tenantId, tenantId));
+    const clientCount = clients.length;
+
+    // Get invoice count
+    const invoices = await db.select().from(schema.invoices)
+      .where(eq(schema.invoices.tenantId, tenantId));
+    const invoiceCount = invoices.length;
+
+    // Get storage usage (simplified - in a real app, you'd query file storage)
+    const storageUsed = 0; // Placeholder
+
+    // Get API calls this month (from rate limits or usage logs)
+    const apiCallsThisMonth = 0; // Placeholder
+
+    return {
+      userCount,
+      clientCount,
+      invoiceCount,
+      storageUsed,
+      apiCallsThisMonth,
+    };
+  }
+
+  // Subscription Plans Management
+  async getAllSubscriptionPlans(): Promise<schema.SubscriptionPlan[]> {
+    return await db.select().from(schema.subscriptionPlans)
+      .where(eq(schema.subscriptionPlans.isActive, true))
+      .orderBy(schema.subscriptionPlans.sortOrder);
+  }
+
+  async getSubscriptionPlan(id: string): Promise<schema.SubscriptionPlan | undefined> {
+    const result = await db.select().from(schema.subscriptionPlans)
+      .where(eq(schema.subscriptionPlans.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async createSubscriptionPlan(plan: schema.InsertSubscriptionPlan): Promise<schema.SubscriptionPlan> {
+    const result = await db.insert(schema.subscriptionPlans)
+      .values(plan)
+      .returning();
+    return result[0];
+  }
+
+  async updateSubscriptionPlan(id: string, plan: Partial<schema.InsertSubscriptionPlan>): Promise<schema.SubscriptionPlan | undefined> {
+    const result = await db.update(schema.subscriptionPlans)
+      .set({ ...plan, updatedAt: new Date() })
+      .where(eq(schema.subscriptionPlans.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteSubscriptionPlan(id: string): Promise<boolean> {
+    // Soft delete by marking as inactive
+    const result = await db.update(schema.subscriptionPlans)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(schema.subscriptionPlans.id, id));
+    return result.rowCount ? result.rowCount > 0 : false;
   }
 }
 
