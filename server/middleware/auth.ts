@@ -122,21 +122,56 @@ export function optionalAuth(req: Request, res: Response, next: NextFunction): v
 
 /**
  * Super admin only middleware
- * Requires authentication AND super admin role
+ * Uses separate superAuthToken cookie for super admin authentication
+ * This ensures complete isolation from tenant authentication
  */
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction): void {
-  requireAuth(req, res, () => {
-    const user = (req as any).user;
+  try {
+    const token = req.cookies?.superAuthToken;
     
-    if (!user?.isSuperAdmin) {
+    if (!token) {
+      res.status(401).json({ error: "Super admin authentication required" });
+      return;
+    }
+
+    const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+    const decoded = jwt.verify(token, secret) as {
+      userId: string;
+      email: string;
+      role: string;
+      tenantId?: string | null;
+      isSuperAdmin?: boolean;
+    };
+    
+    // Verify this is a super admin token (must have isSuperAdmin=true and tenantId=null)
+    if (!decoded.isSuperAdmin || decoded.tenantId !== null) {
       res.status(403).json({ 
         error: "Forbidden. Super admin access required." 
       });
       return;
     }
     
+    // Attach super admin user info to request
+    (req as any).user = {
+      userId: decoded.userId,
+      email: decoded.email,
+      role: decoded.role,
+      tenantId: null, // Super admins have no tenant
+      isSuperAdmin: true,
+    };
+
+    // Create RLS context for global access (no tenant filtering)
+    (req as any).rlsContext = createRLSContext({
+      tenantId: null,
+      isSuperAdmin: true,
+      id: decoded.userId,
+    });
+
     next();
-  });
+  } catch (error) {
+    console.error("Super admin auth middleware error:", error);
+    res.status(401).json({ error: "Invalid or expired super admin session" });
+  }
 }
 
 /**

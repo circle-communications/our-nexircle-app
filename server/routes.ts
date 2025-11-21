@@ -326,6 +326,126 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   }
 
+  // ===== SUPER ADMIN AUTHENTICATION ROUTES =====
+
+  // Super Admin Login - Separate from tenant login
+  app.post("/api/superadmin/login", async (req, res) => {
+    try {
+      const loginSchema = z.object({
+        email: z.string().email("Invalid email address"),
+        password: z.string().min(1, "Password is required"),
+      });
+
+      const validationResult = loginSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const { email, password } = validationResult.data;
+
+      // Find user by email globally (no tenant context)
+      const user = await storage.getUserForLogin(email);
+      
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      // Verify this is actually a super admin account
+      if (!user.isSuperAdmin || user.tenantId !== null) {
+        return res.status(403).json({ 
+          error: "Access denied. This login is for platform super admins only. Regular users should use the tenant login page." 
+        });
+      }
+
+      // Verify password
+      if (!user.password) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const isValidPassword = await bcrypt.compare(password, user.password);
+      if (!isValidPassword) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      // Check user status
+      if (user.status !== "active") {
+        return res.status(403).json({ error: "Account is not active" });
+      }
+
+      // Generate JWT token for super admin (no tenantId)
+      const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
+      const superAuthToken = jwt.sign(
+        {
+          userId: user.id,
+          email: user.email,
+          role: user.role,
+          tenantId: null, // Super admins have no tenant
+          isSuperAdmin: true,
+        },
+        secret,
+        { expiresIn: '7d' }
+      );
+
+      // Set SEPARATE httpOnly cookie for super admin session
+      res.cookie('superAuthToken', superAuthToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      });
+
+      // Update last login
+      await storage.updateUserById(user.id, { lastLoginAt: new Date() });
+
+      // Don't send password hash
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({
+        user: userWithoutPassword,
+        message: "Super admin login successful",
+      });
+    } catch (error) {
+      console.error("Super admin login error:", error);
+      res.status(500).json({ error: "Failed to login" });
+    }
+  });
+
+  // Super Admin Logout
+  app.post("/api/superadmin/logout", async (req, res) => {
+    try {
+      res.clearCookie('superAuthToken');
+      res.json({ success: true, message: "Logged out successfully" });
+    } catch (error) {
+      console.error("Super admin logout error:", error);
+      res.status(500).json({ error: "Failed to logout" });
+    }
+  });
+
+  // Get current super admin user
+  app.get("/api/superadmin/me", requireSuperAdmin, async (req, res) => {
+    try {
+      const user = await storage.getUserById(req.user.userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // Verify still a super admin
+      if (!user.isSuperAdmin || user.tenantId !== null) {
+        return res.status(403).json({ error: "Super admin access revoked" });
+      }
+
+      // Don't send password hash
+      const { password, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error fetching super admin user:", error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
   // ===== MULTI-TENANT PROVISIONING ROUTES =====
 
   // Check subdomain availability
