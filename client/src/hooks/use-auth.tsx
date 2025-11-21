@@ -58,8 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await apiRequest('POST', '/api/auth/login', { email, password });
       return response;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
+    onSuccess: async () => {
+      // Wait for the user query to refetch before redirecting
+      await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
+      await refetch();
       setLocation('/');
     },
   });
@@ -70,8 +72,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await apiRequest('POST', '/api/auth/signup', data);
       return response;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
+    onSuccess: async () => {
+      // Wait for the user query to refetch before redirecting
+      await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
+      await refetch();
       setLocation('/');
     },
   });
