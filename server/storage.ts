@@ -400,6 +400,34 @@ export interface IStorage {
   updatePlatformInvoice(id: string, invoice: Partial<schema.InsertPlatformInvoice>): Promise<schema.PlatformInvoice | undefined>;
   deletePlatformInvoice(id: string): Promise<boolean>;
   markPlatformInvoicePaid(id: string, paidAmount: string, paidAt: Date): Promise<schema.PlatformInvoice | undefined>;
+  getPlatformBillingStats(): Promise<{
+    totalRevenue: string;
+    pendingRevenue: string;
+    paidInvoices: number;
+    unpaidInvoices: number;
+    overdueInvoices: number;
+  }>;
+  
+  // Usage Monitoring
+  getPlatformUsageStats(): Promise<{
+    totalStorage: number;
+    totalStorageLimit: number;
+    avgStoragePerTenant: number;
+    totalApiCalls: number;
+    tenantCount: number;
+  }>;
+  getAllTenantUsage(): Promise<Array<{
+    tenantId: string;
+    tenantName: string;
+    userCount: number;
+    clientCount: number;
+    invoiceCount: number;
+    storageUsed: number;
+    storageLimit: number;
+    apiCallsThisMonth: number;
+    apiCallLimit: number;
+    status: string;
+  }>>;
   
   // Tenant Statistics (for Super Admin Dashboard)
   getTenantStatistics(): Promise<{
@@ -4097,6 +4125,108 @@ export class DatabaseStorage implements IStorage {
       .where(eq(schema.platformInvoices.id, id))
       .returning();
     return result[0];
+  }
+
+  async getPlatformBillingStats(): Promise<{
+    totalRevenue: string;
+    pendingRevenue: string;
+    paidInvoices: number;
+    unpaidInvoices: number;
+    overdueInvoices: number;
+  }> {
+    const invoices = await this.getAllPlatformInvoices();
+    
+    const paidInvoices = invoices.filter(inv => inv.status === 'paid');
+    const unpaidInvoices = invoices.filter(inv => inv.status === 'pending');
+    const overdueInvoices = invoices.filter(inv => {
+      if (inv.status === 'paid' || inv.status === 'cancelled') return false;
+      return new Date(inv.dueDate) < new Date();
+    });
+    
+    // Use integer cents arithmetic to avoid floating-point precision issues
+    const totalRevenueCents = paidInvoices.reduce((sum, inv) => {
+      const amountStr = inv.paidAmount || inv.amount || "0";
+      const cents = Math.round(parseFloat(amountStr) * 100);
+      return sum + (isNaN(cents) ? 0 : cents);
+    }, 0);
+    
+    const pendingRevenueCents = unpaidInvoices.reduce((sum, inv) => {
+      const amountStr = inv.amount || "0";
+      const cents = Math.round(parseFloat(amountStr) * 100);
+      return sum + (isNaN(cents) ? 0 : cents);
+    }, 0);
+    
+    return {
+      totalRevenue: (totalRevenueCents / 100).toFixed(2),
+      pendingRevenue: (pendingRevenueCents / 100).toFixed(2),
+      paidInvoices: paidInvoices.length,
+      unpaidInvoices: unpaidInvoices.length,
+      overdueInvoices: overdueInvoices.length,
+    };
+  }
+
+  // Usage Monitoring
+  async getPlatformUsageStats(): Promise<{
+    totalStorage: number;
+    totalStorageLimit: number;
+    avgStoragePerTenant: number;
+    totalApiCalls: number;
+    tenantCount: number;
+  }> {
+    const tenants = await this.getAllTenants();
+    const tenantUsage = await this.getAllTenantUsage();
+    
+    const totalStorage = tenantUsage.reduce((sum, t) => sum + t.storageUsed, 0);
+    const totalStorageLimit = tenantUsage.reduce((sum, t) => sum + t.storageLimit, 0);
+    const totalApiCalls = tenantUsage.reduce((sum, t) => sum + t.apiCallsThisMonth, 0);
+    
+    return {
+      totalStorage,
+      totalStorageLimit,
+      avgStoragePerTenant: tenants.length > 0 ? totalStorage / tenants.length : 0,
+      totalApiCalls,
+      tenantCount: tenants.length,
+    };
+  }
+
+  async getAllTenantUsage(): Promise<Array<{
+    tenantId: string;
+    tenantName: string;
+    userCount: number;
+    clientCount: number;
+    invoiceCount: number;
+    storageUsed: number;
+    storageLimit: number;
+    apiCallsThisMonth: number;
+    apiCallLimit: number;
+    status: string;
+  }>> {
+    const tenants = await this.getAllTenants();
+    
+    const usagePromises = tenants.map(async (tenant) => {
+      const stats = await this.getTenantUsageStats(tenant.id);
+      
+      // Get subscription limits (using default values for now)
+      // TODO: Replace with actual plan-based limits from subscription tiers
+      // These are placeholder values for MVP demonstration
+      const storageLimit = 1024; // 1GB in MB (placeholder)
+      const apiCallLimit = 10000; // placeholder
+      
+      return {
+        tenantId: tenant.id,
+        tenantName: tenant.name,
+        userCount: stats.userCount,
+        clientCount: stats.clientCount,
+        invoiceCount: stats.invoiceCount,
+        storageUsed: stats.storageUsed,
+        storageLimit,
+        apiCallsThisMonth: stats.apiCallsThisMonth,
+        apiCallLimit,
+        status: tenant.status,
+      };
+    });
+    
+    return await Promise.all(usagePromises);
   }
 
   // Tenant Statistics

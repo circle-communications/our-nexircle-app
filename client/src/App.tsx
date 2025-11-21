@@ -67,6 +67,9 @@ import SuperAdminDashboard from "@/pages/superadmin/SuperAdminDashboard";
 import TenantsManagement from "@/pages/superadmin/TenantsManagement";
 import EnquiriesManagement from "@/pages/superadmin/EnquiriesManagement";
 import PlansManagement from "@/pages/superadmin/PlansManagement";
+import PlatformBillingCenter from "@/pages/superadmin/PlatformBillingCenter";
+import UsageMonitoring from "@/pages/superadmin/UsageMonitoring";
+import AuditLogs from "@/pages/superadmin/AuditLogs";
 import SuperAdminLayout from "@/components/SuperAdminLayout";
 
 import { useQuery } from "@tanstack/react-query";
@@ -190,6 +193,30 @@ function Router() {
         <ProtectedRoute skipOnboardingCheck={true}>
           <SuperAdminLayout>
             <PlansManagement />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/superadmin/billing">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <PlatformBillingCenter />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/superadmin/usage">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <UsageMonitoring />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/superadmin/audit-logs">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <AuditLogs />
           </SuperAdminLayout>
         </ProtectedRoute>
       </Route>

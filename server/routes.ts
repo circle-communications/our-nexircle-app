@@ -5638,6 +5638,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Platform Billing Statistics
+  app.get("/api/superadmin/billing/stats", requireSuperAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getPlatformBillingStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching billing stats:", error);
+      res.status(500).json({ error: "Failed to fetch billing stats" });
+    }
+  });
+
+  // Audit Logs
+  app.get("/api/superadmin/audit-logs", requireSuperAdmin, async (req, res) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const logs = await storage.getAllPlatformAuditLogs(limit);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
+  });
+
+  // Usage Monitoring
+  app.get("/api/superadmin/usage/stats", requireSuperAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getPlatformUsageStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching usage stats:", error);
+      res.status(500).json({ error: "Failed to fetch usage stats" });
+    }
+  });
+
+  app.get("/api/superadmin/usage/tenants", requireSuperAdmin, async (req, res) => {
+    try {
+      const tenantUsage = await storage.getAllTenantUsage();
+      res.json(tenantUsage);
+    } catch (error) {
+      console.error("Error fetching tenant usage:", error);
+      res.status(500).json({ error: "Failed to fetch tenant usage" });
+    }
+  });
+
   // Platform Invoices (Billing)
   app.get("/api/superadmin/platform-invoices", requireSuperAdmin, async (req, res) => {
     try {
