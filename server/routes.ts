@@ -2220,13 +2220,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/revenue-heatmap", async (req, res) => {
+  app.get("/api/reports/revenue-heatmap", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user!);
       const period = (req.query.period as 'daily' | 'weekly' | 'monthly') || 'monthly';
       const startDate = req.query.startDate as string | undefined;
       const endDate = req.query.endDate as string | undefined;
       
-      const data = await storage.getRevenueHeatmap(period, startDate, endDate);
+      const data = await storage.getRevenueHeatmap(ctx, period, startDate, endDate);
       res.json(data);
     } catch (error) {
       console.error("Revenue heatmap error:", error);
@@ -2234,9 +2235,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/sales-by-product", async (req, res) => {
+  app.get("/api/reports/sales-by-product", requireAuth, async (req, res) => {
     try {
-      const data = await storage.getSalesByProduct();
+      const ctx = createRLSContext(req.user!);
+      const data = await storage.getSalesByProduct(ctx);
       res.json(data);
     } catch (error) {
       console.error("Sales by product error:", error);
@@ -2244,9 +2246,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/aging-report", async (req, res) => {
+  app.get("/api/reports/aging-report", requireAuth, async (req, res) => {
     try {
-      const data = await storage.getAgingReport();
+      const ctx = createRLSContext(req.user!);
+      const data = await storage.getAgingReport(ctx);
       res.json(data);
     } catch (error) {
       console.error("Aging report error:", error);
@@ -2254,9 +2257,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/reports/profit-margins", async (req, res) => {
+  app.get("/api/reports/profit-margins", requireAuth, async (req, res) => {
     try {
-      const data = await storage.getProfitMarginAnalytics();
+      const ctx = createRLSContext(req.user!);
+      const data = await storage.getProfitMarginAnalytics(ctx);
       res.json(data);
     } catch (error) {
       console.error("Profit margins error:", error);
@@ -2265,14 +2269,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Financial Dashboard Analytics - Revenue trends over time
-  app.get("/api/analytics/revenue-trends", async (req, res) => {
+  app.get("/api/analytics/revenue-trends", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user!);
       const period = (req.query.period as 'monthly' | 'quarterly' | 'yearly') || 'monthly';
       const months = period === 'monthly' ? 12 : period === 'quarterly' ? 12 : 24;
       
-      const invoices = await storage.getAllInvoices();
-      const payments = await storage.getAllPayments();
-      const expenses = await storage.getAllExpenses();
+      const invoices = await storage.getAllInvoices(ctx);
+      const payments = await storage.getAllPayments(ctx);
+      const expenses = await storage.getAllExpenses(ctx);
       
       // Group data by period
       const revenueData: { [key: string]: { revenue: number; expenses: number; profit: number } } = {};
@@ -2343,11 +2348,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Payment Trends Analytics
-  app.get("/api/analytics/payment-trends", async (req, res) => {
+  app.get("/api/analytics/payment-trends", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user!);
       const months = 12;
-      const payments = await storage.getAllPayments();
-      const invoices = await storage.getAllInvoices();
+      const payments = await storage.getAllPayments(ctx);
+      const invoices = await storage.getAllInvoices(ctx);
       
       // Create invoice map for quick lookup
       const invoiceMap = new Map(invoices.map(inv => [inv.id, inv]));
@@ -2387,11 +2393,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Client Analytics (Enhanced with trends and insights)
-  app.get("/api/analytics/client-analytics", async (req, res) => {
+  app.get("/api/analytics/client-analytics", requireAuth, async (req, res) => {
     try {
-      const invoices = await storage.getAllInvoices();
-      const payments = await storage.getAllPayments();
-      const clients = await storage.getAllClients();
+      const ctx = createRLSContext(req.user!);
+      const invoices = await storage.getAllInvoices(ctx);
+      const payments = await storage.getAllPayments(ctx);
+      const clients = await storage.getAllClients(ctx);
       
       // Create client map
       const clientMap = new Map(clients.map(c => [c.id, c]));

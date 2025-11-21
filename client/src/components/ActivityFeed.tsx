@@ -17,40 +17,7 @@ interface ActivityFeedProps {
   maxItems?: number;
 }
 
-const defaultActivities: ActivityItem[] = [
-  {
-    id: "1",
-    type: "payment",
-    title: "Payment Received",
-    description: "Invoice #INV-2024-001 paid by Acme Corp",
-    timestamp: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
-    status: "success",
-  },
-  {
-    id: "2",
-    type: "invoice",
-    title: "Invoice Created",
-    description: "Invoice #INV-2024-015 sent to TechStart Inc",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(),
-    status: "pending",
-  },
-  {
-    id: "3",
-    type: "client",
-    title: "New Client Added",
-    description: "Global Solutions LLC added to client list",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString(),
-    status: "success",
-  },
-  {
-    id: "4",
-    type: "delivery",
-    title: "Delivery Completed",
-    description: "Package delivered to Innovation Labs",
-    timestamp: new Date(Date.now() - 1000 * 60 * 60 * 8).toISOString(),
-    status: "success",
-  },
-];
+const defaultActivities: ActivityItem[] = [];
 
 const getActivityIcon = (type: string) => {
   switch (type) {
@@ -94,8 +61,15 @@ export default function ActivityFeed({ activities = defaultActivities, maxItems 
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
-          {displayActivities.map((activity) => {
+        {displayActivities.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground" data-testid="activity-empty-state">
+            <Activity className="w-12 h-12 mx-auto mb-3 opacity-20" />
+            <p className="text-sm">No recent activity</p>
+            <p className="text-xs mt-1">Activity will appear here as you work</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {displayActivities.map((activity) => {
             const Icon = getActivityIcon(activity.type);
             return (
               <div
@@ -118,7 +92,8 @@ export default function ActivityFeed({ activities = defaultActivities, maxItems 
               </div>
             );
           })}
-        </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

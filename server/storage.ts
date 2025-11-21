@@ -326,10 +326,10 @@ export interface IStorage {
   getDocumentSendLogs(documentId: string): Promise<any[]>;
 
   // Advanced Analytics
-  getRevenueHeatmap(period: 'daily' | 'weekly' | 'monthly', startDate?: string, endDate?: string): Promise<Array<{ date: string; revenue: string; count: number }>>;
-  getSalesByProduct(): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>>;
-  getAgingReport(): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>>;
-  getProfitMarginAnalytics(): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>>;
+  getRevenueHeatmap(ctx: RLSContext, period: 'daily' | 'weekly' | 'monthly', startDate?: string, endDate?: string): Promise<Array<{ date: string; revenue: string; count: number }>>;
+  getSalesByProduct(ctx: RLSContext): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>>;
+  getAgingReport(ctx: RLSContext): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>>;
+  getProfitMarginAnalytics(ctx: RLSContext): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>>;
 
   // Customer Portal
   createPortalUser(ctx: RLSContext, user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser>;
@@ -3247,7 +3247,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Advanced Analytics Methods
-  async getRevenueHeatmap(period: 'daily' | 'weekly' | 'monthly', startDate?: string, endDate?: string): Promise<Array<{ date: string; revenue: string; count: number }>> {
+  async getRevenueHeatmap(ctx: RLSContext, period: 'daily' | 'weekly' | 'monthly', startDate?: string, endDate?: string): Promise<Array<{ date: string; revenue: string; count: number }>> {
+    const tenantId = requireTenant(ctx);
     const start = startDate || new Date(new Date().setMonth(new Date().getMonth() - 3)).toISOString().split('T')[0];
     const end = endDate || new Date().toISOString().split('T')[0];
     
@@ -3268,6 +3269,7 @@ export class DatabaseStorage implements IStorage {
       })
       .from(schema.invoices)
       .where(and(
+        eq(schema.invoices.tenantId, tenantId),
         eq(schema.invoices.status, 'paid'),
         sql`${schema.invoices.invoiceDate} >= ${start}::date`,
         sql`${schema.invoices.invoiceDate} <= ${end}::date`
@@ -3282,7 +3284,8 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getSalesByProduct(): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>> {
+  async getSalesByProduct(ctx: RLSContext): Promise<Array<{ itemId: string; itemName: string; quantity: number; revenue: string }>> {
+    const tenantId = requireTenant(ctx);
     const results = await db
       .select({
         itemId: schema.invoiceItems.itemId,
@@ -3293,7 +3296,10 @@ export class DatabaseStorage implements IStorage {
       .from(schema.invoiceItems)
       .innerJoin(schema.invoices, eq(schema.invoiceItems.invoiceId, schema.invoices.id))
       .leftJoin(schema.items, eq(schema.invoiceItems.itemId, schema.items.id))
-      .where(eq(schema.invoices.status, 'paid'))
+      .where(and(
+        eq(schema.invoices.tenantId, tenantId),
+        eq(schema.invoices.status, 'paid')
+      ))
       .groupBy(schema.invoiceItems.itemId, schema.items.name)
       .orderBy(desc(sql`SUM(${schema.invoiceItems.amount}::numeric)`));
 
@@ -3305,7 +3311,8 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getAgingReport(): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>> {
+  async getAgingReport(ctx: RLSContext): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>> {
+    const tenantId = requireTenant(ctx);
     const today = new Date().toISOString().split('T')[0];
     
     const results = await db
@@ -3320,6 +3327,7 @@ export class DatabaseStorage implements IStorage {
       .from(schema.invoices)
       .innerJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
       .where(and(
+        eq(schema.invoices.tenantId, tenantId),
         sql`${schema.invoices.status} IN ('sent', 'overdue', 'partially_paid')`,
         sql`${schema.invoices.dueDate}::date < CURRENT_DATE`
       ))
@@ -3335,7 +3343,8 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getProfitMarginAnalytics(): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>> {
+  async getProfitMarginAnalytics(ctx: RLSContext): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>> {
+    const tenantId = requireTenant(ctx);
     // Get invoice items with their costs
     const results = await db
       .select({
@@ -3349,7 +3358,10 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
       .leftJoin(schema.invoiceItems, eq(schema.invoices.id, schema.invoiceItems.invoiceId))
       .leftJoin(schema.items, eq(schema.invoiceItems.itemId, schema.items.id))
-      .where(eq(schema.invoices.status, 'paid'))
+      .where(and(
+        eq(schema.invoices.tenantId, tenantId),
+        eq(schema.invoices.status, 'paid')
+      ))
       .groupBy(schema.invoices.id, schema.invoices.invoiceNumber, schema.clients.name, schema.invoices.total)
       .orderBy(desc(schema.invoices.total));
 
