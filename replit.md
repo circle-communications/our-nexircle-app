@@ -79,15 +79,28 @@ Preferred communication style: Simple, everyday language.
 - **Auto-Generated Numbering:** YYYYMMDD-XXX format for key documents.
 
 ### Authentication & Authorization
-- **Authentication System (Completed Nov 2025):**
-    - JWT-based authentication with 7-day token expiry stored in httpOnly cookies
-    - Bcrypt password hashing with 10 rounds for security
-    - Signup endpoint with automatic 15-day trial period assignment
-    - Login/logout/current user endpoints fully functional
-    - Frontend AuthProvider context managing global auth state via TanStack Query
-    - ProtectedRoute component guarding all internal routes
-    - Public routes: login, register, tracking (/track/:token), client portal
-    - Session cookie name: "authToken", httpOnly, 7-day expiry
+- **Dual-Channel Authentication Architecture (Completed Nov 2025):**
+    - **Tenant Authentication (Channel 1):**
+        - JWT-based authentication with 7-day token expiry stored in httpOnly cookies
+        - Bcrypt password hashing with 10 rounds for security
+        - Session cookie name: "authToken", httpOnly, 7-day expiry
+        - Endpoints: POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
+        - Frontend: AuthProvider context, ProtectedRoute component for route guarding
+        - All tenant users must have valid tenantId (database constraint enforced)
+    - **Super Admin Authentication (Channel 2):**
+        - Completely isolated authentication system for platform administrators
+        - Session cookie name: "superAuthToken", httpOnly, 7-day expiry (separate from tenant cookies)
+        - Endpoints: POST /api/superadmin/login, POST /api/superadmin/logout, GET /api/superadmin/me
+        - Frontend: SuperAdminAuthProvider context, ProtectedSuperAdminRoute component
+        - Super admins must have NULL tenantId (database constraint enforced)
+        - Dedicated login page: /superadmin/login (standalone, outside tenant application shell)
+        - Platform-wide access: RLS context created with tenantId=null and isSuperAdmin=true
+        - **Credentials:** superadmin@platform.local / SuperAdmin123!
+    - **Authentication Isolation:**
+        - Mutually exclusive sessions: authToken for tenants, superAuthToken for super admins
+        - Tenant endpoints reject super admin cookies (and vice versa)
+        - No session cross-contamination or authentication bypass
+        - Database CHECK constraint: `(is_super_admin = false OR tenant_id IS NULL)`
     - **Production requirement:** Strong SESSION_SECRET environment variable (currently using default "supersecretkey" in dev)
 - **Google OAuth Integration (Completed Nov 2025):**
     - Passport.js Google OAuth 2.0 strategy with passport-google-oauth20
