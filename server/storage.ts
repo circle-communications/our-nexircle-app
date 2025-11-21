@@ -241,16 +241,16 @@ export interface IStorage {
   getClientsPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Client>>;
 
   // User Preferences & Settings
-  getUserPreference(userId: string): Promise<UserPreference | undefined>;
-  createUserPreference(pref: InsertUserPreference): Promise<UserPreference>;
-  updateUserPreference(userId: string, pref: Partial<InsertUserPreference>): Promise<UserPreference | undefined>;
+  getUserPreference(ctx: RLSContext, userId: string): Promise<UserPreference | undefined>;
+  createUserPreference(ctx: RLSContext, pref: InsertUserPreference): Promise<UserPreference>;
+  updateUserPreference(ctx: RLSContext, userId: string, pref: Partial<InsertUserPreference>): Promise<UserPreference | undefined>;
 
   // Saved Views
-  getSavedViews(userId: string, module: string): Promise<SavedView[]>;
-  getSavedView(id: string): Promise<SavedView | undefined>;
-  createSavedView(view: InsertSavedView): Promise<SavedView>;
-  updateSavedView(id: string, view: Partial<InsertSavedView>): Promise<SavedView | undefined>;
-  deleteSavedView(id: string): Promise<boolean>;
+  getSavedViews(ctx: RLSContext, userId: string, module: string): Promise<SavedView[]>;
+  getSavedView(ctx: RLSContext, id: string): Promise<SavedView | undefined>;
+  createSavedView(ctx: RLSContext, view: InsertSavedView): Promise<SavedView>;
+  updateSavedView(ctx: RLSContext, id: string, view: Partial<InsertSavedView>): Promise<SavedView | undefined>;
+  deleteSavedView(ctx: RLSContext, id: string): Promise<boolean>;
 
   // Smart Filters
   getSmartFilters(module: string): Promise<SmartFilter[]>;
@@ -276,8 +276,8 @@ export interface IStorage {
   getAuditLogs(userId?: string, module?: string, limit?: number): Promise<AuditLog[]>;
   
   // Company Settings
-  getCompanySettings(): Promise<CompanySettings | undefined>;
-  updateCompanySettings(settings: UpdateCompanySettings): Promise<CompanySettings>;
+  getCompanySettings(ctx: RLSContext): Promise<CompanySettings | undefined>;
+  updateCompanySettings(ctx: RLSContext, settings: UpdateCompanySettings): Promise<CompanySettings>;
 
   // Document Templates
   getAllDocumentTemplates(type?: "invoice" | "estimate"): Promise<DocumentTemplate[]>;
@@ -289,15 +289,15 @@ export interface IStorage {
   setDefaultDocumentTemplate(id: string, type: "invoice" | "estimate"): Promise<void>;
 
   // Payment Reminder Rules
-  getAllPaymentReminderRules(): Promise<PaymentReminderRule[]>;
-  getPaymentReminderRule(id: string): Promise<PaymentReminderRule | undefined>;
-  createPaymentReminderRule(rule: InsertPaymentReminderRule): Promise<PaymentReminderRule>;
-  updatePaymentReminderRule(id: string, rule: Partial<InsertPaymentReminderRule>): Promise<PaymentReminderRule | undefined>;
-  deletePaymentReminderRule(id: string): Promise<boolean>;
+  getAllPaymentReminderRules(ctx: RLSContext): Promise<PaymentReminderRule[]>;
+  getPaymentReminderRule(ctx: RLSContext, id: string): Promise<PaymentReminderRule | undefined>;
+  createPaymentReminderRule(ctx: RLSContext, rule: InsertPaymentReminderRule): Promise<PaymentReminderRule>;
+  updatePaymentReminderRule(ctx: RLSContext, id: string, rule: Partial<InsertPaymentReminderRule>): Promise<PaymentReminderRule | undefined>;
+  deletePaymentReminderRule(ctx: RLSContext, id: string): Promise<boolean>;
   
   // Payment Reminder Logs
-  createPaymentReminderLog(log: InsertPaymentReminderLog): Promise<PaymentReminderLog>;
-  getPaymentReminderLogsByInvoice(invoiceId: string): Promise<PaymentReminderLog[]>;
+  createPaymentReminderLog(ctx: RLSContext, log: InsertPaymentReminderLog): Promise<PaymentReminderLog>;
+  getPaymentReminderLogsByInvoice(ctx: RLSContext, invoiceId: string): Promise<PaymentReminderLog[]>;
 
   // Bulk Operations
   bulkDeleteInvoices(ctx: RLSContext, ids: string[]): Promise<number>;
@@ -308,18 +308,18 @@ export interface IStorage {
   bulkDeleteExpenses(ctx: RLSContext, ids: string[]): Promise<number>;
 
   // Webhook Management
-  getAllWebhookSubscriptions(): Promise<any[]>;
-  getWebhookSubscription(id: string): Promise<any | undefined>;
-  createWebhookSubscription(subscription: any): Promise<any>;
-  updateWebhookSubscription(id: string, subscription: any): Promise<any | undefined>;
-  deleteWebhookSubscription(id: string): Promise<boolean>;
-  createWebhookLog(log: any): Promise<any>;
-  getWebhookLogs(subscriptionId: string): Promise<any[]>;
+  getAllWebhookSubscriptions(ctx: RLSContext): Promise<any[]>;
+  getWebhookSubscription(ctx: RLSContext, id: string): Promise<any | undefined>;
+  createWebhookSubscription(ctx: RLSContext, subscription: any): Promise<any>;
+  updateWebhookSubscription(ctx: RLSContext, id: string, subscription: any): Promise<any | undefined>;
+  deleteWebhookSubscription(ctx: RLSContext, id: string): Promise<boolean>;
+  createWebhookLog(ctx: RLSContext, log: any): Promise<any>;
+  getWebhookLogs(ctx: RLSContext, subscriptionId: string): Promise<any[]>;
 
   // Short Links
-  createShortLink(link: any): Promise<any>;
-  getShortLinkByToken(token: string): Promise<any | undefined>;
-  incrementShortLinkAccess(id: string): Promise<void>;
+  createShortLink(ctx: RLSContext, link: any): Promise<any>;
+  getShortLinkByToken(ctx: RLSContext, token: string): Promise<any | undefined>;
+  incrementShortLinkAccess(ctx: RLSContext, id: string): Promise<void>;
 
   // Document Send Logs
   logDocumentSend(log: any): Promise<any>;
@@ -332,49 +332,49 @@ export interface IStorage {
   getProfitMarginAnalytics(): Promise<Array<{ invoiceId: string; invoiceNumber: string; clientName: string; revenue: string; costs: string; profit: string; margin: number }>>;
 
   // Customer Portal
-  createPortalUser(user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser>;
-  getPortalUserByEmail(email: string): Promise<schema.ClientPortalUser | undefined>;
-  getPortalUserByToken(token: string): Promise<schema.ClientPortalUser | undefined>;
-  getPortalUserByClientId(clientId: string): Promise<schema.ClientPortalUser | undefined>;
-  updatePortalUser(id: string, user: Partial<schema.InsertClientPortalUser>): Promise<schema.ClientPortalUser | undefined>;
-  enableClientPortal(clientId: string, email: string): Promise<schema.ClientPortalUser>;
-  disableClientPortal(clientId: string): Promise<boolean>;
+  createPortalUser(ctx: RLSContext, user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser>;
+  getPortalUserByEmail(ctx: RLSContext, email: string): Promise<schema.ClientPortalUser | undefined>;
+  getPortalUserByToken(token: string): Promise<schema.ClientPortalUser | undefined>; // Tenant-neutral for magic link auth
+  getPortalUserByClientId(ctx: RLSContext, clientId: string): Promise<schema.ClientPortalUser | undefined>;
+  updatePortalUser(ctx: RLSContext, id: string, user: Partial<schema.InsertClientPortalUser>): Promise<schema.ClientPortalUser | undefined>;
+  enableClientPortal(ctx: RLSContext, clientId: string, email: string): Promise<schema.ClientPortalUser>;
+  disableClientPortal(ctx: RLSContext, clientId: string): Promise<boolean>;
   
-  createPortalSession(session: schema.InsertClientPortalSession): Promise<schema.ClientPortalSession>;
-  getPortalSession(id: string): Promise<schema.ClientPortalSession | undefined>;
-  deletePortalSession(id: string): Promise<boolean>;
-  deletePortalSessionsByUser(userId: string): Promise<number>;
+  createPortalSession(ctx: RLSContext, session: schema.InsertClientPortalSession): Promise<schema.ClientPortalSession>;
+  getPortalSession(ctx: RLSContext, id: string): Promise<schema.ClientPortalSession | undefined>;
+  deletePortalSession(ctx: RLSContext, id: string): Promise<boolean>;
+  deletePortalSessionsByUser(ctx: RLSContext, userId: string): Promise<number>;
   
-  getPortalInvoicesByClient(clientId: string): Promise<Invoice[]>;
-  getPortalEstimatesByClient(clientId: string): Promise<schema.Estimate[]>;
-  getPortalPaymentsByClient(clientId: string): Promise<Payment[]>;
-  approveEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
-  declineEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
+  getPortalInvoicesByClient(ctx: RLSContext, clientId: string): Promise<Invoice[]>;
+  getPortalEstimatesByClient(ctx: RLSContext, clientId: string): Promise<schema.Estimate[]>;
+  getPortalPaymentsByClient(ctx: RLSContext, clientId: string): Promise<Payment[]>;
+  approveEstimate(ctx: RLSContext, estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
+  declineEstimate(ctx: RLSContext, estimateId: string, clientId: string): Promise<schema.Estimate | undefined>;
 
   // Projects & Time Tracking
-  getAllProjects(): Promise<schema.Project[]>;
-  getProject(id: string): Promise<schema.Project | undefined>;
-  getProjectWithClient(id: string): Promise<{ project: schema.Project; client: Client | null } | undefined>;
-  createProject(project: schema.InsertProject): Promise<schema.Project>;
-  updateProject(id: string, project: Partial<schema.InsertProject>): Promise<schema.Project | undefined>;
-  deleteProject(id: string): Promise<boolean>;
-  getProjectsByClient(clientId: string): Promise<schema.Project[]>;
-  getProjectStats(projectId: string): Promise<{
+  getAllProjects(ctx: RLSContext): Promise<schema.Project[]>;
+  getProject(ctx: RLSContext, id: string): Promise<schema.Project | undefined>;
+  getProjectWithClient(ctx: RLSContext, id: string): Promise<{ project: schema.Project; client: Client | null } | undefined>;
+  createProject(ctx: RLSContext, project: schema.InsertProject): Promise<schema.Project>;
+  updateProject(ctx: RLSContext, id: string, project: Partial<schema.InsertProject>): Promise<schema.Project | undefined>;
+  deleteProject(ctx: RLSContext, id: string): Promise<boolean>;
+  getProjectsByClient(ctx: RLSContext, clientId: string): Promise<schema.Project[]>;
+  getProjectStats(ctx: RLSContext, projectId: string): Promise<{
     totalHours: string;
     billableHours: string;
     unbilledHours: string;
     totalCost: string;
   }>;
 
-  getAllTimeEntries(): Promise<schema.TimeEntry[]>;
-  getTimeEntry(id: string): Promise<schema.TimeEntry | undefined>;
-  getTimeEntriesByProject(projectId: string): Promise<schema.TimeEntry[]>;
-  getTimeEntriesByUser(userId: string): Promise<schema.TimeEntry[]>;
-  getUnbilledTimeEntries(projectId?: string): Promise<schema.TimeEntry[]>;
-  createTimeEntry(timeEntry: schema.InsertTimeEntry): Promise<schema.TimeEntry>;
-  updateTimeEntry(id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined>;
-  deleteTimeEntry(id: string): Promise<boolean>;
-  markTimeEntriesAsBilled(timeEntryIds: string[], invoiceId: string): Promise<boolean>;
+  getAllTimeEntries(ctx: RLSContext): Promise<schema.TimeEntry[]>;
+  getTimeEntry(ctx: RLSContext, id: string): Promise<schema.TimeEntry | undefined>;
+  getTimeEntriesByProject(ctx: RLSContext, projectId: string): Promise<schema.TimeEntry[]>;
+  getTimeEntriesByUser(ctx: RLSContext, userId: string): Promise<schema.TimeEntry[]>;
+  getUnbilledTimeEntries(ctx: RLSContext, projectId?: string): Promise<schema.TimeEntry[]>;
+  createTimeEntry(ctx: RLSContext, timeEntry: schema.InsertTimeEntry): Promise<schema.TimeEntry>;
+  updateTimeEntry(ctx: RLSContext, id: string, timeEntry: Partial<schema.InsertTimeEntry>): Promise<schema.TimeEntry | undefined>;
+  deleteTimeEntry(ctx: RLSContext, id: string): Promise<boolean>;
+  markTimeEntriesAsBilled(ctx: RLSContext, timeEntryIds: string[], invoiceId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1875,8 +1875,10 @@ export class DatabaseStorage implements IStorage {
     const result = await db
       .select({
         id: schema.deliveryQrCodes.id,
+        tenantId: schema.deliveryQrCodes.tenantId,
         deliveryNoteId: schema.deliveryQrCodes.deliveryNoteId,
         qrData: schema.deliveryQrCodes.qrData,
+        qrImageUrl: schema.deliveryQrCodes.qrImageUrl,
         createdAt: schema.deliveryQrCodes.createdAt,
         expiresAt: schema.deliveryQrCodes.expiresAt,
       })
@@ -2628,32 +2630,50 @@ export class DatabaseStorage implements IStorage {
   }
 
   // User Preferences
-  async getUserPreference(userId: string): Promise<UserPreference | undefined> {
-    const result = await db.select().from(schema.userPreferences).where(eq(schema.userPreferences.userId, userId));
+  async getUserPreference(ctx: RLSContext, userId: string): Promise<UserPreference | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.userPreferences)
+      .where(
+        and(
+          eq(schema.userPreferences.tenantId, tenantId),
+          eq(schema.userPreferences.userId, userId)
+        )
+      );
     return result[0];
   }
 
-  async createUserPreference(pref: InsertUserPreference): Promise<UserPreference> {
-    const result = await db.insert(schema.userPreferences).values(pref).returning();
+  async createUserPreference(ctx: RLSContext, pref: InsertUserPreference): Promise<UserPreference> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.userPreferences).values({ ...pref, tenantId }).returning();
     return result[0];
   }
 
-  async updateUserPreference(userId: string, pref: Partial<InsertUserPreference>): Promise<UserPreference | undefined> {
+  async updateUserPreference(ctx: RLSContext, userId: string, pref: Partial<InsertUserPreference>): Promise<UserPreference | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.userPreferences)
       .set({ ...pref, updatedAt: new Date() })
-      .where(eq(schema.userPreferences.userId, userId))
+      .where(
+        and(
+          eq(schema.userPreferences.tenantId, tenantId),
+          eq(schema.userPreferences.userId, userId)
+        )
+      )
       .returning();
     return result[0];
   }
 
   // Saved Views
-  async getSavedViews(userId: string, module: string): Promise<SavedView[]> {
+  async getSavedViews(ctx: RLSContext, userId: string, module: string): Promise<SavedView[]> {
+    const tenantId = requireTenant(ctx);
     return await db
       .select()
       .from(schema.savedViews)
       .where(
         and(
+          eq(schema.savedViews.tenantId, tenantId),
           eq(schema.savedViews.userId, userId),
           eq(schema.savedViews.module, module as any)
         )
@@ -2661,27 +2681,52 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(schema.savedViews.createdAt));
   }
 
-  async getSavedView(id: string): Promise<SavedView | undefined> {
-    const result = await db.select().from(schema.savedViews).where(eq(schema.savedViews.id, id));
+  async getSavedView(ctx: RLSContext, id: string): Promise<SavedView | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.savedViews)
+      .where(
+        and(
+          eq(schema.savedViews.tenantId, tenantId),
+          eq(schema.savedViews.id, id)
+        )
+      );
     return result[0];
   }
 
-  async createSavedView(view: InsertSavedView): Promise<SavedView> {
-    const result = await db.insert(schema.savedViews).values(view).returning();
+  async createSavedView(ctx: RLSContext, view: InsertSavedView): Promise<SavedView> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.savedViews).values({ ...view, tenantId }).returning();
     return result[0];
   }
 
-  async updateSavedView(id: string, view: Partial<InsertSavedView>): Promise<SavedView | undefined> {
+  async updateSavedView(ctx: RLSContext, id: string, view: Partial<InsertSavedView>): Promise<SavedView | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.savedViews)
       .set({ ...view, updatedAt: new Date() })
-      .where(eq(schema.savedViews.id, id))
+      .where(
+        and(
+          eq(schema.savedViews.tenantId, tenantId),
+          eq(schema.savedViews.id, id)
+        )
+      )
       .returning();
     return result[0];
   }
 
-  async deleteSavedView(id: string): Promise<boolean> {
-    const result = await db.delete(schema.savedViews).where(eq(schema.savedViews.id, id)).returning();
+  async deleteSavedView(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .delete(schema.savedViews)
+      .where(
+        and(
+          eq(schema.savedViews.tenantId, tenantId),
+          eq(schema.savedViews.id, id)
+        )
+      )
+      .returning();
     return result.length > 0;
   }
 
@@ -2880,26 +2925,39 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Company Settings Methods
-  async getCompanySettings(): Promise<CompanySettings | undefined> {
-    const result = await db.select().from(schema.companySettings).limit(1);
+  async getCompanySettings(ctx: RLSContext): Promise<CompanySettings | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.companySettings)
+      .where(eq(schema.companySettings.tenantId, tenantId))
+      .limit(1);
     return result[0];
   }
 
-  async updateCompanySettings(settings: UpdateCompanySettings): Promise<CompanySettings> {
-    // Check if settings already exist
-    const existing = await this.getCompanySettings();
+  async updateCompanySettings(ctx: RLSContext, settings: UpdateCompanySettings): Promise<CompanySettings> {
+    const tenantId = requireTenant(ctx);
+    
+    // Check if settings already exist for this tenant
+    const existing = await this.getCompanySettings(ctx);
     
     if (existing) {
       // Update existing settings
       const result = await db.update(schema.companySettings)
         .set({ ...settings, updatedAt: new Date() })
-        .where(eq(schema.companySettings.id, existing.id))
+        .where(
+          and(
+            eq(schema.companySettings.tenantId, tenantId),
+            eq(schema.companySettings.id, existing.id)
+          )
+        )
         .returning();
       return result[0];
     } else {
       // Create new settings with defaults
       const result = await db.insert(schema.companySettings)
         .values({
+          tenantId,
           name: settings.name || "My Company",
           email: settings.email,
           phone: settings.phone,
@@ -3314,44 +3372,72 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Customer Portal Methods
-  async createPortalUser(user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser> {
-    const result = await db.insert(schema.clientPortalUsers).values(user).returning();
+  async createPortalUser(ctx: RLSContext, user: schema.InsertClientPortalUser): Promise<schema.ClientPortalUser> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.clientPortalUsers).values({ ...user, tenantId }).returning();
     return result[0];
   }
 
-  async getPortalUserByEmail(email: string): Promise<schema.ClientPortalUser | undefined> {
-    const result = await db.select().from(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.email, email));
+  async getPortalUserByEmail(ctx: RLSContext, email: string): Promise<schema.ClientPortalUser | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.clientPortalUsers)
+      .where(
+        and(
+          eq(schema.clientPortalUsers.tenantId, tenantId),
+          eq(schema.clientPortalUsers.email, email)
+        )
+      );
     return result[0];
   }
 
+  // Tenant-neutral method for magic link authentication (token already scoped to tenant via initial creation)
   async getPortalUserByToken(token: string): Promise<schema.ClientPortalUser | undefined> {
     const result = await db.select().from(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.inviteToken, token));
     return result[0];
   }
 
-  async getPortalUserByClientId(clientId: string): Promise<schema.ClientPortalUser | undefined> {
-    const result = await db.select().from(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.clientId, clientId));
+  async getPortalUserByClientId(ctx: RLSContext, clientId: string): Promise<schema.ClientPortalUser | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.clientPortalUsers)
+      .where(
+        and(
+          eq(schema.clientPortalUsers.tenantId, tenantId),
+          eq(schema.clientPortalUsers.clientId, clientId)
+        )
+      );
     return result[0];
   }
 
-  async updatePortalUser(id: string, user: Partial<schema.InsertClientPortalUser>): Promise<schema.ClientPortalUser | undefined> {
+  async updatePortalUser(ctx: RLSContext, id: string, user: Partial<schema.InsertClientPortalUser>): Promise<schema.ClientPortalUser | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.clientPortalUsers)
       .set({ ...user, updatedAt: new Date() })
-      .where(eq(schema.clientPortalUsers.id, id))
+      .where(
+        and(
+          eq(schema.clientPortalUsers.tenantId, tenantId),
+          eq(schema.clientPortalUsers.id, id)
+        )
+      )
       .returning();
     return result[0];
   }
 
-  async enableClientPortal(clientId: string, email: string): Promise<schema.ClientPortalUser> {
+  async enableClientPortal(ctx: RLSContext, clientId: string, email: string): Promise<schema.ClientPortalUser> {
+    const tenantId = requireTenant(ctx);
+    
     // Check if client exists
-    const client = await this.getClient(clientId);
+    const client = await this.getClient(ctx, clientId);
     if (!client) {
       throw new Error("Client not found");
     }
 
     // Check if portal user already exists
-    const existing = await this.getPortalUserByClientId(clientId);
+    const existing = await this.getPortalUserByClientId(ctx, clientId);
     if (existing) {
       return existing;
     }
@@ -3362,7 +3448,8 @@ export class DatabaseStorage implements IStorage {
     expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiry
 
     // Create portal user
-    const portalUser = await this.createPortalUser({
+    const portalUser = await this.createPortalUser(ctx, {
+      tenantId,
       clientId,
       email,
       name: client.name,
@@ -3372,7 +3459,7 @@ export class DatabaseStorage implements IStorage {
     });
 
     // Update client record
-    await this.updateClient(clientId, {
+    await this.updateClient(ctx, clientId, {
       portalEnabled: true,
       portalLoginEmail: email,
     });
@@ -3380,67 +3467,127 @@ export class DatabaseStorage implements IStorage {
     return portalUser;
   }
 
-  async disableClientPortal(clientId: string): Promise<boolean> {
+  async disableClientPortal(ctx: RLSContext, clientId: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    
     // Update client record
-    await this.updateClient(clientId, {
+    await this.updateClient(ctx, clientId, {
       portalEnabled: false,
     });
 
     // Delete portal user
-    const portalUser = await this.getPortalUserByClientId(clientId);
+    const portalUser = await this.getPortalUserByClientId(ctx, clientId);
     if (portalUser) {
-      await db.delete(schema.clientPortalUsers).where(eq(schema.clientPortalUsers.id, portalUser.id));
+      await db
+        .delete(schema.clientPortalUsers)
+        .where(
+          and(
+            eq(schema.clientPortalUsers.tenantId, tenantId),
+            eq(schema.clientPortalUsers.id, portalUser.id)
+          )
+        );
       return true;
     }
     return false;
   }
 
-  async createPortalSession(session: schema.InsertClientPortalSession): Promise<schema.ClientPortalSession> {
-    const result = await db.insert(schema.clientPortalSessions).values(session).returning();
+  async createPortalSession(ctx: RLSContext, session: schema.InsertClientPortalSession): Promise<schema.ClientPortalSession> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.clientPortalSessions).values({ ...session, tenantId }).returning();
     return result[0];
   }
 
-  async getPortalSession(id: string): Promise<schema.ClientPortalSession | undefined> {
-    const result = await db.select().from(schema.clientPortalSessions).where(eq(schema.clientPortalSessions.id, id));
+  async getPortalSession(ctx: RLSContext, id: string): Promise<schema.ClientPortalSession | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .select()
+      .from(schema.clientPortalSessions)
+      .where(
+        and(
+          eq(schema.clientPortalSessions.tenantId, tenantId),
+          eq(schema.clientPortalSessions.id, id)
+        )
+      );
     return result[0];
   }
 
-  async deletePortalSession(id: string): Promise<boolean> {
-    const result = await db.delete(schema.clientPortalSessions).where(eq(schema.clientPortalSessions.id, id));
+  async deletePortalSession(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .delete(schema.clientPortalSessions)
+      .where(
+        and(
+          eq(schema.clientPortalSessions.tenantId, tenantId),
+          eq(schema.clientPortalSessions.id, id)
+        )
+      );
     return result.rowCount !== null && result.rowCount > 0;
   }
 
-  async deletePortalSessionsByUser(userId: string): Promise<number> {
-    const result = await db.delete(schema.clientPortalSessions).where(eq(schema.clientPortalSessions.portalUserId, userId));
+  async deletePortalSessionsByUser(ctx: RLSContext, userId: string): Promise<number> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .delete(schema.clientPortalSessions)
+      .where(
+        and(
+          eq(schema.clientPortalSessions.tenantId, tenantId),
+          eq(schema.clientPortalSessions.portalUserId, userId)
+        )
+      );
     return result.rowCount || 0;
   }
 
-  async getPortalInvoicesByClient(clientId: string): Promise<Invoice[]> {
-    return await db.select().from(schema.invoices)
-      .where(eq(schema.invoices.clientId, clientId))
+  async getPortalInvoicesByClient(ctx: RLSContext, clientId: string): Promise<Invoice[]> {
+    const tenantId = requireTenant(ctx);
+    return await db
+      .select()
+      .from(schema.invoices)
+      .where(
+        and(
+          eq(schema.invoices.tenantId, tenantId),
+          eq(schema.invoices.clientId, clientId)
+        )
+      )
       .orderBy(desc(schema.invoices.createdAt));
   }
 
-  async getPortalEstimatesByClient(clientId: string): Promise<schema.Estimate[]> {
-    return await db.select().from(schema.estimates)
-      .where(eq(schema.estimates.clientId, clientId))
+  async getPortalEstimatesByClient(ctx: RLSContext, clientId: string): Promise<schema.Estimate[]> {
+    const tenantId = requireTenant(ctx);
+    return await db
+      .select()
+      .from(schema.estimates)
+      .where(
+        and(
+          eq(schema.estimates.tenantId, tenantId),
+          eq(schema.estimates.clientId, clientId)
+        )
+      )
       .orderBy(desc(schema.estimates.createdAt));
   }
 
-  async getPortalPaymentsByClient(clientId: string): Promise<Payment[]> {
-    const invoices = await this.getPortalInvoicesByClient(clientId);
+  async getPortalPaymentsByClient(ctx: RLSContext, clientId: string): Promise<Payment[]> {
+    const tenantId = requireTenant(ctx);
+    const invoices = await this.getPortalInvoicesByClient(ctx, clientId);
     const invoiceIds = invoices.map(inv => inv.id);
     
     if (invoiceIds.length === 0) {
       return [];
     }
 
-    return await db.select().from(schema.payments)
-      .where(inArray(schema.payments.invoiceId, invoiceIds))
+    return await db
+      .select()
+      .from(schema.payments)
+      .where(
+        and(
+          eq(schema.payments.tenantId, tenantId),
+          inArray(schema.payments.invoiceId, invoiceIds)
+        )
+      )
       .orderBy(desc(schema.payments.createdAt));
   }
 
-  async approveEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined> {
+  async approveEstimate(ctx: RLSContext, estimateId: string, clientId: string): Promise<schema.Estimate | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.estimates)
       .set({ 
@@ -3448,6 +3595,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date() 
       })
       .where(and(
+        eq(schema.estimates.tenantId, tenantId),
         eq(schema.estimates.id, estimateId),
         eq(schema.estimates.clientId, clientId)
       ))
@@ -3455,7 +3603,8 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async declineEstimate(estimateId: string, clientId: string): Promise<schema.Estimate | undefined> {
+  async declineEstimate(ctx: RLSContext, estimateId: string, clientId: string): Promise<schema.Estimate | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db
       .update(schema.estimates)
       .set({ 
@@ -3463,6 +3612,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: new Date() 
       })
       .where(and(
+        eq(schema.estimates.tenantId, tenantId),
         eq(schema.estimates.id, estimateId),
         eq(schema.estimates.clientId, clientId)
       ))
