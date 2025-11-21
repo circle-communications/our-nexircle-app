@@ -3803,6 +3803,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const settings = await storage.updateCompanySettings(ctx, validatedData);
       res.json(settings);
     } catch (error) {
+      console.error("Error updating company settings:", error);
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: "Validation failed", details: error.errors });
       }
