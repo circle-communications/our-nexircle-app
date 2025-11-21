@@ -119,8 +119,8 @@ export const users = pgTable("users", {
   // Super admin emails/usernames must be globally unique (where tenantId IS NULL)
   superAdminEmailUnique: uniqueIndex("users_super_admin_email_unique").on(table.email).where(sql`${table.tenantId} IS NULL`),
   superAdminUsernameUnique: uniqueIndex("users_super_admin_username_unique").on(table.username).where(sql`${table.tenantId} IS NULL`),
-  // Enforce: tenantId must be NOT NULL unless user is super_admin
-  tenantIdCheck: check("users_tenant_id_check", sql`tenant_id IS NOT NULL OR is_super_admin = true`),
+  // Enforce: Super admins MUST have NULL tenantId, regular users MUST have a tenantId
+  superAdminTenantCheck: check("users_super_admin_tenant_check", sql`(is_super_admin = true AND tenant_id IS NULL) OR (is_super_admin = false AND tenant_id IS NOT NULL)`),
 }));
 
 export const insertUserSchema = createInsertSchema(users).omit({
