@@ -51,6 +51,26 @@ Preferred communication style: Simple, everyday language.
         - `/client-portal/dashboard` - Client dashboard
         - `/client-portal/invoices` - View all invoices
         - `/client-portal/estimates` - View and manage estimates
+- **Automated Tenant Provisioning (Completed Nov 2025):**
+    - **Welcome Email System:** Professional HTML email template sent to new tenant admins after signup
+        - Branded design with company details, subdomain, and trial period information
+        - Quick start guide highlighting key features (invoicing, client management, estimates, etc.)
+        - Direct login link for immediate access
+        - Graceful fallback when email provider not configured (logs to console)
+    - **Background Trial Monitor:** Automated service checking trial status every 24 hours
+        - Detects trials expiring in 7 days and 3 days, sends reminder emails
+        - Automatically suspends tenants when trial period ends
+        - Sends expiration notification with upgrade instructions
+        - Runs as background job started with server initialization
+    - **Default Settings:** Trial tier limits automatically set during provisioning
+        - 5 max users, 100 max clients, 50 invoices/month, 1GB storage
+        - 15-day trial period with automatic expiration tracking
+        - Status transitions: trial → active (on upgrade) or trial → suspended (on expiration)
+    - **Service Files:** 
+        - `server/services/tenant-provisioning.ts` - Core provisioning logic with validation
+        - `server/services/trial-monitor.ts` - Background job for trial management
+        - `server/services/emailService.ts` - Email template creation and delivery
+    - **Integration:** Trial monitor auto-starts in `server/index.ts`, welcome email sent during signup flow
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless) via Drizzle ORM for type-safe queries and migrations.

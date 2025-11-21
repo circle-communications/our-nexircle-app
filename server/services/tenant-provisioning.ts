@@ -1,6 +1,7 @@
 import { storage } from "../storage";
 import bcrypt from "bcryptjs";
 import type { InsertTenant, InsertUser, InsertTenantSettings } from "@shared/schema";
+import { sendWelcomeEmail } from "./emailService";
 
 export interface TenantProvisioningData {
   // Tenant info
@@ -84,7 +85,7 @@ export class TenantProvisioningService {
    * Validate email is not already in use
    */
   async validateEmail(email: string): Promise<{ valid: boolean; error?: string }> {
-    const existing = await storage.getUserByEmail(email);
+    const existing = await storage.getUserForLogin(email);
     if (existing) {
       return {
         valid: false,
@@ -98,7 +99,7 @@ export class TenantProvisioningService {
    * Validate username is not already in use
    */
   async validateUsername(username: string): Promise<{ valid: boolean; error?: string }> {
-    const existing = await storage.getUserByUsername(username);
+    const existing = await storage.getUserByUsernameGlobal(username);
     if (existing) {
       return {
         valid: false,
@@ -174,7 +175,7 @@ export class TenantProvisioningService {
         language: data.language || "en",
       };
 
-      const adminUser = await storage.createUser(adminUserData);
+      const adminUser = await storage.createUserForProvisioning(adminUserData);
       console.log(`✓ Created admin user: ${adminUser.id} (${adminUser.email})`);
 
       // Step 3: Create default tenant settings (TODO: Implement createTenantSettings in storage)
@@ -189,7 +190,17 @@ export class TenantProvisioningService {
       // For now, feature flags default to trial tier limitations
       console.log(`ℹ️  Feature flags will use trial tier defaults`);
 
-      // Step 6: Log tenant creation (TODO: Implement createTenantAuditLog in storage)
+      // Step 6: Send welcome email to admin
+      console.log(`📧 Sending welcome email to ${data.adminEmail}...`);
+      await sendWelcomeEmail(storage, {
+        adminEmail: data.adminEmail,
+        adminName: data.adminName,
+        companyName: data.companyName,
+        subdomain: data.subdomain,
+        trialDays: 15,
+      });
+
+      // Step 7: Log tenant creation (TODO: Implement createTenantAuditLog in storage)
       // Audit logging will be added once the storage method is implemented
       console.log(`ℹ️  Audit logging will be enabled in future update`);
 

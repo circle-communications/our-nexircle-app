@@ -228,6 +228,145 @@ export function createInvitationEmailTemplate(options: {
 }
 
 // Helper function to send invitation email
+/**
+ * Create welcome email template for new tenant signups
+ */
+export function createWelcomeEmailTemplate(data: {
+  adminName: string;
+  companyName: string;
+  subdomain: string;
+  trialDays: number;
+  loginUrl: string;
+}): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 40px 20px; text-align: center; border-radius: 8px 8px 0 0; }
+        .content { background: #ffffff; padding: 40px 30px; border: 1px solid #e0e0e0; border-top: none; }
+        .button { display: inline-block; background: #667eea; color: white; padding: 14px 32px; text-decoration: none; border-radius: 6px; font-weight: 600; margin: 20px 0; }
+        .info-box { background: #f8f9fa; border-left: 4px solid #667eea; padding: 15px; margin: 20px 0; border-radius: 4px; }
+        .feature-list { list-style: none; padding: 0; }
+        .feature-list li { padding: 10px 0; padding-left: 30px; position: relative; }
+        .feature-list li:before { content: "✓"; position: absolute; left: 0; color: #667eea; font-weight: bold; font-size: 18px; }
+        .footer { text-align: center; padding: 20px; color: #666; font-size: 14px; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <h1 style="margin: 0;">Welcome to SmartInvoice! 🎉</h1>
+        </div>
+        <div class="content">
+          <p>Hi ${data.adminName},</p>
+          
+          <p>Congratulations! Your ${data.companyName} account has been successfully created.</p>
+          
+          <div class="info-box">
+            <strong>Your ${data.trialDays}-Day Free Trial Has Started</strong><br>
+            Full access to all features • No credit card required
+          </div>
+          
+          <p><strong>Your Account Details:</strong></p>
+          <ul>
+            <li><strong>Company:</strong> ${data.companyName}</li>
+            <li><strong>Subdomain:</strong> ${data.subdomain}.smartinvoice.app</li>
+            <li><strong>Trial Period:</strong> ${data.trialDays} days</li>
+          </ul>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${data.loginUrl}" class="button">Access Your Dashboard →</a>
+          </div>
+          
+          <h3>What You Can Do Now:</h3>
+          <ul class="feature-list">
+            <li>Create and send professional invoices</li>
+            <li>Manage clients and track payments</li>
+            <li>Generate estimates and proposals</li>
+            <li>Track expenses and profitability</li>
+            <li>Set up recurring billing</li>
+            <li>Access detailed financial reports</li>
+          </ul>
+          
+          <div class="info-box">
+            <strong>💡 Quick Tip:</strong> Start by adding your first client and creating an invoice. Our dashboard will guide you through the process!
+          </div>
+          
+          <p>If you have any questions or need assistance, our support team is here to help.</p>
+          
+          <p>Best regards,<br>
+          <strong>The SmartInvoice Team</strong></p>
+        </div>
+        <div class="footer">
+          <p>This email was sent to ${data.adminName} for ${data.companyName}</p>
+          <p>© ${new Date().getFullYear()} SmartInvoice. All rights reserved.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+/**
+ * Send welcome email to new tenant admin
+ */
+export async function sendWelcomeEmail(
+  storage: any,
+  data: {
+    adminEmail: string;
+    adminName: string;
+    companyName: string;
+    subdomain: string;
+    trialDays?: number;
+  }
+): Promise<EmailResult> {
+  try {
+    const emailIntegration = await getActiveEmailIntegration(storage);
+    
+    if (!emailIntegration) {
+      console.log("⚠️  No email integration configured. Welcome email skipped.");
+      console.log(`📧 Welcome email would have been sent to: ${data.adminEmail}`);
+      return {
+        success: false,
+        error: "No email provider configured",
+      };
+    }
+
+    const emailService = new EmailService(emailIntegration);
+    const baseUrl = process.env.VITE_BASE_URL || "http://localhost:5000";
+    const loginUrl = `${baseUrl}/login`;
+    
+    const html = createWelcomeEmailTemplate({
+      adminName: data.adminName,
+      companyName: data.companyName,
+      subdomain: data.subdomain,
+      trialDays: data.trialDays || 15,
+      loginUrl,
+    });
+
+    const result = await emailService.send({
+      to: data.adminEmail,
+      subject: `Welcome to SmartInvoice - Your ${data.trialDays || 15}-Day Trial Starts Now!`,
+      html,
+    });
+
+    if (result.success) {
+      console.log(`✅ Welcome email sent to ${data.adminEmail}`);
+    }
+
+    return result;
+  } catch (error) {
+    console.error("Error sending welcome email:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+}
+
 export async function sendInvitationEmail(
   storage: any,
   invitation: {
