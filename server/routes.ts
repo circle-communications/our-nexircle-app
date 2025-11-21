@@ -3769,7 +3769,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ===== Company Settings Endpoints =====
-  app.get("/api/company-settings", async (req, res) => {
+  app.get("/api/company-settings", requireAuth, async (req, res) => {
     try {
       const ctx = { user: req.user, tenant: req.user?.tenantId };
       const settings = await storage.getCompanySettings(ctx);
@@ -3795,7 +3795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/company-settings", async (req, res) => {
+  app.put("/api/company-settings", requireAuth, async (req, res) => {
     try {
       const { updateCompanySettingsSchema } = await import("@shared/schema");
       const validatedData = updateCompanySettingsSchema.parse(req.body);
