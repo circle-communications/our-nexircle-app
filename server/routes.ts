@@ -3797,9 +3797,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/company-settings", requireAuth, async (req, res) => {
     try {
+      console.log("PUT /api/company-settings - req.user:", req.user);
       const { updateCompanySettingsSchema } = await import("@shared/schema");
       const validatedData = updateCompanySettingsSchema.parse(req.body);
       const ctx = { user: req.user, tenant: req.user?.tenantId };
+      console.log("Context created:", ctx);
       const settings = await storage.updateCompanySettings(ctx, validatedData);
       res.json(settings);
     } catch (error) {
