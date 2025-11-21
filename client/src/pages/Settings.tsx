@@ -1256,7 +1256,6 @@ export default function Settings() {
     country: "USA",
     taxId: "",
     logoUrl: "",
-    currency: "USD",
   });
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -1328,7 +1327,6 @@ export default function Settings() {
         country: settings.country || "USA",
         taxId: settings.taxId || "",
         logoUrl: settings.logoUrl || "",
-        currency: settings.currency || "USD",
       });
       setLogoPreview(settings.logoUrl || "");
     }
@@ -1941,7 +1939,7 @@ export default function Settings() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="companyTaxId">Tax ID</Label>
                     <Input
@@ -1961,29 +1959,6 @@ export default function Settings() {
                       data-testid="input-company-country"
                       disabled={isLoading}
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="companyCurrency">Default Currency</Label>
-                    <Select 
-                      value={companyData.currency} 
-                      onValueChange={(value) => setCompanyData({ ...companyData, currency: value })}
-                      disabled={isLoading}
-                    >
-                      <SelectTrigger id="companyCurrency" data-testid="select-company-currency">
-                        <SelectValue placeholder="Select currency" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="USD">USD - US Dollar</SelectItem>
-                        <SelectItem value="EUR">EUR - Euro</SelectItem>
-                        <SelectItem value="GBP">GBP - British Pound</SelectItem>
-                        <SelectItem value="INR">INR - Indian Rupee</SelectItem>
-                        <SelectItem value="CAD">CAD - Canadian Dollar</SelectItem>
-                        <SelectItem value="AUD">AUD - Australian Dollar</SelectItem>
-                        <SelectItem value="JPY">JPY - Japanese Yen</SelectItem>
-                        <SelectItem value="CNY">CNY - Chinese Yuan</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs text-muted-foreground">This currency will be used for all invoices and estimates</p>
                   </div>
                 </div>
 
