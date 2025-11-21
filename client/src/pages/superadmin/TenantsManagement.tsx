@@ -1,0 +1,540 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+// Helper function to safely parse numeric values
+function safeParseNumber(value: string | number | undefined | null): number {
+  if (value === null || value === undefined) return 0;
+  if (typeof value === 'number') return value;
+  const parsed = parseFloat(value);
+  return isNaN(parsed) ? 0 : parsed;
+}
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { 
+  Eye, 
+  Ban, 
+  CheckCircle, 
+  Trash2, 
+  Search,
+  Filter,
+  RefreshCw,
+  TrendingUp
+} from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+
+interface Tenant {
+  id: string;
+  name: string;
+  subdomain: string;
+  status: "trial" | "active" | "suspended" | "cancelled";
+  subscriptionTier: "free" | "starter" | "professional" | "enterprise";
+  trialEndsAt: string | null;
+  createdAt: string;
+  lastActivityAt: string | null;
+  totalUsers: number;
+  totalInvoices: number;
+  totalRevenue: string;
+}
+
+interface TenantUsage {
+  storageUsedMB: number;
+  apiCallsThisMonth: number;
+  activeUsers: number;
+}
+
+interface TenantDetails {
+  tenant: Tenant;
+  usage: TenantUsage;
+}
+
+export default function TenantsManagement() {
+  const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [selectedTenant, setSelectedTenant] = useState<TenantDetails | null>(null);
+  const [suspendingTenant, setSuspendingTenant] = useState<string | null>(null);
+  const [suspendReason, setSuspendReason] = useState("");
+  const [deletingTenant, setDeletingTenant] = useState<string | null>(null);
+
+  const { data: tenants = [], isLoading, refetch } = useQuery<Tenant[]>({
+    queryKey: ["/api/superadmin/tenants"],
+  });
+
+  const { data: tenantDetails } = useQuery<TenantDetails>({
+    queryKey: ["/api/superadmin/tenants", selectedTenant?.tenant.id],
+    enabled: !!selectedTenant,
+  });
+
+  const suspendMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      return apiRequest(`/api/superadmin/tenants/${id}/suspend`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      setSuspendingTenant(null);
+      setSuspendReason("");
+      toast({
+        title: "Tenant suspended",
+        description: "The tenant has been suspended successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to suspend tenant.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/superadmin/tenants/${id}/activate`, {
+        method: "POST",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      toast({
+        title: "Tenant activated",
+        description: "The tenant has been activated successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to activate tenant.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest(`/api/superadmin/tenants/${id}`, {
+        method: "DELETE",
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      setDeletingTenant(null);
+      toast({
+        title: "Tenant deleted",
+        description: "The tenant has been permanently deleted.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete tenant.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const filteredTenants = tenants.filter((tenant) => {
+    const matchesSearch = 
+      tenant.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tenant.subdomain.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = statusFilter === "all" || tenant.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, "default" | "success" | "warning" | "destructive"> = {
+      trial: "default",
+      active: "success",
+      suspended: "warning",
+      cancelled: "destructive",
+    };
+    return <Badge variant={variants[status] || "default"}>{status}</Badge>;
+  };
+
+  const getTierBadge = (tier: string) => {
+    return <Badge variant="outline">{tier}</Badge>;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-muted-foreground">Loading tenants...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-page-title">Tenants Management</h1>
+          <p className="text-muted-foreground">
+            View and manage all platform tenants
+          </p>
+        </div>
+        <Button onClick={() => refetch()} variant="outline" data-testid="button-refresh">
+          <RefreshCw className="h-4 w-4 mr-2" />
+          Refresh
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <CardTitle>All Tenants ({filteredTenants.length})</CardTitle>
+              <CardDescription>Manage tenant accounts and subscriptions</CardDescription>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search tenants..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 w-64"
+                  data-testid="input-search"
+                />
+              </div>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-40" data-testid="select-status-filter">
+                  <Filter className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="trial">Trial</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
+                  <SelectItem value="cancelled">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="border rounded-md">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Tenant</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Plan</TableHead>
+                  <TableHead>Users</TableHead>
+                  <TableHead>Revenue</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead>Last Activity</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTenants.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                      No tenants found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredTenants.map((tenant) => (
+                    <TableRow key={tenant.id} data-testid={`row-tenant-${tenant.id}`}>
+                      <TableCell>
+                        <div>
+                          <div className="font-medium" data-testid={`text-tenant-name-${tenant.id}`}>
+                            {tenant.name}
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {tenant.subdomain}.app.com
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>{getStatusBadge(tenant.status)}</TableCell>
+                      <TableCell>{getTierBadge(tenant.subscriptionTier)}</TableCell>
+                      <TableCell data-testid={`text-users-${tenant.id}`}>{tenant.totalUsers || 0}</TableCell>
+                      <TableCell data-testid={`text-revenue-${tenant.id}`}>
+                        ${safeParseNumber(tenant.totalRevenue).toLocaleString()}
+                      </TableCell>
+                      <TableCell>
+                        {formatDistanceToNow(new Date(tenant.createdAt), { addSuffix: true })}
+                      </TableCell>
+                      <TableCell>
+                        {tenant.lastActivityAt 
+                          ? formatDistanceToNow(new Date(tenant.lastActivityAt), { addSuffix: true })
+                          : "Never"
+                        }
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              const details: TenantDetails = {
+                                tenant,
+                                usage: {
+                                  storageUsedMB: 0,
+                                  apiCallsThisMonth: 0,
+                                  activeUsers: 0,
+                                },
+                              };
+                              setSelectedTenant(details);
+                            }}
+                            data-testid={`button-view-${tenant.id}`}
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          {tenant.status !== "suspended" ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setSuspendingTenant(tenant.id)}
+                              data-testid={`button-suspend-${tenant.id}`}
+                            >
+                              <Ban className="h-4 w-4" />
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => activateMutation.mutate(tenant.id)}
+                              data-testid={`button-activate-${tenant.id}`}
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeletingTenant(tenant.id)}
+                            data-testid={`button-delete-${tenant.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* View Tenant Details Dialog */}
+      <Dialog open={!!selectedTenant} onOpenChange={() => setSelectedTenant(null)}>
+        <DialogContent className="max-w-2xl" data-testid="dialog-tenant-details">
+          <DialogHeader>
+            <DialogTitle>Tenant Details</DialogTitle>
+            <DialogDescription>
+              View detailed information about this tenant
+            </DialogDescription>
+          </DialogHeader>
+          {selectedTenant && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Tenant Name</Label>
+                  <div className="font-medium mt-1">{selectedTenant.tenant.name}</div>
+                </div>
+                <div>
+                  <Label>Subdomain</Label>
+                  <div className="font-medium mt-1">{selectedTenant.tenant.subdomain}</div>
+                </div>
+                <div>
+                  <Label>Status</Label>
+                  <div className="mt-1">{getStatusBadge(selectedTenant.tenant.status)}</div>
+                </div>
+                <div>
+                  <Label>Subscription Tier</Label>
+                  <div className="mt-1">{getTierBadge(selectedTenant.tenant.subscriptionTier)}</div>
+                </div>
+                {selectedTenant.tenant.trialEndsAt && (
+                  <div>
+                    <Label>Trial Ends</Label>
+                    <div className="font-medium mt-1">
+                      {formatDistanceToNow(new Date(selectedTenant.tenant.trialEndsAt), { addSuffix: true })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="font-semibold mb-3">Usage Statistics</h4>
+                <div className="grid grid-cols-3 gap-4">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-muted-foreground">
+                        Active Users
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{tenantDetails?.usage.activeUsers || 0}</div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-muted-foreground">
+                        Storage Used
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">
+                        {tenantDetails?.usage.storageUsedMB || 0} MB
+                      </div>
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-medium text-muted-foreground">
+                        API Calls (Month)
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">
+                        {(tenantDetails?.usage.apiCallsThisMonth || 0).toLocaleString()}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+
+              <div className="border-t pt-4">
+                <h4 className="font-semibold mb-3">Financial Overview</h4>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Total Invoices</span>
+                    <span className="font-medium">{selectedTenant.tenant.totalInvoices || 0}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Total Revenue</span>
+                    <span className="font-medium">
+                      ${safeParseNumber(selectedTenant.tenant.totalRevenue).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Suspend Tenant Dialog */}
+      <Dialog open={!!suspendingTenant} onOpenChange={() => {
+        setSuspendingTenant(null);
+        setSuspendReason("");
+      }}>
+        <DialogContent data-testid="dialog-suspend-tenant">
+          <DialogHeader>
+            <DialogTitle>Suspend Tenant</DialogTitle>
+            <DialogDescription>
+              This will prevent the tenant from accessing their account. You can reactivate it later.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label htmlFor="suspend-reason">Reason (optional)</Label>
+            <Textarea
+              id="suspend-reason"
+              placeholder="Enter the reason for suspension..."
+              value={suspendReason}
+              onChange={(e) => setSuspendReason(e.target.value)}
+              className="mt-2"
+              data-testid="textarea-suspend-reason"
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSuspendingTenant(null);
+                setSuspendReason("");
+              }}
+              data-testid="button-cancel-suspend"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (suspendingTenant) {
+                  suspendMutation.mutate({ id: suspendingTenant, reason: suspendReason });
+                }
+              }}
+              disabled={suspendMutation.isPending}
+              data-testid="button-confirm-suspend"
+            >
+              {suspendMutation.isPending ? "Suspending..." : "Suspend Tenant"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Tenant Alert */}
+      <AlertDialog open={!!deletingTenant} onOpenChange={() => setDeletingTenant(null)}>
+        <AlertDialogContent data-testid="dialog-delete-tenant">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the tenant
+              and all associated data, including users, invoices, and settings.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deletingTenant) {
+                  deleteMutation.mutate(deletingTenant);
+                }
+              }}
+              className="bg-destructive hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Delete Permanently"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

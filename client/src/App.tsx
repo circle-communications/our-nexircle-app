@@ -62,6 +62,13 @@ import PortalLogin from "@/pages/portal/PortalLogin";
 import PortalDashboard from "@/pages/portal/PortalDashboard";
 import PortalInvoices from "@/pages/portal/PortalInvoices";
 import PortalEstimates from "@/pages/portal/PortalEstimates";
+
+import SuperAdminDashboard from "@/pages/superadmin/SuperAdminDashboard";
+import TenantsManagement from "@/pages/superadmin/TenantsManagement";
+import EnquiriesManagement from "@/pages/superadmin/EnquiriesManagement";
+import PlansManagement from "@/pages/superadmin/PlansManagement";
+import SuperAdminLayout from "@/components/SuperAdminLayout";
+
 import { useQuery } from "@tanstack/react-query";
 import type { CompanySettings } from "@shared/schema";
 
@@ -153,6 +160,39 @@ function Router() {
       <Route path="/client-portal/dashboard" component={PortalDashboard} />
       <Route path="/client-portal/invoices" component={PortalInvoices} />
       <Route path="/client-portal/estimates" component={PortalEstimates} />
+      
+      {/* Super Admin Control Panel routes */}
+      <Route path="/superadmin/dashboard">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <SuperAdminDashboard />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/superadmin/tenants">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <TenantsManagement />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/superadmin/enquiries">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <EnquiriesManagement />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/superadmin/plans">
+        <ProtectedRoute skipOnboardingCheck={true}>
+          <SuperAdminLayout>
+            <PlansManagement />
+          </SuperAdminLayout>
+        </ProtectedRoute>
+      </Route>
       
       {/* Onboarding route (protected, no sidebar) */}
       <Route path="/onboarding">

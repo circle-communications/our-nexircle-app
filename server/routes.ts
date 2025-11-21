@@ -5345,6 +5345,504 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== SUPER ADMIN CONTROL PANEL ROUTES ==========
+  
+  // Validation schemas for super admin routes
+  const suspendTenantSchema = z.object({
+    reason: z.string().optional(),
+  });
+
+  const upgradeTenantPlanSchema = z.object({
+    planId: z.string().min(1, "Plan ID is required"),
+  });
+
+  const markPlatformInvoicePaidSchema = z.object({
+    paidAmount: z.string().or(z.number()),
+    paidAt: z.string().optional(),
+  });
+
+  // Dashboard Statistics
+  app.get("/api/superadmin/stats", requireSuperAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getTenantStatistics();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching super admin stats:", error);
+      res.status(500).json({ error: "Failed to fetch statistics" });
+    }
+  });
+
+  // Tenant Management
+  app.get("/api/superadmin/tenants", requireSuperAdmin, async (req, res) => {
+    try {
+      const tenants = await storage.getAllTenants();
+      res.json(tenants);
+    } catch (error) {
+      console.error("Error fetching tenants:", error);
+      res.status(500).json({ error: "Failed to fetch tenants" });
+    }
+  });
+
+  app.get("/api/superadmin/tenants/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const tenant = await storage.getTenant(id);
+      
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      // Get usage stats for this tenant
+      const usage = await storage.getTenantUsageStats(id);
+      
+      res.json({ tenant, usage });
+    } catch (error) {
+      console.error("Error fetching tenant:", error);
+      res.status(500).json({ error: "Failed to fetch tenant" });
+    }
+  });
+
+  app.post("/api/superadmin/tenants/:id/suspend", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = suspendTenantSchema.parse(req.body);
+      
+      const tenant = await storage.suspendTenant(id, validatedData.reason);
+      
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_suspended",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Tenant suspended${validatedData.reason ? `: ${validatedData.reason}` : ""}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(tenant);
+    } catch (error: any) {
+      console.error("Error suspending tenant:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to suspend tenant" });
+    }
+  });
+
+  app.post("/api/superadmin/tenants/:id/activate", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const tenant = await storage.activateTenant(id);
+      
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_activated",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: "Tenant activated",
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(tenant);
+    } catch (error) {
+      console.error("Error activating tenant:", error);
+      res.status(500).json({ error: "Failed to activate tenant" });
+    }
+  });
+
+  app.delete("/api/superadmin/tenants/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const success = await storage.deleteTenant(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_deleted",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: "Tenant permanently deleted",
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting tenant:", error);
+      res.status(500).json({ error: "Failed to delete tenant" });
+    }
+  });
+
+  app.put("/api/superadmin/tenants/:id/plan", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = upgradeTenantPlanSchema.parse(req.body);
+
+      const tenant = await storage.upgradeTenantPlan(id, validatedData.planId);
+      
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_plan_changed",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Plan updated to ${validatedData.planId}`,
+        changes: JSON.stringify({ planId: validatedData.planId }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(tenant);
+    } catch (error: any) {
+      console.error("Error updating tenant plan:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update tenant plan" });
+    }
+  });
+
+  // Enquiries/Leads Management
+  app.get("/api/superadmin/enquiries", requireSuperAdmin, async (req, res) => {
+    try {
+      const enquiries = await storage.getAllEnquiries();
+      res.json(enquiries);
+    } catch (error) {
+      console.error("Error fetching enquiries:", error);
+      res.status(500).json({ error: "Failed to fetch enquiries" });
+    }
+  });
+
+  app.get("/api/superadmin/enquiries/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const enquiry = await storage.getEnquiry(id);
+      
+      if (!enquiry) {
+        return res.status(404).json({ error: "Enquiry not found" });
+      }
+
+      res.json(enquiry);
+    } catch (error) {
+      console.error("Error fetching enquiry:", error);
+      res.status(500).json({ error: "Failed to fetch enquiry" });
+    }
+  });
+
+  app.post("/api/superadmin/enquiries", requireSuperAdmin, async (req, res) => {
+    try {
+      const enquiry = await storage.createEnquiry(req.body);
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "enquiry_created",
+        resourceType: "enquiry",
+        resourceId: enquiry.id,
+        description: `New enquiry from ${enquiry.companyName}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(enquiry);
+    } catch (error) {
+      console.error("Error creating enquiry:", error);
+      res.status(500).json({ error: "Failed to create enquiry" });
+    }
+  });
+
+  app.put("/api/superadmin/enquiries/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const enquiry = await storage.updateEnquiry(id, req.body);
+      
+      if (!enquiry) {
+        return res.status(404).json({ error: "Enquiry not found" });
+      }
+
+      res.json(enquiry);
+    } catch (error) {
+      console.error("Error updating enquiry:", error);
+      res.status(500).json({ error: "Failed to update enquiry" });
+    }
+  });
+
+  app.delete("/api/superadmin/enquiries/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteEnquiry(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Enquiry not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting enquiry:", error);
+      res.status(500).json({ error: "Failed to delete enquiry" });
+    }
+  });
+
+  app.post("/api/superadmin/enquiries/:id/convert", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { tenantData, adminUserData } = req.body;
+      
+      if (!tenantData || !adminUserData) {
+        return res.status(400).json({ error: "Tenant and admin user data required" });
+      }
+
+      const result = await storage.convertEnquiryToTenant(id, tenantData, adminUserData);
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "enquiry_converted",
+        resourceType: "enquiry",
+        resourceId: id,
+        tenantId: result.tenant.id,
+        description: `Enquiry converted to tenant: ${result.tenant.name}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error converting enquiry:", error);
+      res.status(500).json({ error: "Failed to convert enquiry" });
+    }
+  });
+
+  // Platform Invoices (Billing)
+  app.get("/api/superadmin/platform-invoices", requireSuperAdmin, async (req, res) => {
+    try {
+      const invoices = await storage.getAllPlatformInvoices();
+      res.json(invoices);
+    } catch (error) {
+      console.error("Error fetching platform invoices:", error);
+      res.status(500).json({ error: "Failed to fetch platform invoices" });
+    }
+  });
+
+  app.get("/api/superadmin/platform-invoices/tenant/:tenantId", requireSuperAdmin, async (req, res) => {
+    try {
+      const { tenantId } = req.params;
+      const invoices = await storage.getPlatformInvoicesByTenant(tenantId);
+      res.json(invoices);
+    } catch (error) {
+      console.error("Error fetching tenant invoices:", error);
+      res.status(500).json({ error: "Failed to fetch tenant invoices" });
+    }
+  });
+
+  app.post("/api/superadmin/platform-invoices", requireSuperAdmin, async (req, res) => {
+    try {
+      const invoice = await storage.createPlatformInvoice(req.body);
+      res.json(invoice);
+    } catch (error) {
+      console.error("Error creating platform invoice:", error);
+      res.status(500).json({ error: "Failed to create platform invoice" });
+    }
+  });
+
+  app.put("/api/superadmin/platform-invoices/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const invoice = await storage.updatePlatformInvoice(id, req.body);
+      
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      res.json(invoice);
+    } catch (error) {
+      console.error("Error updating platform invoice:", error);
+      res.status(500).json({ error: "Failed to update platform invoice" });
+    }
+  });
+
+  app.post("/api/superadmin/platform-invoices/:id/mark-paid", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = markPlatformInvoicePaidSchema.parse(req.body);
+
+      const invoice = await storage.markPlatformInvoicePaid(
+        id, 
+        typeof validatedData.paidAmount === 'string' ? validatedData.paidAmount : validatedData.paidAmount.toString(),
+        validatedData.paidAt ? new Date(validatedData.paidAt) : new Date()
+      );
+      
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      res.json(invoice);
+    } catch (error: any) {
+      console.error("Error marking invoice as paid:", error);
+      if (error.name === "ZodError") {
+        return res.status(400).json({ error: "Invalid request data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to mark invoice as paid" });
+    }
+  });
+
+  // Subscription Plans Management
+  app.get("/api/superadmin/plans", requireSuperAdmin, async (req, res) => {
+    try {
+      const plans = await storage.getAllSubscriptionPlans();
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching subscription plans:", error);
+      res.status(500).json({ error: "Failed to fetch subscription plans" });
+    }
+  });
+
+  app.get("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const plan = await storage.getSubscriptionPlan(id);
+      
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+
+      res.json(plan);
+    } catch (error) {
+      console.error("Error fetching subscription plan:", error);
+      res.status(500).json({ error: "Failed to fetch subscription plan" });
+    }
+  });
+
+  app.post("/api/superadmin/plans", requireSuperAdmin, async (req, res) => {
+    try {
+      const plan = await storage.createSubscriptionPlan(req.body);
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "plan_created",
+        resourceType: "plan",
+        resourceId: plan.id,
+        description: `Created subscription plan: ${plan.name}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(plan);
+    } catch (error) {
+      console.error("Error creating subscription plan:", error);
+      res.status(500).json({ error: "Failed to create subscription plan" });
+    }
+  });
+
+  app.put("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const plan = await storage.updateSubscriptionPlan(id, req.body);
+      
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "plan_updated",
+        resourceType: "plan",
+        resourceId: id,
+        description: `Updated subscription plan: ${plan.name}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(plan);
+    } catch (error) {
+      console.error("Error updating subscription plan:", error);
+      res.status(500).json({ error: "Failed to update subscription plan" });
+    }
+  });
+
+  app.delete("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const success = await storage.deleteSubscriptionPlan(id);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "plan_deleted",
+        resourceType: "plan",
+        resourceId: id,
+        description: "Subscription plan deleted",
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting subscription plan:", error);
+      res.status(500).json({ error: "Failed to delete subscription plan" });
+    }
+  });
+
+  // Platform Audit Logs
+  app.get("/api/superadmin/audit-logs", requireSuperAdmin, async (req, res) => {
+    try {
+      const { limit, action, tenantId } = req.query;
+      
+      let logs;
+      if (action) {
+        logs = await storage.getPlatformAuditLogsByAction(
+          action as string,
+          limit ? parseInt(limit as string) : undefined
+        );
+      } else if (tenantId) {
+        logs = await storage.getPlatformAuditLogsByTenant(
+          tenantId as string,
+          limit ? parseInt(limit as string) : undefined
+        );
+      } else {
+        logs = await storage.getAllPlatformAuditLogs(
+          limit ? parseInt(limit as string) : undefined
+        );
+      }
+      
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
