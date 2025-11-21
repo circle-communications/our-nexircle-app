@@ -1,0 +1,112 @@
+Create a full-featured SUPER ADMIN CONTROL PANEL for managing a multi-tenant SaaS platform. The system must support onboarding and provisioning new tenants, subscription billing, monitoring resource usage, managing tenant lifecycle, and overall platform administration from a single dashboard.
+
+===========================================================
+ PROJECT NAME
+===========================================================
+SuperAdmin Control Dashboard
+
+===========================================================
+ PURPOSE
+===========================================================
+A central console used to:
+- Manage tenants (business accounts)
+- Handle signup enquiries and convert them into tenants
+- Track storage and usage per tenant
+- Manage subscription plans and payments
+- Monitor system health, logs, and notifications
+- Control custom domain setup per tenant
+- Suspend, delete, and upgrade tenants
+
+===========================================================
+ MAIN PANEL SECTIONS
+===========================================================
+
+Login page for Super Admin only
+Dashboard with KPIs and platform-wide metrics
+Tenants management (list, search, view details, assign plan, status control)
+Enquiries (lead list → convert enquiry to tenant)
+Billing center (activate plans, view invoices, payment status)
+Storage & usage monitoring (database size, quota bar, charts)
+Tenant users management
+Custom domain management (DNS status)
+Logs/audit tracking (activity records)
+Notifications & alerts overview
+Platform configuration settings
+
+===========================================================
+ AUTOMATED TENANT PROVISIONING WORKFLOW
+===========================================================
+When a new business signs up or enquiry is converted:
+- Create a tenant entry with unique tenant_id
+- Generate default platform settings and metadata container
+- Automatically create a tenant admin user
+- Assign default subscription plan and limits
+- Send welcome/activation message to tenant admin
+
+===========================================================
+ SUBSCRIPTION & BILLING SYSTEM
+===========================================================
+- Subscription plans with pricing and feature limits
+- Invoices and transaction history per tenant
+- Automatic billing status update through webhooks
+- Grace period management and auto-disable on non-payment
+- Usage and billing relationship for storage and feature usage
+
+===========================================================
+ DATA STRUCTURE GUIDELINES
+===========================================================
+All business-related records must use tenant_id to keep data isolated.
+Include system tables such as:
+- Tenants
+- Tenant users
+- Enquiries
+- Subscription plans
+- Invoices & billing history
+- Audit logs
+- Usage & storage metrics
+
+===========================================================
+ SECURITY & ACCESS RULES
+===========================================================
+- Only superadmin role can access this control dashboard
+- Strict isolation: no tenant can view other tenant data
+- All actions must be logged to audit logs
+- Suspend/restore/delete actions with confirmations
+
+===========================================================
+ UI COMPONENTS & VISUAL EXPECTATIONS
+===========================================================
+Must include:
+- KPI cards (total tenants, active, suspended, revenue, storage usage)
+- Data tables (sortable and searchable)
+- Status labels (active, suspended, trial, overdue)
+- Usage charts (line graph showing trends)
+- Modals for add/edit operations
+- Alerts and notifications panel
+
+===========================================================
+ DEPLOYMENT REQUIREMENTS
+===========================================================
+Provide:
+- Deployment setup for production environment
+- Environment variables template
+- Setup instructions
+- Cron automation for usage tracking
+- Backup and restore script
+- Web server routing config
+- Production build/start instructions
+
+===========================================================
+ OUTPUT DELIVERABLES
+===========================================================
+- Full application structure ready for deployment
+- Functional super admin dashboard UI
+- Fully working back-office management features
+- API or backend logic for tenant actions
+- Automated scripts for deployment and backup
+- Sample demo data for testing
+- Documentation explaining installation, configuration, usage
+
+===========================================================
+ END OF PROMPT
+===========================================================

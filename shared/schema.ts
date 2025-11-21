@@ -1820,6 +1820,173 @@ export const insertTenantRateLimitSchema = createInsertSchema(tenantRateLimits).
 export type InsertTenantRateLimit = z.infer<typeof insertTenantRateLimitSchema>;
 export type TenantRateLimit = typeof tenantRateLimits.$inferSelect;
 
+// ===== SUPER ADMIN CONTROL PANEL =====
+
+// Enquiry Status
+export const enquiryStatusEnum = pgEnum("enquiry_status", [
+  "new",
+  "contacted",
+  "qualified",
+  "proposal_sent",
+  "negotiating",
+  "converted",
+  "rejected",
+  "archived"
+]);
+
+// Enquiries/Leads Management
+export const enquiries = pgTable("enquiries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  companyName: text("company_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  website: text("website"),
+  industry: text("industry"),
+  companySize: text("company_size"), // '1-10', '11-50', '51-200', '201-500', '500+'
+  country: text("country"),
+  
+  // Lead details
+  status: enquiryStatusEnum("status").default("new").notNull(),
+  source: text("source"), // 'website', 'referral', 'advertising', 'cold_outreach', etc.
+  expectedRevenue: decimal("expected_revenue", { precision: 10, scale: 2 }),
+  notes: text("notes"),
+  
+  // Assignment & tracking
+  assignedToUserId: varchar("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
+  lastContactedAt: timestamp("last_contacted_at"),
+  nextFollowUpAt: timestamp("next_follow_up_at"),
+  
+  // Conversion tracking
+  convertedToTenantId: varchar("converted_to_tenant_id").references(() => tenants.id, { onDelete: "set null" }),
+  convertedAt: timestamp("converted_at"),
+  convertedByUserId: varchar("converted_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  
+  // Metadata
+  metadata: text("metadata"), // JSON with custom fields
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  statusIdx: index("enquiries_status_idx").on(table.status),
+  emailIdx: index("enquiries_email_idx").on(table.email),
+  createdAtIdx: index("enquiries_created_at_idx").on(table.createdAt),
+}));
+
+export const insertEnquirySchema = createInsertSchema(enquiries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertEnquiry = z.infer<typeof insertEnquirySchema>;
+export type Enquiry = typeof enquiries.$inferSelect;
+
+// Platform Audit Actions (Super Admin specific)
+export const platformAuditActionEnum = pgEnum("platform_audit_action", [
+  "tenant_created",
+  "tenant_suspended",
+  "tenant_activated",
+  "tenant_deleted",
+  "tenant_plan_changed",
+  "enquiry_created",
+  "enquiry_converted",
+  "plan_created",
+  "plan_updated",
+  "plan_deleted",
+  "platform_settings_changed",
+  "super_admin_login",
+  "bulk_operation",
+  "data_export",
+  "system_maintenance"
+]);
+
+// Platform-wide Audit Logs (Super Admin actions)
+export const platformAuditLogs = pgTable("platform_audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  adminUserId: varchar("admin_user_id").references(() => users.id, { onDelete: "set null" }).notNull(),
+  action: platformAuditActionEnum("action").notNull(),
+  resourceType: text("resource_type"), // 'tenant', 'enquiry', 'plan', 'system', etc.
+  resourceId: varchar("resource_id"),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "set null" }), // For tenant-specific admin actions
+  description: text("description").notNull(),
+  changes: text("changes"), // JSON with before/after values
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  metadata: text("metadata"), // JSON with additional context
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  adminUserIdIdx: index("platform_audit_logs_admin_user_id_idx").on(table.adminUserId),
+  actionIdx: index("platform_audit_logs_action_idx").on(table.action),
+  tenantIdIdx: index("platform_audit_logs_tenant_id_idx").on(table.tenantId),
+  createdAtIdx: index("platform_audit_logs_created_at_idx").on(table.createdAt),
+}));
+
+export const insertPlatformAuditLogSchema = createInsertSchema(platformAuditLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPlatformAuditLog = z.infer<typeof insertPlatformAuditLogSchema>;
+export type PlatformAuditLog = typeof platformAuditLogs.$inferSelect;
+
+// Platform Billing/Invoices (for charging tenants)
+export const platformInvoiceStatusEnum = pgEnum("platform_invoice_status", [
+  "draft",
+  "pending",
+  "paid",
+  "overdue",
+  "cancelled",
+  "refunded"
+]);
+
+export const platformInvoices = pgTable("platform_invoices", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  invoiceNumber: text("invoice_number").notNull().unique(),
+  
+  // Billing details
+  planId: varchar("plan_id").references(() => subscriptionPlans.id, { onDelete: "set null" }),
+  billingPeriodStart: timestamp("billing_period_start").notNull(),
+  billingPeriodEnd: timestamp("billing_period_end").notNull(),
+  
+  // Amounts
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  tax: decimal("tax", { precision: 10, scale: 2 }).default("0").notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0").notNull(),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("USD").notNull(),
+  
+  // Payment tracking
+  status: platformInvoiceStatusEnum("status").default("pending").notNull(),
+  dueDate: timestamp("due_date").notNull(),
+  paidAt: timestamp("paid_at"),
+  paidAmount: decimal("paid_amount", { precision: 10, scale: 2 }),
+  
+  // Stripe integration
+  stripeInvoiceId: text("stripe_invoice_id").unique(),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
+  
+  // Additional info
+  notes: text("notes"),
+  metadata: text("metadata"), // JSON with line items, usage details, etc.
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("platform_invoices_tenant_id_idx").on(table.tenantId),
+  statusIdx: index("platform_invoices_status_idx").on(table.status),
+  dueDateIdx: index("platform_invoices_due_date_idx").on(table.dueDate),
+  createdAtIdx: index("platform_invoices_created_at_idx").on(table.createdAt),
+}));
+
+export const insertPlatformInvoiceSchema = createInsertSchema(platformInvoices).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPlatformInvoice = z.infer<typeof insertPlatformInvoiceSchema>;
+export type PlatformInvoice = typeof platformInvoices.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;
