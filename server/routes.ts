@@ -3771,7 +3771,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ===== Company Settings Endpoints =====
   app.get("/api/company-settings", requireAuth, async (req, res) => {
     try {
-      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const ctx = createRLSContext(req.user!);
       const settings = await storage.getCompanySettings(ctx);
       if (!settings) {
         // Return default values if no settings exist yet
@@ -3797,11 +3797,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/company-settings", requireAuth, async (req, res) => {
     try {
-      console.log("PUT /api/company-settings - req.user:", req.user);
       const { updateCompanySettingsSchema } = await import("@shared/schema");
       const validatedData = updateCompanySettingsSchema.parse(req.body);
-      const ctx = { user: req.user, tenant: req.user?.tenantId };
-      console.log("Context created:", ctx);
+      const ctx = createRLSContext(req.user!);
       const settings = await storage.updateCompanySettings(ctx, validatedData);
       res.json(settings);
     } catch (error) {
