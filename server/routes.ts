@@ -5900,7 +5900,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/superadmin/plans", requireSuperAdmin, async (req, res) => {
     try {
-      const plan = await storage.createSubscriptionPlan(req.body);
+      // Map frontend data to database schema
+      const { monthlyPrice, annualPrice, maxUsers, maxInvoices, maxStorage, features, limits, ...rest } = req.body;
+      
+      // Use monthly price by default, create two plans if annual price is provided
+      const planData = {
+        ...rest,
+        price: monthlyPrice.toString(),
+        interval: "month" as const,
+        features: typeof features === 'string' ? features : JSON.stringify(features || {}),
+      };
+
+      const plan = await storage.createSubscriptionPlan(planData);
       
       // Log the action
       await storage.createPlatformAuditLog({
@@ -5923,7 +5934,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
     try {
       const { id } = req.params;
-      const plan = await storage.updateSubscriptionPlan(id, req.body);
+      
+      // Map frontend data to database schema
+      const { monthlyPrice, annualPrice, maxUsers, maxInvoices, maxStorage, features, limits, ...rest } = req.body;
+      
+      const updateData: any = { ...rest };
+      
+      if (monthlyPrice !== undefined) {
+        updateData.price = monthlyPrice.toString();
+        updateData.interval = "month";
+      }
+      
+      if (features !== undefined) {
+        updateData.features = typeof features === 'string' ? features : JSON.stringify(features);
+      }
+      
+      const plan = await storage.updateSubscriptionPlan(id, updateData);
       
       if (!plan) {
         return res.status(404).json({ error: "Plan not found" });

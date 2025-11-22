@@ -1,10 +1,28 @@
-# SmartInvoice - Invoicing & Business Management System
+# SmartInvoice - Multi-Tenant SaaS Invoicing Platform
 
 ## Overview
-SmartInvoice is a comprehensive SaaS invoicing and business management platform designed to provide end-to-end functionality for managing clients, invoices, estimates, payments, expenses, delivery notes, and recurring billing. It aims to be a complete business tool for managing invoicing workflows, client relationships, inventory items, and financial reporting, offering a modern, responsive interface inspired by Material Design and SaaS patterns from Linear, Stripe, and Notion.
+SmartInvoice is a comprehensive multi-tenant SaaS invoicing and business management platform with complete tenant isolation using Row-Level Security (RLS). It features a fully isolated super admin control panel with dual-channel authentication, enquiry/lead management, platform-wide billing, tenant usage monitoring, subscription plan management, audit logging, and automated tenant provisioning with trial period tracking. The platform provides end-to-end functionality for managing clients, invoices, estimates, payments, expenses, delivery notes, and recurring billing.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
+
+## Recent Platform Updates (November 2025)
+### Super Admin Control Panel - Fully Operational
+- **✅ Authentication System**: Dual-channel authentication (tenant + super admin) with isolated session cookies
+- **✅ Auto Token Injection**: Automatic Authorization header injection for all `/api/superadmin/*` endpoints in queryClient
+- **✅ Dashboard**: Real-time tenant statistics, revenue metrics, MRR tracking, growth indicators
+- **✅ Tenant Management**: View, create, update, suspend/activate tenants, manage subscriptions
+- **✅ Enquiry System**: Lead/enquiry management with status tracking (new, contacted, qualified, converted, lost)
+- **✅ Plans Management**: Create/edit subscription plans (monthly/annual), Stripe integration fields made nullable for manual plan creation
+- **✅ Platform Billing**: Invoice generation for tenant subscriptions, payment tracking, revenue stats
+- **✅ Usage Monitoring**: Storage usage, API call tracking, tenant limits enforcement
+- **✅ Audit Logging**: Comprehensive activity tracking for all super admin actions
+
+### Technical Fixes Implemented
+- **Schema Updates**: Made `stripePriceId` and `stripeProductId` nullable in subscription_plans table to support manual plan creation
+- **API Request Standardization**: Updated all super admin mutations to use `apiRequest(method, url, data)` signature
+- **Data Mapping**: Backend route handlers now properly map frontend plan data (monthlyPrice, annualPrice) to database schema (price, interval)
+- **SuperAdminLayout Fix**: Corrected auth endpoint from `/api/auth/me` to `/api/superadmin/me`
 
 ## System Architecture
 ### Frontend Architecture

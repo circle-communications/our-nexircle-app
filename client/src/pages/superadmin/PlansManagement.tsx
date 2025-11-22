@@ -106,10 +106,7 @@ export default function PlansManagement() {
           expenses: true,
         },
       };
-      return apiRequest("/api/superadmin/plans", {
-        method: "POST",
-        body: JSON.stringify(planData),
-      });
+      return apiRequest("POST", "/api/superadmin/plans", planData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/plans"] });
@@ -145,10 +142,7 @@ export default function PlansManagement() {
           expenses: true,
         },
       };
-      return apiRequest(`/api/superadmin/plans/${id}`, {
-        method: "PUT",
-        body: JSON.stringify(planData),
-      });
+      return apiRequest("PUT", `/api/superadmin/plans/${id}`, planData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/plans"] });
@@ -170,9 +164,7 @@ export default function PlansManagement() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/superadmin/plans/${id}`, {
-        method: "DELETE",
-      });
+      return apiRequest("DELETE", `/api/superadmin/plans/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/plans"] });

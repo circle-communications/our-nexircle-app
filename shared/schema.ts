@@ -1536,8 +1536,8 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   description: text("description"),
-  stripePriceId: text("stripe_price_id").notNull().unique(),
-  stripeProductId: text("stripe_product_id").notNull(),
+  stripePriceId: text("stripe_price_id").unique(), // Nullable for manual plan creation
+  stripeProductId: text("stripe_product_id"), // Nullable for manual plan creation
   price: decimal("price", { precision: 10, scale: 2 }).notNull(),
   currency: varchar("currency", { length: 3 }).default("USD").notNull(),
   interval: planIntervalEnum("interval").notNull(),
