@@ -97,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Signup mutation
   const signupMutation = useMutation({
     mutationFn: async (data: SignupData) => {
-      const response = await apiRequest('POST', '/api/auth/signup', data);
+      const response = await apiRequest('POST', '/api/tenants/signup', data);
       return response;
     },
     onSuccess: async () => {
