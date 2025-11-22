@@ -170,47 +170,61 @@ function Router() {
       {/* Super Admin routes (standalone auth system) */}
       <Route path="/superadmin/login" component={SuperAdminLogin} />
       
-      {/* Super Admin Control Panel routes - NO AUTH REQUIRED */}
+      {/* Super Admin Control Panel routes (PROTECTED) */}
       <Route path="/superadmin/dashboard">
-        <SuperAdminLayout>
-          <SuperAdminDashboard />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <SuperAdminDashboard />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/tenants">
-        <SuperAdminLayout>
-          <TenantsManagement />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <TenantsManagement />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/enquiries">
-        <SuperAdminLayout>
-          <EnquiriesManagement />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <EnquiriesManagement />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/plans">
-        <SuperAdminLayout>
-          <PlansManagement />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <PlansManagement />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/billing">
-        <SuperAdminLayout>
-          <PlatformBillingCenter />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <PlatformBillingCenter />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/usage">
-        <SuperAdminLayout>
-          <UsageMonitoring />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <UsageMonitoring />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       <Route path="/superadmin/audit-logs">
-        <SuperAdminLayout>
-          <AuditLogs />
-        </SuperAdminLayout>
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <AuditLogs />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
       </Route>
       
       {/* Onboarding route (protected, no sidebar) */}
