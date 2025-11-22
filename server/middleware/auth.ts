@@ -130,9 +130,12 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
     // Accept token from Authorization header (localStorage) OR cookie (fallback)
     // Authorization header is used for iframe-compatible auth
     const authHeader = req.headers.authorization;
+    console.log('[SuperAdmin Middleware] Authorization header:', authHeader ? 'EXISTS' : 'NULL');
     const token = authHeader?.startsWith('Bearer ') 
       ? authHeader.substring(7) 
       : req.cookies?.superAuthToken;
+    
+    console.log('[SuperAdmin Middleware] Token extracted:', token ? 'EXISTS' : 'NULL');
     
     if (!token) {
       res.status(401).json({ error: "Super admin authentication required" });

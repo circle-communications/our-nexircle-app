@@ -34,6 +34,8 @@ export function SuperAdminAuthProvider({ children }: { children: React.ReactNode
   // Get token from localStorage to send in Authorization header
   const token = typeof window !== 'undefined' ? localStorage.getItem('superAdminToken') : null;
   
+  console.log('[SuperAdminAuth] Token from localStorage:', token ? 'EXISTS' : 'NULL');
+  
   const { data: superAdmin, isLoading: queryLoading } = useQuery<SuperAdminUser>({
     queryKey: ["/api/superadmin/me"],
     retry: false,
@@ -43,6 +45,8 @@ export function SuperAdminAuthProvider({ children }: { children: React.ReactNode
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     },
   });
+
+  console.log('[SuperAdminAuth] Query result - superAdmin:', !!superAdmin, 'isLoading:', queryLoading);
 
   // If there's a token, we're loading (even if query is disabled initially)
   // If there's no token, we're not loading (user is not authenticated)
