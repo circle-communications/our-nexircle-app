@@ -1,6 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useSuperAdminAuth } from "@/hooks/use-super-admin-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 // Helper function to safely parse numeric values
@@ -88,6 +89,7 @@ interface TenantDetails {
 
 export default function TenantsManagement() {
   const { toast } = useToast();
+  const { isAuthenticated, isLoading: authLoading } = useSuperAdminAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedTenant, setSelectedTenant] = useState<TenantDetails | null>(null);
@@ -97,6 +99,7 @@ export default function TenantsManagement() {
 
   const { data: tenants = [], isLoading, refetch } = useQuery<Tenant[]>({
     queryKey: ["/api/superadmin/tenants"],
+    enabled: isAuthenticated && !authLoading, // Only fetch when authenticated
   });
 
   const { data: tenantDetails } = useQuery<TenantDetails>({
@@ -189,7 +192,7 @@ export default function TenantsManagement() {
     return <Badge variant="outline">{tier}</Badge>;
   };
 
-  if (isLoading) {
+  if (authLoading || isLoading) {
     return (
       <div className="flex items-center justify-center h-96">
         <div className="text-muted-foreground">Loading tenants...</div>
