@@ -106,10 +106,7 @@ export default function TenantsManagement() {
 
   const suspendMutation = useMutation({
     mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
-      return apiRequest(`/api/superadmin/tenants/${id}/suspend`, {
-        method: "POST",
-        body: JSON.stringify({ reason }),
-      });
+      return apiRequest("POST", `/api/superadmin/tenants/${id}/suspend`, { reason });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
@@ -131,9 +128,7 @@ export default function TenantsManagement() {
 
   const activateMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/superadmin/tenants/${id}/activate`, {
-        method: "POST",
-      });
+      return apiRequest("POST", `/api/superadmin/tenants/${id}/activate`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
@@ -153,9 +148,7 @@ export default function TenantsManagement() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/superadmin/tenants/${id}`, {
-        method: "DELETE",
-      });
+      return apiRequest("DELETE", `/api/superadmin/tenants/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
@@ -183,10 +176,10 @@ export default function TenantsManagement() {
   });
 
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, "default" | "success" | "warning" | "destructive"> = {
-      trial: "default",
-      active: "success",
-      suspended: "warning",
+    const variants: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
+      trial: "secondary",
+      active: "default",
+      suspended: "outline",
       cancelled: "destructive",
     };
     return <Badge variant={variants[status] || "default"}>{status}</Badge>;
