@@ -57,13 +57,13 @@ interface Enquiry {
   id: string;
   companyName: string;
   contactName: string;
-  contactEmail: string;
-  contactPhone: string | null;
-  message: string | null;
+  email: string;
+  phone: string | null;
+  notes: string | null;
   status: "new" | "contacted" | "qualified" | "converted" | "rejected";
   source: string | null;
-  interestedPlan: string | null;
-  expectedUsers: number | null;
+  website: string | null;
+  industry: string | null;
   createdAt: string;
   convertedToTenantId: string | null;
 }
@@ -71,13 +71,13 @@ interface Enquiry {
 const enquirySchema = z.object({
   companyName: z.string().min(1, "Company name is required"),
   contactName: z.string().min(1, "Contact name is required"),
-  contactEmail: z.string().email("Invalid email address"),
-  contactPhone: z.string().optional(),
-  message: z.string().optional(),
+  email: z.string().email("Invalid email address"),
+  phone: z.string().optional(),
+  notes: z.string().optional(),
   status: z.enum(["new", "contacted", "qualified", "converted", "rejected"]),
   source: z.string().optional(),
-  interestedPlan: z.string().optional(),
-  expectedUsers: z.coerce.number().optional(),
+  website: z.string().optional(),
+  industry: z.string().optional(),
 });
 
 type EnquiryFormData = z.infer<typeof enquirySchema>;
@@ -93,13 +93,13 @@ export default function EnquiriesManagement() {
     defaultValues: {
       companyName: "",
       contactName: "",
-      contactEmail: "",
-      contactPhone: "",
-      message: "",
+      email: "",
+      phone: "",
+      notes: "",
       status: "new",
       source: "",
-      interestedPlan: "starter",
-      expectedUsers: 1,
+      website: "",
+      industry: "",
     },
   });
 
@@ -109,10 +109,7 @@ export default function EnquiriesManagement() {
 
   const createMutation = useMutation({
     mutationFn: async (data: EnquiryFormData) => {
-      return apiRequest("/api/superadmin/enquiries", {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
+      return apiRequest("POST", "/api/superadmin/enquiries", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/enquiries"] });
@@ -134,10 +131,7 @@ export default function EnquiriesManagement() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<EnquiryFormData> }) => {
-      return apiRequest(`/api/superadmin/enquiries/${id}`, {
-        method: "PUT",
-        body: JSON.stringify(data),
-      });
+      return apiRequest("PUT", `/api/superadmin/enquiries/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/enquiries"] });
@@ -157,9 +151,7 @@ export default function EnquiriesManagement() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest(`/api/superadmin/enquiries/${id}`, {
-        method: "DELETE",
-      });
+      return apiRequest("DELETE", `/api/superadmin/enquiries/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/enquiries"] });
@@ -179,20 +171,17 @@ export default function EnquiriesManagement() {
 
   const convertMutation = useMutation({
     mutationFn: async ({ id, subdomain, adminPassword }: { id: string; subdomain: string; adminPassword: string }) => {
-      return apiRequest(`/api/superadmin/enquiries/${id}/convert`, {
-        method: "POST",
-        body: JSON.stringify({
-          tenantData: {
-            name: convertingEnquiry?.companyName,
-            subdomain,
-            subscriptionTier: convertingEnquiry?.interestedPlan || "starter",
-          },
-          adminUserData: {
-            email: convertingEnquiry?.contactEmail,
-            fullName: convertingEnquiry?.contactName,
-            password: adminPassword,
-          },
-        }),
+      return apiRequest("POST", `/api/superadmin/enquiries/${id}/convert`, {
+        tenantData: {
+          name: convertingEnquiry?.companyName,
+          subdomain,
+          subscriptionTier: "starter",
+        },
+        adminUserData: {
+          email: convertingEnquiry?.email,
+          fullName: convertingEnquiry?.contactName,
+          password: adminPassword,
+        },
       });
     },
     onSuccess: () => {
@@ -213,11 +202,11 @@ export default function EnquiriesManagement() {
   });
 
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, "default" | "success" | "warning" | "destructive" | "secondary"> = {
+    const variants: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
       new: "default",
       contacted: "secondary",
-      qualified: "warning",
-      converted: "success",
+      qualified: "outline",
+      converted: "default",
       rejected: "destructive",
     };
     return <Badge variant={variants[status] || "default"}>{status}</Badge>;
@@ -317,13 +306,13 @@ export default function EnquiriesManagement() {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Mail className="h-4 w-4 text-muted-foreground" />
-                          {enquiry.contactEmail}
+                          {enquiry.email}
                         </div>
                       </TableCell>
                       <TableCell>{getStatusBadge(enquiry.status)}</TableCell>
                       <TableCell>
-                        {enquiry.interestedPlan ? (
-                          <Badge variant="outline">{enquiry.interestedPlan}</Badge>
+                        {enquiry.industry ? (
+                          <Badge variant="outline">{enquiry.industry}</Badge>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
@@ -410,7 +399,7 @@ export default function EnquiriesManagement() {
                 />
                 <FormField
                   control={form.control}
-                  name="contactEmail"
+                  name="email"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Email*</FormLabel>
@@ -423,7 +412,7 @@ export default function EnquiriesManagement() {
                 />
                 <FormField
                   control={form.control}
-                  name="contactPhone"
+                  name="phone"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Phone</FormLabel>
@@ -436,34 +425,25 @@ export default function EnquiriesManagement() {
                 />
                 <FormField
                   control={form.control}
-                  name="interestedPlan"
+                  name="website"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Interested Plan</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-plan">
-                            <SelectValue placeholder="Select plan" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="starter">Starter</SelectItem>
-                          <SelectItem value="professional">Professional</SelectItem>
-                          <SelectItem value="enterprise">Enterprise</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <FormLabel>Website</FormLabel>
+                      <FormControl>
+                        <Input {...field} data-testid="input-website" placeholder="https://example.com" />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
                 <FormField
                   control={form.control}
-                  name="expectedUsers"
+                  name="industry"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Expected Users</FormLabel>
+                      <FormLabel>Industry</FormLabel>
                       <FormControl>
-                        <Input type="number" {...field} data-testid="input-expected-users" />
+                        <Input {...field} data-testid="input-industry" placeholder="e.g., Technology, Healthcare" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -472,12 +452,12 @@ export default function EnquiriesManagement() {
               </div>
               <FormField
                 control={form.control}
-                name="message"
+                name="notes"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Message</FormLabel>
+                    <FormLabel>Notes</FormLabel>
                     <FormControl>
-                      <Textarea {...field} rows={3} data-testid="textarea-message" />
+                      <Textarea {...field} rows={3} data-testid="textarea-notes" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -519,18 +499,18 @@ export default function EnquiriesManagement() {
               </div>
               <div>
                 <span className="text-sm text-muted-foreground">Email:</span>
-                <div className="font-medium">{selectedEnquiry.contactEmail}</div>
+                <div className="font-medium">{selectedEnquiry.email}</div>
               </div>
-              {selectedEnquiry.contactPhone && (
+              {selectedEnquiry.phone && (
                 <div>
                   <span className="text-sm text-muted-foreground">Phone:</span>
-                  <div className="font-medium">{selectedEnquiry.contactPhone}</div>
+                  <div className="font-medium">{selectedEnquiry.phone}</div>
                 </div>
               )}
-              {selectedEnquiry.message && (
+              {selectedEnquiry.notes && (
                 <div>
-                  <span className="text-sm text-muted-foreground">Message:</span>
-                  <div className="mt-1 p-3 bg-muted rounded-md">{selectedEnquiry.message}</div>
+                  <span className="text-sm text-muted-foreground">Notes:</span>
+                  <div className="mt-1 p-3 bg-muted rounded-md">{selectedEnquiry.notes}</div>
                 </div>
               )}
               <div>
