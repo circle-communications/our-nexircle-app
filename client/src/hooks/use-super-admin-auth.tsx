@@ -49,15 +49,22 @@ const SuperAdminAuthContext = createContext<SuperAdminAuthContextType>({
 });
 
 export function SuperAdminAuthProvider({ children }: { children: React.ReactNode }) {
-  // Use state to read token after hydration (fix for SSR/window availability)
-  const [token, setToken] = useState<string | null>(null);
+  // Read token immediately (synchronously) - needed for ProtectedRoute to work
+  const getToken = () => {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem('superAdminToken');
+  };
   
-  // Read token from localStorage after component mounts
+  const [token, setToken] = useState<string | null>(getToken);
+  
+  // Also check on mount in case it was set after initial render
   useEffect(() => {
-    const storedToken = localStorage.getItem('superAdminToken');
+    const storedToken = getToken();
     console.log('[SuperAdminAuth] Token from localStorage:', storedToken ? 'EXISTS' : 'NULL');
-    setToken(storedToken);
-  }, []);
+    if (storedToken !== token) {
+      setToken(storedToken);
+    }
+  }, [token]);
   
   const { data: superAdmin, isLoading: queryLoading } = useQuery<SuperAdminUser>({
     queryKey: ["/api/superadmin/me"],
