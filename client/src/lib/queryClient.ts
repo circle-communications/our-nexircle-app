@@ -12,9 +12,21 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
+  const headers: Record<string, string> = data ? { "Content-Type": "application/json" } : {};
+  
+  // AUTO-INJECT super admin token for all /api/superadmin/* endpoints
+  const isSuperAdminEndpoint = url.startsWith('/api/superadmin/');
+  if (isSuperAdminEndpoint) {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('superAdminToken') : null;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+      console.log('[apiRequest] Auto-injected super admin token for:', method, url);
+    }
+  }
+  
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers,
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -49,9 +61,19 @@ export const getQueryFn: <T>(options: {
     // Extract headers from meta if provided (used for super admin and portal authentication)
     const metaHeaders = (meta as any)?.headers || {};
     
+    // AUTO-INJECT super admin token for all /api/superadmin/* endpoints
+    const isSuperAdminEndpoint = url.startsWith('/api/superadmin/');
+    if (isSuperAdminEndpoint && !metaHeaders.Authorization) {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('superAdminToken') : null;
+      if (token) {
+        metaHeaders.Authorization = `Bearer ${token}`;
+        console.log('[QueryClient] Auto-injected super admin token for:', url);
+      }
+    }
+    
     // Log for debugging
     if (metaHeaders.Authorization) {
-      console.log('[QueryClient] Sending Authorization header');
+      console.log('[QueryClient] Sending Authorization header for:', url);
     }
     
     const res = await fetch(url, {
