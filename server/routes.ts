@@ -25,6 +25,9 @@ import { Storage } from "@google-cloud/storage";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import { db } from "./db";
+import { eq } from "drizzle-orm";
+import * as schema from "@shared/schema";
 
 // Extend Express Request to include user and RLS context
 declare global {
@@ -5492,7 +5495,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/superadmin/tenants", requireSuperAdmin, async (req, res) => {
     try {
       const tenants = await storage.getAllTenants();
-      res.json(tenants);
+      
+      // Enhance tenant data with computed fields
+      const enhancedTenants = await Promise.all(tenants.map(async (tenant) => {
+        // Get user count for this tenant using direct DB query
+        const users = await db.select()
+          .from(schema.users)
+          .where(eq(schema.users.tenantId, tenant.id));
+        const totalUsers = users.length;
+        
+        // Determine subscription tier
+        const subscriptionTier = tenant.subscriptionPlanId ? "starter" : "free";
+        
+        // Get invoice and revenue stats using direct DB query
+        let totalInvoices = 0;
+        let totalRevenue = "0.00";
+        let lastActivityAt = null;
+        
+        try {
+          const invoices = await db.select()
+            .from(schema.invoices)
+            .where(eq(schema.invoices.tenantId, tenant.id));
+          
+          totalInvoices = invoices.length;
+          totalRevenue = invoices
+            .reduce((sum, inv) => sum + parseFloat(inv.total || "0"), 0)
+            .toFixed(2);
+          
+          // Get last activity from most recent invoice
+          if (invoices.length > 0) {
+            const sortedInvoices = invoices.sort((a, b) => 
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            );
+            lastActivityAt = sortedInvoices[0].createdAt;
+          }
+        } catch (err) {
+          // If there's an error getting invoices, use defaults
+        }
+        
+        return {
+          ...tenant,
+          totalUsers,
+          totalInvoices,
+          totalRevenue,
+          subscriptionTier,
+          lastActivityAt,
+        };
+      }));
+      
+      res.json(enhancedTenants);
     } catch (error) {
       console.error("Error fetching tenants:", error);
       res.status(500).json({ error: "Failed to fetch tenants" });
