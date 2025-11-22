@@ -392,9 +392,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Set SEPARATE httpOnly cookie for super admin session
       res.cookie('superAuthToken', superAuthToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
+        secure: false, // Set to false to work in development
         sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        path: '/'
       });
 
       // Update last login

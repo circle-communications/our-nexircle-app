@@ -129,6 +129,10 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
   try {
     const token = req.cookies?.superAuthToken;
     
+    // Debug logging
+    console.log('[Super Admin Auth] Cookies received:', Object.keys(req.cookies || {}));
+    console.log('[Super Admin Auth] superAuthToken present:', !!token);
+    
     if (!token) {
       res.status(401).json({ error: "Super admin authentication required" });
       return;
