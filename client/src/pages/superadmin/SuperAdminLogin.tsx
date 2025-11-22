@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Lock, Mail } from "lucide-react";
+import { queryClient } from "@/lib/queryClient";
 
 export default function SuperAdminLogin() {
   const [, setLocation] = useLocation();
@@ -44,8 +45,11 @@ export default function SuperAdminLogin() {
         description: "Welcome back, Super Admin",
       });
 
+      // Invalidate super admin auth query to refetch user data
+      await queryClient.invalidateQueries({ queryKey: ["/api/superadmin/me"] });
+
       // Redirect to super admin dashboard
-      setLocation("/superadmin/dashboard");
+      window.location.href = "/superadmin/dashboard";
     } catch (error) {
       toast({
         title: "Error",
