@@ -390,12 +390,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
 
       // Set SEPARATE httpOnly cookie for super admin session
+      // Use secure: true and sameSite: 'none' for Replit iframe environment
+      console.log('[Super Admin Login] Setting superAuthToken cookie...');
       res.cookie('superAuthToken', superAuthToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        secure: true, // Required for sameSite: 'none' and Replit uses HTTPS
+        sameSite: 'none', // Required for cross-origin iframe (Replit preview)
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
+      console.log('[Super Admin Login] Cookie set successfully');
 
       // Update last login
       await storage.updateUserById(user.id, { lastLoginAt: new Date() });
