@@ -40,14 +40,19 @@ interface SignupData {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
+
+  // Skip tenant auth check if on super admin routes
+  const isSuperAdminRoute = location.startsWith('/superadmin');
 
   // Fetch current user
   const { data: user, isLoading, refetch } = useQuery<User>({
     queryKey: ['/api/auth/me'],
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled: !isSuperAdminRoute, // Don't run tenant auth on super admin routes
   });
 
   const isAuthenticated = !!user;

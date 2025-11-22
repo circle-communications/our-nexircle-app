@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 interface SuperAdminUser {
@@ -49,10 +49,15 @@ const SuperAdminAuthContext = createContext<SuperAdminAuthContextType>({
 });
 
 export function SuperAdminAuthProvider({ children }: { children: React.ReactNode }) {
-  // Get token from localStorage to send in Authorization header
-  const token = typeof window !== 'undefined' ? localStorage.getItem('superAdminToken') : null;
+  // Use state to read token after hydration (fix for SSR/window availability)
+  const [token, setToken] = useState<string | null>(null);
   
-  console.log('[SuperAdminAuth] Token from localStorage:', token ? 'EXISTS' : 'NULL');
+  // Read token from localStorage after component mounts
+  useEffect(() => {
+    const storedToken = localStorage.getItem('superAdminToken');
+    console.log('[SuperAdminAuth] Token from localStorage:', storedToken ? 'EXISTS' : 'NULL');
+    setToken(storedToken);
+  }, []);
   
   const { data: superAdmin, isLoading: queryLoading } = useQuery<SuperAdminUser>({
     queryKey: ["/api/superadmin/me"],
