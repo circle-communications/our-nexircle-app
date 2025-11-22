@@ -40,16 +40,16 @@ export default function SuperAdminLogin() {
         return;
       }
 
-      // Refetch super admin auth to ensure we have fresh data
-      await queryClient.refetchQueries({ queryKey: ["/api/superadmin/me"] });
-
       toast({
         title: "Success",
-        description: "Welcome back, Super Admin",
+        description: "Redirecting to dashboard...",
       });
 
-      // Redirect to super admin dashboard
-      setLocation("/superadmin/dashboard");
+      // Invalidate cache and force hard redirect
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/me"] });
+      
+      // Use hard redirect to ensure fresh page load
+      window.location.replace("/superadmin/dashboard");
     } catch (error) {
       toast({
         title: "Error",
