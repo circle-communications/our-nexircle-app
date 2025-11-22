@@ -659,14 +659,14 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <SuperAdminAuthProvider>
+      <SuperAdminAuthProvider>
+        <AuthProvider>
           <TooltipProvider>
             <Toaster />
             <Router />
           </TooltipProvider>
-        </SuperAdminAuthProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </SuperAdminAuthProvider>
     </QueryClientProvider>
   );
 }

@@ -47,15 +47,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Skip tenant auth check if on super admin or client portal routes
   const isSuperAdminRoute = location.startsWith('/superadmin');
   const isPortalRoute = location.startsWith('/client-portal');
+  const shouldSkipTenantAuth = isSuperAdminRoute || isPortalRoute;
 
-  console.log('[TenantAuth] Current location:', location, 'Skip tenant auth?', isSuperAdminRoute || isPortalRoute);
+  console.log('[TenantAuth] Current location:', location, 'Skip tenant auth?', shouldSkipTenantAuth);
 
-  // Fetch current user
+  // CRITICAL: If on super admin/portal routes, return a minimal context immediately
+  // This prevents any tenant auth queries from running
+  if (shouldSkipTenantAuth) {
+    return (
+      <AuthContext.Provider
+        value={{
+          user: null,
+          isLoading: false,
+          isAuthenticated: false,
+          login: async () => { throw new Error('Tenant auth not available on super admin routes'); },
+          signup: async () => { throw new Error('Tenant auth not available on super admin routes'); },
+          logout: async () => { throw new Error('Tenant auth not available on super admin routes'); },
+          refetch: () => {},
+        }}
+      >
+        {children}
+      </AuthContext.Provider>
+    );
+  }
+
+  // Fetch current user (only for tenant routes)
   const { data: user, isLoading, refetch } = useQuery<User>({
     queryKey: ['/api/auth/me'],
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
-    enabled: !isSuperAdminRoute && !isPortalRoute, // Don't run tenant auth on super admin/portal routes
   });
 
   const isAuthenticated = !!user;
