@@ -392,10 +392,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Set SEPARATE httpOnly cookie for super admin session
       res.cookie('superAuthToken', superAuthToken, {
         httpOnly: true,
-        secure: true, // Required for HTTPS (Replit uses HTTPS)
-        sameSite: 'none', // Allow cross-site cookies
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-        path: '/'
       });
 
       // Update last login
