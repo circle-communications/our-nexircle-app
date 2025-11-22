@@ -43,10 +43,37 @@ export default function SuperAdminLogin() {
       // Store token in localStorage (iframe-compatible auth)
       if (data.token) {
         localStorage.setItem('superAdminToken', data.token);
+        console.log('[SuperAdminLogin] Token stored in localStorage:', data.token.substring(0, 20) + '...');
       }
+
+      // Important: Wait a tick to ensure localStorage write is complete
+      await new Promise(resolve => setTimeout(resolve, 50));
+
+      // Verify token was stored
+      const storedToken = localStorage.getItem('superAdminToken');
+      console.log('[SuperAdminLogin] Token verification - stored:', !!storedToken);
 
       // Invalidate super admin query to refetch with new token
       await queryClient.invalidateQueries({ queryKey: ['/api/superadmin/me'] });
+
+      // Prefetch the user data before navigating
+      try {
+        await queryClient.fetchQuery({
+          queryKey: ['/api/superadmin/me'],
+          queryFn: async () => {
+            const token = localStorage.getItem('superAdminToken');
+            const response = await fetch('/api/superadmin/me', {
+              credentials: 'include',
+              headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            if (!response.ok) throw new Error('Failed to fetch user');
+            return response.json();
+          },
+        });
+        console.log('[SuperAdminLogin] User data prefetched successfully');
+      } catch (error) {
+        console.error('[SuperAdminLogin] Failed to prefetch user:', error);
+      }
 
       // Success - use SPA navigation (not window.location) to preserve localStorage in iframe
       setLocation("/superadmin/dashboard");
