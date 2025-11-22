@@ -29,8 +29,13 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey, meta }) => {
-    // Extract headers from meta if provided (used for portal authentication)
-    const headers = (meta as any)?.headers || {};
+    // Extract headers from meta if provided (used for super admin and portal authentication)
+    const metaHeaders = (meta as any)?.headers || {};
+    
+    // Log for debugging
+    if (metaHeaders.Authorization) {
+      console.log('[QueryClient] Sending Authorization header');
+    }
     
     // Handle query key: if it's a single string element, use it directly; otherwise join
     const url = typeof queryKey[0] === 'string' && queryKey.length === 1 
@@ -39,7 +44,7 @@ export const getQueryFn: <T>(options: {
     
     const res = await fetch(url, {
       credentials: "include",
-      headers,
+      headers: metaHeaders, // Use the extracted headers
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {
