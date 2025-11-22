@@ -40,7 +40,12 @@ export default function SuperAdminLogin() {
         return;
       }
 
-      // Success - simply redirect and let the auth context handle it
+      // Store token in localStorage (iframe-compatible auth)
+      if (data.token) {
+        localStorage.setItem('superAdminToken', data.token);
+      }
+
+      // Success - redirect to dashboard
       window.location.href = "/superadmin/dashboard";
     } catch (error) {
       toast({

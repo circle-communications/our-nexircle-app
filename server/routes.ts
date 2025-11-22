@@ -389,24 +389,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         { expiresIn: '7d' }
       );
 
-      // Set SEPARATE httpOnly cookie for super admin session
-      // Use secure: true and sameSite: 'none' for Replit iframe environment
-      console.log('[Super Admin Login] Setting superAuthToken cookie...');
-      res.cookie('superAuthToken', superAuthToken, {
-        httpOnly: true,
-        secure: true, // Required for sameSite: 'none' and Replit uses HTTPS
-        sameSite: 'none', // Required for cross-origin iframe (Replit preview)
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
-      console.log('[Super Admin Login] Cookie set successfully');
-
       // Update last login
       await storage.updateUserById(user.id, { lastLoginAt: new Date() });
 
       // Don't send password hash
       const { password: _, ...userWithoutPassword } = user;
+      
+      // Return token in response body for localStorage (iframe-compatible)
+      // Cookies don't work in Replit's iframe preview due to third-party cookie blocking
       res.json({
         user: userWithoutPassword,
+        token: superAuthToken, // Client will store this in localStorage
         message: "Super admin login successful",
       });
     } catch (error) {

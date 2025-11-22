@@ -127,11 +127,12 @@ export function optionalAuth(req: Request, res: Response, next: NextFunction): v
  */
 export function requireSuperAdmin(req: Request, res: Response, next: NextFunction): void {
   try {
-    const token = req.cookies?.superAuthToken;
-    
-    // Debug logging
-    console.log('[Super Admin Auth] Cookies received:', Object.keys(req.cookies || {}));
-    console.log('[Super Admin Auth] superAuthToken present:', !!token);
+    // Accept token from Authorization header (localStorage) OR cookie (fallback)
+    // Authorization header is used for iframe-compatible auth
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith('Bearer ') 
+      ? authHeader.substring(7) 
+      : req.cookies?.superAuthToken;
     
     if (!token) {
       res.status(401).json({ error: "Super admin authentication required" });
