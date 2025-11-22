@@ -40,16 +40,8 @@ export default function SuperAdminLogin() {
         return;
       }
 
-      toast({
-        title: "Success",
-        description: "Redirecting to dashboard...",
-      });
-
-      // Invalidate cache and force hard redirect
-      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/me"] });
-      
-      // Use hard redirect to ensure fresh page load
-      window.location.replace("/superadmin/dashboard");
+      // Success - simply redirect and let the auth context handle it
+      window.location.href = "/superadmin/dashboard";
     } catch (error) {
       toast({
         title: "Error",

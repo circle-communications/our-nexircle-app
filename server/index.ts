@@ -9,6 +9,9 @@ import { trialMonitor } from "./services/trial-monitor";
 
 const app = express();
 
+// Trust proxy - required for cookies to work in Replit/cloud environments
+app.set('trust proxy', 1);
+
 // Setup session for passport
 app.use(session({
   secret: process.env.SESSION_SECRET || 'supersecretkey',
