@@ -14,25 +14,16 @@ import {
   Menu,
   AlertTriangle
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useSuperAdminAuth } from "@/hooks/use-super-admin-auth";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-
-interface User {
-  id: string;
-  email: string;
-  fullName: string;
-  role: string;
-  isSuperAdmin?: boolean;
-}
 
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
-  const { data: user, isLoading, isError } = useQuery<User>({
-    queryKey: ["/api/auth/me"],
-  });
+  // Use super admin auth hook (NOT tenant auth!)
+  const { superAdmin, isLoading, isAuthenticated } = useSuperAdminAuth();
 
   // Security: Only super admins can access this panel
   if (isLoading) {
@@ -43,11 +34,11 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
     );
   }
 
-  if (isError || !user) {
-    return <Redirect to="/login" />;
+  if (!isAuthenticated || !superAdmin) {
+    return <Redirect to="/superadmin/login" />;
   }
 
-  if (!user.isSuperAdmin) {
+  if (!superAdmin.isSuperAdmin) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4 p-6">
         <AlertTriangle className="h-16 w-16 text-destructive" />
@@ -55,8 +46,8 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
         <p className="text-muted-foreground text-center max-w-md">
           You do not have permission to access the Super Admin Control Panel.
         </p>
-        <Link href="/dashboard">
-          <Button>Return to Dashboard</Button>
+        <Link href="/superadmin/login">
+          <Button>Return to Login</Button>
         </Link>
       </div>
     );
@@ -109,13 +100,21 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
 
   const handleLogout = async () => {
     try {
-      await fetch("/api/auth/logout", {
+      // Clear super admin token from localStorage
+      localStorage.removeItem('superAdminToken');
+      
+      // Call super admin logout endpoint
+      await fetch("/api/superadmin/logout", {
         method: "POST",
         credentials: "include",
       });
-      window.location.href = "/login";
+      
+      // Redirect to super admin login
+      window.location.href = "/superadmin/login";
     } catch (error) {
       console.error("Logout error:", error);
+      // Still redirect even if logout fails
+      window.location.href = "/superadmin/login";
     }
   };
 
@@ -176,18 +175,12 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
               <div className="space-y-2">
                 <div className="px-2 py-1">
                   <div className="text-sm font-medium" data-testid="text-user-name">
-                    {user?.fullName || "Super Admin"}
+                    {superAdmin?.name || "Super Admin"}
                   </div>
                   <div className="text-xs text-muted-foreground" data-testid="text-user-email">
-                    {user?.email}
+                    {superAdmin?.email}
                   </div>
                 </div>
-                <Link href="/dashboard">
-                  <Button variant="outline" className="w-full justify-start gap-2" data-testid="button-exit-admin">
-                    <LayoutDashboard className="h-4 w-4" />
-                    Exit Admin Panel
-                  </Button>
-                </Link>
                 <Button
                   variant="outline"
                   className="w-full justify-start gap-2"
