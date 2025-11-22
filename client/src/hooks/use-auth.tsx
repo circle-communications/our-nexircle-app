@@ -44,15 +44,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
 
-  // Skip tenant auth check if on super admin routes
+  // Skip tenant auth check if on super admin or client portal routes
   const isSuperAdminRoute = location.startsWith('/superadmin');
+  const isPortalRoute = location.startsWith('/client-portal');
+
+  console.log('[TenantAuth] Current location:', location, 'Skip tenant auth?', isSuperAdminRoute || isPortalRoute);
 
   // Fetch current user
   const { data: user, isLoading, refetch } = useQuery<User>({
     queryKey: ['/api/auth/me'],
     retry: false,
     staleTime: 5 * 60 * 1000, // 5 minutes
-    enabled: !isSuperAdminRoute, // Don't run tenant auth on super admin routes
+    enabled: !isSuperAdminRoute && !isPortalRoute, // Don't run tenant auth on super admin/portal routes
   });
 
   const isAuthenticated = !!user;

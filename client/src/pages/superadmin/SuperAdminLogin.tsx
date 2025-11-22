@@ -45,8 +45,11 @@ export default function SuperAdminLogin() {
         localStorage.setItem('superAdminToken', data.token);
       }
 
-      // Success - redirect to dashboard
-      window.location.href = "/superadmin/dashboard";
+      // Invalidate super admin query to refetch with new token
+      await queryClient.invalidateQueries({ queryKey: ['/api/superadmin/me'] });
+
+      // Success - use SPA navigation (not window.location) to preserve localStorage in iframe
+      setLocation("/superadmin/dashboard");
     } catch (error) {
       toast({
         title: "Error",
