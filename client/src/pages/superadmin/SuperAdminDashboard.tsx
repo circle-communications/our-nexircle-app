@@ -11,7 +11,7 @@ import {
   Clock
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getSuperAdminAuthHeaders } from "@/hooks/use-super-admin-auth";
+import { superAdminFetch } from "@/hooks/use-super-admin-auth";
 
 interface TenantStats {
   total: number;
@@ -36,9 +36,7 @@ function safeParseNumber(value: string | number | undefined | null): number {
 export default function SuperAdminDashboard() {
   const { data: stats, isLoading } = useQuery<TenantStats>({
     queryKey: ["/api/superadmin/stats"],
-    meta: {
-      headers: getSuperAdminAuthHeaders(),
-    },
+    queryFn: () => superAdminFetch("/api/superadmin/stats"),
   });
 
   if (isLoading) {

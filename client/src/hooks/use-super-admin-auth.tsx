@@ -23,6 +23,24 @@ export function getSuperAdminAuthHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Custom fetch function for super admin API calls
+export async function superAdminFetch(url: string) {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('superAdminToken') : null;
+  
+  console.log('[superAdminFetch] Fetching:', url, 'Token:', token ? 'EXISTS' : 'NULL');
+  
+  const response = await fetch(url, {
+    credentials: "include",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  
+  if (!response.ok) {
+    throw new Error(`${response.status}: ${await response.text()}`);
+  }
+  
+  return response.json();
+}
+
 const SuperAdminAuthContext = createContext<SuperAdminAuthContextType>({
   superAdmin: undefined,
   isAuthenticated: false,
@@ -38,12 +56,10 @@ export function SuperAdminAuthProvider({ children }: { children: React.ReactNode
   
   const { data: superAdmin, isLoading: queryLoading } = useQuery<SuperAdminUser>({
     queryKey: ["/api/superadmin/me"],
+    queryFn: () => superAdminFetch("/api/superadmin/me"),
     retry: false,
     refetchOnWindowFocus: false,
     enabled: !!token, // Only run query if token exists
-    meta: {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    },
   });
 
   console.log('[SuperAdminAuth] Query result - superAdmin:', !!superAdmin, 'isLoading:', queryLoading);
