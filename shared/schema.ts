@@ -87,6 +87,15 @@ export const userRoleEnum = pgEnum("user_role", [
   "user"          // Regular tenant user
 ]);
 
+// Super Admin Role Hierarchy (for platform-level access control)
+// super_admin > admin > manager > viewer
+export const superAdminRoleEnum = pgEnum("super_admin_role", [
+  "super_admin",  // Unlimited access (global) - can do everything
+  "admin",        // Manage tenants, managers, billing, and everything managers can do
+  "manager",      // Manages enquiries and accept plans
+  "viewer"        // Read-only access
+]);
+
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }), // NULL for super_admin
@@ -100,6 +109,10 @@ export const users = pgTable("users", {
   
   // Super admin flag (platform-level admin)
   isSuperAdmin: boolean("is_super_admin").default(false).notNull(),
+  
+  // Super admin role for platform-level RBAC (only used when isSuperAdmin=true)
+  // Hierarchy: super_admin > admin > manager > viewer
+  superAdminRole: superAdminRoleEnum("super_admin_role").default("viewer"),
   
   // User preferences
   avatar: text("avatar"),
