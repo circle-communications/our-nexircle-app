@@ -27,7 +27,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import * as schema from "@shared/schema";
 
 // Extend Express Request to include user and RLS context
@@ -5482,6 +5482,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     paidAt: z.string().optional(),
   });
 
+  // Get current super admin's permissions
+  app.get("/api/superadmin/permissions", requireSuperAdmin, async (req, res) => {
+    try {
+      const role = req.user?.superAdminRole as SuperAdminRole || 'viewer';
+      const permissions = getPermissionsForRole(role);
+      res.json({ role, permissions });
+    } catch (error) {
+      console.error("Error fetching permissions:", error);
+      res.status(500).json({ error: "Failed to fetch permissions" });
+    }
+  });
+
   // Dashboard Statistics
   app.get("/api/superadmin/stats", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
     try {
@@ -6050,6 +6062,206 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting subscription plan:", error);
       res.status(500).json({ error: "Failed to delete subscription plan" });
+    }
+  });
+
+  // ========== ADMIN USER MANAGEMENT ==========
+  
+  // Get all super admin users
+  app.get("/api/superadmin/admins", requireSuperAdmin, requirePermission('super_admin_users:view'), async (req, res) => {
+    try {
+      const admins = await db.select({
+        id: schema.users.id,
+        email: schema.users.email,
+        name: schema.users.name,
+        username: schema.users.username,
+        superAdminRole: schema.users.superAdminRole,
+        createdAt: schema.users.createdAt,
+      })
+      .from(schema.users)
+      .where(eq(schema.users.isSuperAdmin, true));
+      
+      res.json(admins);
+    } catch (error) {
+      console.error("Error fetching admin users:", error);
+      res.status(500).json({ error: "Failed to fetch admin users" });
+    }
+  });
+
+  // Create a new super admin user
+  app.post("/api/superadmin/admins", requireSuperAdmin, requirePermission('super_admin_users:create'), async (req, res) => {
+    try {
+      const { email, name, username, password, superAdminRole } = req.body;
+      
+      // Check if email or username already exists
+      const existing = await db.select()
+        .from(schema.users)
+        .where(eq(schema.users.email, email))
+        .limit(1);
+      
+      if (existing.length > 0) {
+        return res.status(400).json({ error: "Email already exists" });
+      }
+      
+      const existingUsername = await db.select()
+        .from(schema.users)
+        .where(eq(schema.users.username, username))
+        .limit(1);
+      
+      if (existingUsername.length > 0) {
+        return res.status(400).json({ error: "Username already exists" });
+      }
+      
+      // Hash password
+      const hashedPassword = await bcrypt.hash(password, 10);
+      
+      // Create new super admin user
+      const [newAdmin] = await db.insert(schema.users)
+        .values({
+          id: `usr_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+          email,
+          name,
+          username,
+          password: hashedPassword,
+          role: "admin",
+          isSuperAdmin: true,
+          tenantId: null,
+          superAdminRole: superAdminRole || 'viewer',
+        })
+        .returning();
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "admin_created",
+        resourceType: "admin",
+        resourceId: newAdmin.id,
+        description: `Created admin user: ${name} (${email}) with role ${superAdminRole}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      // Don't return password
+      const { password: _, ...adminData } = newAdmin;
+      res.json(adminData);
+    } catch (error) {
+      console.error("Error creating admin user:", error);
+      res.status(500).json({ error: "Failed to create admin user" });
+    }
+  });
+
+  // Update a super admin user's role
+  app.put("/api/superadmin/admins/:id/role", requireSuperAdmin, requirePermission('super_admin_users:update'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { superAdminRole } = req.body;
+      
+      if (!['super_admin', 'admin', 'manager', 'viewer'].includes(superAdminRole)) {
+        return res.status(400).json({ error: "Invalid role" });
+      }
+      
+      // Prevent demoting the last super admin
+      if (superAdminRole !== 'super_admin') {
+        const superAdmins = await db.select()
+          .from(schema.users)
+          .where(and(
+            eq(schema.users.isSuperAdmin, true),
+            eq(schema.users.superAdminRole, 'super_admin')
+          ));
+        
+        if (superAdmins.length <= 1 && superAdmins[0]?.id === id) {
+          return res.status(400).json({ error: "Cannot demote the last super admin" });
+        }
+      }
+      
+      const [updated] = await db.update(schema.users)
+        .set({ superAdminRole })
+        .where(and(
+          eq(schema.users.id, id),
+          eq(schema.users.isSuperAdmin, true)
+        ))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Admin user not found" });
+      }
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "admin_role_updated",
+        resourceType: "admin",
+        resourceId: id,
+        description: `Updated admin user role to ${superAdminRole}`,
+        changes: JSON.stringify({ superAdminRole }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      const { password: _, ...adminData } = updated;
+      res.json(adminData);
+    } catch (error) {
+      console.error("Error updating admin role:", error);
+      res.status(500).json({ error: "Failed to update admin role" });
+    }
+  });
+
+  // Delete a super admin user
+  app.delete("/api/superadmin/admins/:id", requireSuperAdmin, requirePermission('super_admin_users:delete'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Prevent deleting self
+      if (id === req.user!.userId) {
+        return res.status(400).json({ error: "Cannot delete your own account" });
+      }
+      
+      // Prevent deleting the last super admin
+      const superAdmins = await db.select()
+        .from(schema.users)
+        .where(and(
+          eq(schema.users.isSuperAdmin, true),
+          eq(schema.users.superAdminRole, 'super_admin')
+        ));
+      
+      const targetAdmin = await db.select()
+        .from(schema.users)
+        .where(and(
+          eq(schema.users.id, id),
+          eq(schema.users.isSuperAdmin, true)
+        ))
+        .limit(1);
+      
+      if (targetAdmin[0]?.superAdminRole === 'super_admin' && superAdmins.length <= 1) {
+        return res.status(400).json({ error: "Cannot delete the last super admin" });
+      }
+      
+      const deleted = await db.delete(schema.users)
+        .where(and(
+          eq(schema.users.id, id),
+          eq(schema.users.isSuperAdmin, true)
+        ))
+        .returning();
+      
+      if (deleted.length === 0) {
+        return res.status(404).json({ error: "Admin user not found" });
+      }
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "admin_deleted",
+        resourceType: "admin",
+        resourceId: id,
+        description: `Deleted admin user: ${targetAdmin[0]?.name} (${targetAdmin[0]?.email})`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting admin user:", error);
+      res.status(500).json({ error: "Failed to delete admin user" });
     }
   });
 

@@ -73,6 +73,7 @@ import PlansManagement from "@/pages/superadmin/PlansManagement";
 import PlatformBillingCenter from "@/pages/superadmin/PlatformBillingCenter";
 import UsageMonitoring from "@/pages/superadmin/UsageMonitoring";
 import AuditLogs from "@/pages/superadmin/AuditLogs";
+import AdminUsers from "@/pages/superadmin/AdminUsers";
 import SuperAdminLayout from "@/components/SuperAdminLayout";
 
 import { useQuery } from "@tanstack/react-query";
@@ -224,6 +225,12 @@ function Router() {
           <SuperAdminLayout>
             <AuditLogs />
           </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
+      </Route>
+
+      <Route path="/superadmin/users">
+        <ProtectedSuperAdminRoute>
+          <AdminUsers />
         </ProtectedSuperAdminRoute>
       </Route>
       

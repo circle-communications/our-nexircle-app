@@ -12,7 +12,9 @@ import {
   Settings,
   LogOut,
   Menu,
-  AlertTriangle
+  AlertTriangle,
+  Users,
+  Shield
 } from "lucide-react";
 import { useSuperAdminAuth } from "@/hooks/use-super-admin-auth";
 import { useState } from "react";
@@ -23,7 +25,19 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   // Use super admin auth hook (NOT tenant auth!)
-  const { superAdmin, isLoading, isAuthenticated } = useSuperAdminAuth();
+  const { 
+    superAdmin, 
+    isLoading, 
+    isAuthenticated,
+    role,
+    canViewTenants,
+    canViewEnquiries,
+    canViewPlans,
+    canViewBilling,
+    canViewUsage,
+    canViewAudit,
+    canManageAdmins
+  } = useSuperAdminAuth();
 
   // Security: Only super admins can access this panel
   if (isLoading) {
@@ -53,50 +67,73 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
     );
   }
 
+  // Role display label
+  const roleLabels: Record<string, string> = {
+    super_admin: "Super Admin",
+    admin: "Admin",
+    manager: "Manager",
+    viewer: "Viewer"
+  };
+
+  // Build navigation based on permissions
   const navigation = [
     {
       name: "Dashboard",
       href: "/superadmin/dashboard",
       icon: LayoutDashboard,
       badge: null,
+      visible: true, // Everyone can view dashboard
     },
     {
       name: "Tenants",
       href: "/superadmin/tenants",
       icon: Building2,
       badge: null,
+      visible: canViewTenants,
     },
     {
       name: "Enquiries",
       href: "/superadmin/enquiries",
       icon: Mail,
       badge: null,
+      visible: canViewEnquiries,
     },
     {
       name: "Subscription Plans",
       href: "/superadmin/plans",
       icon: CreditCard,
       badge: null,
+      visible: canViewPlans,
     },
     {
       name: "Platform Billing",
       href: "/superadmin/billing",
       icon: FileText,
       badge: null,
+      visible: canViewBilling,
     },
     {
       name: "Usage & Metrics",
       href: "/superadmin/usage",
       icon: Database,
       badge: null,
+      visible: canViewUsage,
     },
     {
       name: "Audit Logs",
       href: "/superadmin/audit-logs",
       icon: FileText,
       badge: null,
+      visible: canViewAudit,
     },
-  ];
+    {
+      name: "Admin Users",
+      href: "/superadmin/users",
+      icon: Users,
+      badge: null,
+      visible: canManageAdmins,
+    },
+  ].filter(item => item.visible);
 
   const handleLogout = async () => {
     try {
@@ -210,8 +247,13 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
               <Menu className="h-5 w-5" />
             </Button>
             <div className="flex items-center gap-4">
-              <Badge variant="default" data-testid="badge-super-admin">
-                Super Admin
+              <Badge 
+                variant={role === 'super_admin' ? 'default' : 'secondary'} 
+                className="flex items-center gap-1"
+                data-testid="badge-role"
+              >
+                <Shield className="h-3 w-3" />
+                {roleLabels[role || 'viewer'] || 'Viewer'}
               </Badge>
             </div>
           </div>
