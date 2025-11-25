@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { useSuperAdminAuth, superAdminFetch } from "@/hooks/use-super-admin-auth";
 import { apiRequest } from "@/lib/queryClient";
@@ -15,6 +16,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
+import { formatDistanceToNow } from "date-fns";
 import {
   Users,
   Shield,
@@ -23,8 +25,15 @@ import {
   Trash2,
   Loader2,
   AlertTriangle,
+  Clock,
 } from "lucide-react";
 import SuperAdminLayout from "@/components/SuperAdminLayout";
+
+interface AllowedRolesResponse {
+  currentRole: string;
+  currentLevel: number;
+  allowedRoles: string[];
+}
 
 type SuperAdminRole = 'super_admin' | 'admin' | 'manager' | 'viewer';
 
@@ -90,6 +99,16 @@ export default function AdminUsersPage() {
     queryFn: () => superAdminFetch("/api/superadmin/admins"),
     enabled: canManageAdmins,
   });
+
+  // Fetch allowed roles based on current user's role hierarchy
+  const { data: allowedRolesData } = useQuery<AllowedRolesResponse>({
+    queryKey: ["/api/superadmin/allowed-roles"],
+    queryFn: () => superAdminFetch("/api/superadmin/allowed-roles"),
+    enabled: canCreateAdmins || canUpdateAdmins,
+  });
+
+  const allowedRoles = (allowedRolesData?.allowedRoles || []) as SuperAdminRole[];
+  const currentRoleLevel = allowedRolesData?.currentLevel || 0;
 
   const createForm = useForm<z.infer<typeof createAdminSchema>>({
     resolver: zodResolver(createAdminSchema),
@@ -312,14 +331,24 @@ export default function AdminUsersPage() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="super_admin">Super Admin</SelectItem>
-                            <SelectItem value="admin">Admin</SelectItem>
-                            <SelectItem value="manager">Manager</SelectItem>
-                            <SelectItem value="viewer">Viewer</SelectItem>
+                            {allowedRoles.length > 0 ? (
+                              allowedRoles.map((role) => (
+                                <SelectItem key={role} value={role}>
+                                  {roleLabels[role]}
+                                </SelectItem>
+                              ))
+                            ) : (
+                              <SelectItem value="viewer">Viewer</SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                         <FormDescription>
                           {roleDescriptions[field.value]}
+                          {allowedRoles.length > 0 && (
+                            <span className="block text-xs mt-1 text-muted-foreground">
+                              You can only create users with roles below your own.
+                            </span>
+                          )}
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
@@ -394,50 +423,92 @@ export default function AdminUsersPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Role</TableHead>
+                    <TableHead>Last Login</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {admins.map((admin) => (
-                    <TableRow key={admin.id} data-testid={`row-admin-${admin.id}`}>
-                      <TableCell className="font-medium">{admin.name}</TableCell>
-                      <TableCell>{admin.email}</TableCell>
-                      <TableCell>
-                        <Badge variant={roleBadgeVariants[admin.superAdminRole]}>
-                          {roleLabels[admin.superAdminRole]}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(admin.createdAt).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          {canUpdateAdmins && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleEditRole(admin)}
-                              data-testid={`button-edit-${admin.id}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
+                  {admins.map((admin) => {
+                    const roleHierarchy: Record<SuperAdminRole, number> = {
+                      super_admin: 4,
+                      admin: 3,
+                      manager: 2,
+                      viewer: 1
+                    };
+                    const adminLevel = roleHierarchy[admin.superAdminRole];
+                    const canManageThisUser = currentRoleLevel > adminLevel;
+                    
+                    return (
+                      <TableRow key={admin.id} data-testid={`row-admin-${admin.id}`}>
+                        <TableCell className="font-medium">{admin.name}</TableCell>
+                        <TableCell>{admin.email}</TableCell>
+                        <TableCell>
+                          <Badge variant={roleBadgeVariants[admin.superAdminRole]}>
+                            {roleLabels[admin.superAdminRole]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {admin.lastLoginAt ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <div className="flex items-center gap-1 text-sm cursor-help">
+                                  <Clock className="h-3 w-3 text-muted-foreground" />
+                                  <span>{formatDistanceToNow(new Date(admin.lastLoginAt), { addSuffix: true })}</span>
+                                </div>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {new Date(admin.lastLoginAt).toLocaleString()}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">Never</span>
                           )}
-                          {canDeleteAdmins && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDelete(admin)}
-                              disabled={admin.superAdminRole === 'super_admin' && admins.filter(a => a.superAdminRole === 'super_admin').length <= 1}
-                              data-testid={`button-delete-${admin.id}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                        </TableCell>
+                        <TableCell>
+                          {new Date(admin.createdAt).toLocaleDateString()}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            {canUpdateAdmins && canManageThisUser && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleEditRole(admin)}
+                                    data-testid={`button-edit-${admin.id}`}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Edit role</TooltipContent>
+                              </Tooltip>
+                            )}
+                            {canDeleteAdmins && canManageThisUser && (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleDelete(admin)}
+                                    disabled={admin.superAdminRole === 'super_admin' && admins.filter(a => a.superAdminRole === 'super_admin').length <= 1}
+                                    data-testid={`button-delete-${admin.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Delete user</TooltipContent>
+                              </Tooltip>
+                            )}
+                            {!canManageThisUser && (canUpdateAdmins || canDeleteAdmins) && (
+                              <span className="text-xs text-muted-foreground italic">Higher role</span>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}
@@ -468,14 +539,24 @@ export default function AdminUsersPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="super_admin">Super Admin</SelectItem>
-                          <SelectItem value="admin">Admin</SelectItem>
-                          <SelectItem value="manager">Manager</SelectItem>
-                          <SelectItem value="viewer">Viewer</SelectItem>
+                          {allowedRoles.length > 0 ? (
+                            allowedRoles.map((role) => (
+                              <SelectItem key={role} value={role}>
+                                {roleLabels[role]}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <SelectItem value="viewer">Viewer</SelectItem>
+                          )}
                         </SelectContent>
                       </Select>
                       <FormDescription>
                         {roleDescriptions[field.value]}
+                        {allowedRoles.length > 0 && (
+                          <span className="block text-xs mt-1 text-muted-foreground">
+                            You can only assign roles below your own.
+                          </span>
+                        )}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

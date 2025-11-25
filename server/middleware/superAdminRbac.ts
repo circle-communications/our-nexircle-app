@@ -166,3 +166,28 @@ export function getRoleDescription(role: SuperAdminRole): string {
   };
   return descriptions[role] || '';
 }
+
+export function getRoleHierarchyLevel(role: SuperAdminRole): number {
+  return ROLE_HIERARCHY[role] || 0;
+}
+
+export function getCreatableRoles(creatorRole: SuperAdminRole): SuperAdminRole[] {
+  const creatorLevel = ROLE_HIERARCHY[creatorRole];
+  const allRoles: SuperAdminRole[] = ['super_admin', 'admin', 'manager', 'viewer'];
+  
+  // Can only create roles below their own level
+  return allRoles.filter(role => ROLE_HIERARCHY[role] < creatorLevel);
+}
+
+export function canCreateRole(creatorRole: SuperAdminRole, targetRole: SuperAdminRole): boolean {
+  const creatorLevel = ROLE_HIERARCHY[creatorRole];
+  const targetLevel = ROLE_HIERARCHY[targetRole];
+  return creatorLevel > targetLevel;
+}
+
+export function canManageUser(managerRole: SuperAdminRole, targetUserRole: SuperAdminRole): boolean {
+  const managerLevel = ROLE_HIERARCHY[managerRole];
+  const targetLevel = ROLE_HIERARCHY[targetUserRole];
+  // Can only manage users with lower hierarchy level
+  return managerLevel > targetLevel;
+}

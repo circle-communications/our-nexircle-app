@@ -6067,6 +6067,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ========== ADMIN USER MANAGEMENT ==========
   
+  // Get allowed roles for the current user to create/assign
+  app.get("/api/superadmin/allowed-roles", requireSuperAdmin, async (req, res) => {
+    try {
+      const userRole = (req.user as any).superAdminRole || 'viewer';
+      const { getCreatableRoles, getRoleHierarchyLevel } = await import('./middleware/superAdminRbac');
+      const allowedRoles = getCreatableRoles(userRole);
+      const currentLevel = getRoleHierarchyLevel(userRole);
+      
+      res.json({ 
+        currentRole: userRole,
+        currentLevel,
+        allowedRoles,
+      });
+    } catch (error) {
+      console.error("Error fetching allowed roles:", error);
+      res.status(500).json({ error: "Failed to fetch allowed roles" });
+    }
+  });
+  
   // Get all super admin users
   app.get("/api/superadmin/admins", requireSuperAdmin, requirePermission('super_admin_users:view'), async (req, res) => {
     try {
@@ -6077,6 +6096,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username: schema.users.username,
         superAdminRole: schema.users.superAdminRole,
         createdAt: schema.users.createdAt,
+        lastLoginAt: schema.users.lastLoginAt,
       })
       .from(schema.users)
       .where(eq(schema.users.isSuperAdmin, true));
@@ -6092,6 +6112,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/superadmin/admins", requireSuperAdmin, requirePermission('super_admin_users:create'), async (req, res) => {
     try {
       const { email, name, username, password, superAdminRole } = req.body;
+      const creatorRole = (req.user as any).superAdminRole || 'viewer';
+      
+      // Validate role hierarchy - can only create roles below own level
+      const { canCreateRole, getCreatableRoles } = await import('./middleware/superAdminRbac');
+      if (!canCreateRole(creatorRole, superAdminRole)) {
+        const allowedRoles = getCreatableRoles(creatorRole);
+        return res.status(403).json({ 
+          error: `You can only create users with roles: ${allowedRoles.join(', ')}`,
+          allowedRoles 
+        });
+      }
       
       // Check if email or username already exists
       const existing = await db.select()
@@ -6155,9 +6186,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { superAdminRole } = req.body;
+      const updaterRole = (req.user as any).superAdminRole || 'viewer';
       
       if (!['super_admin', 'admin', 'manager', 'viewer'].includes(superAdminRole)) {
         return res.status(400).json({ error: "Invalid role" });
+      }
+      
+      // Get the target user's current role
+      const [targetUser] = await db.select()
+        .from(schema.users)
+        .where(and(
+          eq(schema.users.id, id),
+          eq(schema.users.isSuperAdmin, true)
+        ))
+        .limit(1);
+      
+      if (!targetUser) {
+        return res.status(404).json({ error: "Admin user not found" });
+      }
+      
+      // Validate role hierarchy - can only manage users below own level
+      const { canManageUser, canCreateRole, getCreatableRoles } = await import('./middleware/superAdminRbac');
+      
+      // Can't modify users at or above own level
+      if (!canManageUser(updaterRole, targetUser.superAdminRole || 'viewer')) {
+        return res.status(403).json({ error: "Cannot modify users at or above your role level" });
+      }
+      
+      // Can only assign roles below own level
+      if (!canCreateRole(updaterRole, superAdminRole)) {
+        const allowedRoles = getCreatableRoles(updaterRole);
+        return res.status(403).json({ 
+          error: `You can only assign roles: ${allowedRoles.join(', ')}`,
+          allowedRoles 
+        });
       }
       
       // Prevent demoting the last super admin
@@ -6210,10 +6272,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/superadmin/admins/:id", requireSuperAdmin, requirePermission('super_admin_users:delete'), async (req, res) => {
     try {
       const { id } = req.params;
+      const deleterRole = (req.user as any).superAdminRole || 'viewer';
       
       // Prevent deleting self
       if (id === req.user!.userId) {
         return res.status(400).json({ error: "Cannot delete your own account" });
+      }
+      
+      // Get the target user's role
+      const targetAdmin = await db.select()
+        .from(schema.users)
+        .where(and(
+          eq(schema.users.id, id),
+          eq(schema.users.isSuperAdmin, true)
+        ))
+        .limit(1);
+      
+      if (!targetAdmin[0]) {
+        return res.status(404).json({ error: "Admin user not found" });
+      }
+      
+      // Validate role hierarchy - can only delete users below own level
+      const { canManageUser } = await import('./middleware/superAdminRbac');
+      if (!canManageUser(deleterRole, targetAdmin[0].superAdminRole || 'viewer')) {
+        return res.status(403).json({ error: "Cannot delete users at or above your role level" });
       }
       
       // Prevent deleting the last super admin
@@ -6223,14 +6305,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           eq(schema.users.isSuperAdmin, true),
           eq(schema.users.superAdminRole, 'super_admin')
         ));
-      
-      const targetAdmin = await db.select()
-        .from(schema.users)
-        .where(and(
-          eq(schema.users.id, id),
-          eq(schema.users.isSuperAdmin, true)
-        ))
-        .limit(1);
       
       if (targetAdmin[0]?.superAdminRole === 'super_admin' && superAdmins.length <= 1) {
         return res.status(400).json({ error: "Cannot delete the last super admin" });
