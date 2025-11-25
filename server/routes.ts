@@ -19,6 +19,7 @@ import {
   generateAuthToken,
   setAuthCookie
 } from "./middleware/auth";
+import { requirePermission, getPermissionsForRole, type SuperAdminRole } from "./middleware/superAdminRbac";
 import { createRLSContext } from './rls-context';
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
@@ -378,7 +379,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ error: "Account is not active" });
       }
 
-      // Generate JWT token for super admin (no tenantId)
+      // Generate JWT token for super admin (no tenantId, includes superAdminRole)
       const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
       const superAuthToken = jwt.sign(
         {
@@ -387,6 +388,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           role: user.role,
           tenantId: null, // Super admins have no tenant
           isSuperAdmin: true,
+          superAdminRole: user.superAdminRole || 'viewer', // Include role for RBAC
         },
         secret,
         { expiresIn: '7d' }
@@ -5481,7 +5483,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dashboard Statistics
-  app.get("/api/superadmin/stats", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/stats", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
     try {
       const stats = await storage.getTenantStatistics();
       res.json(stats);
@@ -5492,7 +5494,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Tenant Management
-  app.get("/api/superadmin/tenants", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/tenants", requireSuperAdmin, requirePermission('tenants:view'), async (req, res) => {
     try {
       const tenants = await storage.getAllTenants();
       
@@ -5550,7 +5552,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/superadmin/tenants/:id", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/tenants/:id", requireSuperAdmin, requirePermission('tenants:view'), async (req, res) => {
     try {
       const { id } = req.params;
       const tenant = await storage.getTenant(id);
@@ -5569,7 +5571,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/tenants/:id/suspend", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/tenants/:id/suspend", requireSuperAdmin, requirePermission('tenants:suspend'), async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = suspendTenantSchema.parse(req.body);
@@ -5602,7 +5604,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/tenants/:id/activate", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/tenants/:id/activate", requireSuperAdmin, requirePermission('tenants:suspend'), async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -5631,7 +5633,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/superadmin/tenants/:id", requireSuperAdmin, async (req, res) => {
+  app.delete("/api/superadmin/tenants/:id", requireSuperAdmin, requirePermission('tenants:delete'), async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -5660,7 +5662,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/superadmin/tenants/:id/plan", requireSuperAdmin, async (req, res) => {
+  app.put("/api/superadmin/tenants/:id/plan", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = upgradeTenantPlanSchema.parse(req.body);
@@ -5695,7 +5697,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Enquiries/Leads Management
-  app.get("/api/superadmin/enquiries", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/enquiries", requireSuperAdmin, requirePermission('enquiries:view'), async (req, res) => {
     try {
       const enquiries = await storage.getAllEnquiries();
       res.json(enquiries);
@@ -5705,7 +5707,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/superadmin/enquiries/:id", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/enquiries/:id", requireSuperAdmin, requirePermission('enquiries:view'), async (req, res) => {
     try {
       const { id } = req.params;
       const enquiry = await storage.getEnquiry(id);
@@ -5721,7 +5723,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/enquiries", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/enquiries", requireSuperAdmin, requirePermission('enquiries:create'), async (req, res) => {
     try {
       const enquiry = await storage.createEnquiry(req.body);
       
@@ -5743,7 +5745,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/superadmin/enquiries/:id", requireSuperAdmin, async (req, res) => {
+  app.put("/api/superadmin/enquiries/:id", requireSuperAdmin, requirePermission('enquiries:update'), async (req, res) => {
     try {
       const { id } = req.params;
       const enquiry = await storage.updateEnquiry(id, req.body);
@@ -5759,7 +5761,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/superadmin/enquiries/:id", requireSuperAdmin, async (req, res) => {
+  app.delete("/api/superadmin/enquiries/:id", requireSuperAdmin, requirePermission('enquiries:delete'), async (req, res) => {
     try {
       const { id } = req.params;
       const success = await storage.deleteEnquiry(id);
@@ -5775,7 +5777,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/enquiries/:id/convert", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/enquiries/:id/convert", requireSuperAdmin, requirePermission('enquiries:convert'), async (req, res) => {
     try {
       const { id } = req.params;
       const { tenantData, adminUserData } = req.body;
@@ -5806,7 +5808,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Platform Billing Statistics
-  app.get("/api/superadmin/billing/stats", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/billing/stats", requireSuperAdmin, requirePermission('billing:view'), async (req, res) => {
     try {
       const stats = await storage.getPlatformBillingStats();
       res.json(stats);
@@ -5817,7 +5819,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Audit Logs
-  app.get("/api/superadmin/audit-logs", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/audit-logs", requireSuperAdmin, requirePermission('audit:view'), async (req, res) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
       const logs = await storage.getAllPlatformAuditLogs(limit);
@@ -5829,7 +5831,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Usage Monitoring
-  app.get("/api/superadmin/usage/stats", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/usage/stats", requireSuperAdmin, requirePermission('usage:view'), async (req, res) => {
     try {
       const stats = await storage.getPlatformUsageStats();
       res.json(stats);
@@ -5839,7 +5841,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/superadmin/usage/tenants", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/usage/tenants", requireSuperAdmin, requirePermission('usage:view'), async (req, res) => {
     try {
       const tenantUsage = await storage.getAllTenantUsage();
       res.json(tenantUsage);
@@ -5850,7 +5852,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Platform Invoices (Billing)
-  app.get("/api/superadmin/platform-invoices", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/platform-invoices", requireSuperAdmin, requirePermission('billing:view'), async (req, res) => {
     try {
       const invoices = await storage.getAllPlatformInvoices();
       res.json(invoices);
@@ -5860,7 +5862,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/superadmin/platform-invoices/tenant/:tenantId", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/platform-invoices/tenant/:tenantId", requireSuperAdmin, requirePermission('billing:view'), async (req, res) => {
     try {
       const { tenantId } = req.params;
       const invoices = await storage.getPlatformInvoicesByTenant(tenantId);
@@ -5871,7 +5873,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/platform-invoices", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/platform-invoices", requireSuperAdmin, requirePermission('billing:create'), async (req, res) => {
     try {
       const invoice = await storage.createPlatformInvoice(req.body);
       res.json(invoice);
@@ -5881,7 +5883,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/superadmin/platform-invoices/:id", requireSuperAdmin, async (req, res) => {
+  app.put("/api/superadmin/platform-invoices/:id", requireSuperAdmin, requirePermission('billing:update'), async (req, res) => {
     try {
       const { id } = req.params;
       const invoice = await storage.updatePlatformInvoice(id, req.body);
@@ -5897,7 +5899,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/platform-invoices/:id/mark-paid", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/platform-invoices/:id/mark-paid", requireSuperAdmin, requirePermission('billing:update'), async (req, res) => {
     try {
       const { id } = req.params;
       const validatedData = markPlatformInvoicePaidSchema.parse(req.body);
@@ -5923,7 +5925,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Subscription Plans Management
-  app.get("/api/superadmin/plans", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/plans", requireSuperAdmin, requirePermission('plans:view'), async (req, res) => {
     try {
       const plans = await storage.getAllSubscriptionPlans();
       res.json(plans);
@@ -5933,7 +5935,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
+  app.get("/api/superadmin/plans/:id", requireSuperAdmin, requirePermission('plans:view'), async (req, res) => {
     try {
       const { id } = req.params;
       const plan = await storage.getSubscriptionPlan(id);
@@ -5949,7 +5951,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/superadmin/plans", requireSuperAdmin, async (req, res) => {
+  app.post("/api/superadmin/plans", requireSuperAdmin, requirePermission('plans:create'), async (req, res) => {
     try {
       // Map frontend data to database schema
       const { monthlyPrice, annualPrice, maxUsers, maxInvoices, maxStorage, features, limits, ...rest } = req.body;
@@ -5982,7 +5984,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
+  app.put("/api/superadmin/plans/:id", requireSuperAdmin, requirePermission('plans:update'), async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -6024,7 +6026,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/superadmin/plans/:id", requireSuperAdmin, async (req, res) => {
+  app.delete("/api/superadmin/plans/:id", requireSuperAdmin, requirePermission('plans:delete'), async (req, res) => {
     try {
       const { id } = req.params;
       const success = await storage.deleteSubscriptionPlan(id);

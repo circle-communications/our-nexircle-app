@@ -12,6 +12,7 @@ export interface AuthenticatedRequest extends Request {
     role: string;
     tenantId?: string | null;
     isSuperAdmin?: boolean;
+    superAdminRole?: 'super_admin' | 'admin' | 'manager' | 'viewer' | null;
   };
   rlsContext: RLSContext;
 }
@@ -149,6 +150,7 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
       role: string;
       tenantId?: string | null;
       isSuperAdmin?: boolean;
+      superAdminRole?: 'super_admin' | 'admin' | 'manager' | 'viewer' | null;
     };
     
     // Verify this is a super admin token (must have isSuperAdmin=true and tenantId=null)
@@ -159,13 +161,14 @@ export function requireSuperAdmin(req: Request, res: Response, next: NextFunctio
       return;
     }
     
-    // Attach super admin user info to request
+    // Attach super admin user info to request (including superAdminRole)
     (req as any).user = {
       userId: decoded.userId,
       email: decoded.email,
       role: decoded.role,
       tenantId: null, // Super admins have no tenant
       isSuperAdmin: true,
+      superAdminRole: decoded.superAdminRole || 'viewer',
     };
 
     // Create RLS context for global access (no tenant filtering)
@@ -236,6 +239,7 @@ export function generateAuthToken(user: {
   role: string;
   tenantId?: string | null;
   isSuperAdmin?: boolean;
+  superAdminRole?: 'super_admin' | 'admin' | 'manager' | 'viewer' | null;
 }): string {
   const secret = process.env.SESSION_SECRET || 'default-secret-key-change-in-production';
   
@@ -246,6 +250,7 @@ export function generateAuthToken(user: {
       role: user.role,
       tenantId: user.tenantId || null,
       isSuperAdmin: user.isSuperAdmin || false,
+      superAdminRole: user.superAdminRole || null,
     },
     secret,
     { expiresIn: '7d' }
