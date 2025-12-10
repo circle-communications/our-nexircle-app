@@ -175,17 +175,29 @@ export function getCreatableRoles(creatorRole: SuperAdminRole): SuperAdminRole[]
   const creatorLevel = ROLE_HIERARCHY[creatorRole];
   const allRoles: SuperAdminRole[] = ['super_admin', 'admin', 'manager', 'viewer'];
   
-  // Can only create roles below their own level
+  // Super admins can create any role including other super admins
+  // Other roles can only create roles below their own level
+  if (creatorRole === 'super_admin') {
+    return allRoles;
+  }
   return allRoles.filter(role => ROLE_HIERARCHY[role] < creatorLevel);
 }
 
 export function canCreateRole(creatorRole: SuperAdminRole, targetRole: SuperAdminRole): boolean {
+  // Super admins can create any role including other super admins
+  if (creatorRole === 'super_admin') {
+    return true;
+  }
   const creatorLevel = ROLE_HIERARCHY[creatorRole];
   const targetLevel = ROLE_HIERARCHY[targetRole];
   return creatorLevel > targetLevel;
 }
 
 export function canManageUser(managerRole: SuperAdminRole, targetUserRole: SuperAdminRole): boolean {
+  // Super admins can manage any user including other super admins
+  if (managerRole === 'super_admin') {
+    return true;
+  }
   const managerLevel = ROLE_HIERARCHY[managerRole];
   const targetLevel = ROLE_HIERARCHY[targetUserRole];
   // Can only manage users with lower hierarchy level
