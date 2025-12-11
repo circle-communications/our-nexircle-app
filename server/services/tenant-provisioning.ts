@@ -1,6 +1,6 @@
 import { storage } from "../storage";
 import bcrypt from "bcryptjs";
-import type { InsertTenant, InsertUser, InsertTenantSettings } from "@shared/schema";
+import type { InsertTenant, InsertUser, InsertTenantSettings, InsertEnquiry } from "@shared/schema";
 import { sendWelcomeEmail } from "./emailService";
 
 export interface TenantProvisioningData {
@@ -190,7 +190,27 @@ export class TenantProvisioningService {
       // For now, feature flags default to trial tier limitations
       console.log(`ℹ️  Feature flags will use trial tier defaults`);
 
-      // Step 6: Send welcome email to admin
+      // Step 6: Create enquiry record for super admin tracking
+      try {
+        const enquiryData: InsertEnquiry = {
+          companyName: data.companyName,
+          contactName: data.adminName,
+          email: data.adminEmail,
+          phone: data.phone || null,
+          status: "converted", // Already converted since tenant was created
+          source: "website_signup",
+          notes: `Self-service signup. Tenant created: ${tenant.subdomain}. Trial started.`,
+          convertedToTenantId: tenant.id,
+          convertedAt: new Date(),
+        };
+        await storage.createEnquiry(enquiryData);
+        console.log(`✓ Created enquiry record for super admin tracking`);
+      } catch (enquiryError) {
+        // Don't fail provisioning if enquiry creation fails
+        console.log(`⚠️  Failed to create enquiry record:`, enquiryError);
+      }
+
+      // Step 7: Send welcome email to admin
       console.log(`📧 Sending welcome email to ${data.adminEmail}...`);
       await sendWelcomeEmail(storage, {
         adminEmail: data.adminEmail,
@@ -200,7 +220,7 @@ export class TenantProvisioningService {
         trialDays: 15,
       });
 
-      // Step 7: Log tenant creation (TODO: Implement createTenantAuditLog in storage)
+      // Step 8: Log tenant creation (TODO: Implement createTenantAuditLog in storage)
       // Audit logging will be added once the storage method is implemented
       console.log(`ℹ️  Audit logging will be enabled in future update`);
 
