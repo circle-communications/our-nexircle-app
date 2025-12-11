@@ -230,6 +230,7 @@ export const items = pgTable("items", {
 
 export const insertItemSchema = createInsertSchema(items).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
