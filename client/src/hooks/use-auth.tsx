@@ -151,14 +151,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Clear all cached queries to ensure fresh data with new tenant
       queryClient.clear();
       // Small delay to ensure cookie is properly set by browser
-      await new Promise(resolve => setTimeout(resolve, 100));
-      // Wait for the user query to refetch before redirecting
-      await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
-      const result = await refetch();
-      // Only redirect if we successfully got user data
-      if (result.data) {
-        setLocation('/');
-      }
+      await new Promise(resolve => setTimeout(resolve, 150));
+      // Force a full page reload to ensure all state is fresh
+      // This is more reliable than trying to refetch queries after clearing cache
+      window.location.href = '/';
     },
   });
 
