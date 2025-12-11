@@ -132,13 +132,16 @@ export default function Onboarding() {
         zipCode: data.zipCode || null,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
       toast({
         title: "Welcome to SmartInvoice!",
         description: "Your company information has been saved.",
       });
-      window.location.href = "/";
+      // Small delay to ensure cache is updated before redirect
+      await new Promise(resolve => setTimeout(resolve, 200));
+      // Force full page reload to dashboard
+      window.location.replace("/");
     },
     onError: () => {
       toast({

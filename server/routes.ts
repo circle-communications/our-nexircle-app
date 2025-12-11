@@ -556,7 +556,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Tenant signup - Creates tenant + admin user
   app.post("/api/tenants/signup", async (req, res) => {
-    console.log('[Signup API] Request body:', JSON.stringify(req.body));
     try {
       const tenantSignupSchema = z.object({
         companyName: z.string().min(1, "Company name is required"),

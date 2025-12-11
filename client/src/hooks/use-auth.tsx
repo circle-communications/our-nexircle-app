@@ -115,7 +115,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Signup mutation
   const signupMutation = useMutation({
     mutationFn: async (data: SignupData) => {
-      console.log('[Signup] Received data:', JSON.stringify(data));
       // Validate input data
       if (!data.name || !data.name.trim()) {
         throw new Error('Full name is required');
