@@ -4372,6 +4372,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
+
       const invoiceData: InvoiceData = {
         invoiceNumber: invoice.invoiceNumber,
         invoiceDate: new Date(invoice.invoiceDate),
@@ -4407,7 +4410,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: invoice.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData);
+      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData, companySettings);
 
       // Set response headers for PDF
       res.setHeader('Content-Type', 'application/pdf');
@@ -4441,6 +4444,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
+
       const estimateData: EstimateData = {
         estimateNumber: estimateWithDetails.estimateNumber,
         estimateDate: new Date(estimateWithDetails.estimateDate),
@@ -4473,7 +4479,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: estimateWithDetails.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData);
+      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData, companySettings);
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="estimate-${estimateWithDetails.estimateNumber}.pdf"`);
@@ -4505,6 +4511,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
+
       const receiptData: PaymentReceiptData = {
         receiptNumber: `RCT-${payment.id.slice(0, 8).toUpperCase()}`,
         paymentDate: new Date(payment.paymentDate),
@@ -4520,7 +4529,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: payment.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generatePaymentReceiptPdf(receiptData);
+      const pdfBuffer = await pdfGenerator.generatePaymentReceiptPdf(receiptData, companySettings);
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="receipt-${payment.id.slice(0, 8)}.pdf"`);
@@ -4542,6 +4551,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Expense not found" });
       }
 
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
+
       const expenseData: ExpenseData = {
         expenseId: `EXP-${expense.id.slice(0, 8).toUpperCase()}`,
         expenseDate: new Date(expense.expenseDate),
@@ -4557,7 +4569,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateExpensePdf(expenseData);
+      const pdfBuffer = await pdfGenerator.generateExpensePdf(expenseData, companySettings);
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="expense-${expense.id.slice(0, 8)}.pdf"`);
@@ -4586,6 +4598,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Client not found" });
       }
 
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
+
       const deliveryData: DeliveryNoteData = {
         deliveryNoteNumber: deliveryNote.deliveryNoteNumber,
         deliveryDate: new Date(deliveryNote.deliveryDate),
@@ -4607,7 +4622,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: deliveryNote.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateDeliveryNotePdf(deliveryData);
+      const pdfBuffer = await pdfGenerator.generateDeliveryNotePdf(deliveryData, companySettings);
 
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="delivery-${deliveryNote.deliveryNoteNumber}.pdf"`);
@@ -4632,7 +4647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Get invoice details
-      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const ctx = createRLSContext(req.user);
       const result = await storage.getInvoiceWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Invoice not found" });
@@ -4647,6 +4662,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!emailIntegration) {
         return res.status(400).json({ error: "No email service configured. Please configure Resend or SendGrid in Settings." });
       }
+
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
 
       // Generate PDF
       const invoiceData: any = {
@@ -4684,7 +4702,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: invoice.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData);
+      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData, companySettings);
 
       // Send email with PDF attachment
       const { EmailService } = await import("./services/emailService");
@@ -4743,7 +4761,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Email address and subject are required" });
       }
 
-      const ctx = { user: req.user, tenant: req.user?.tenantId };
+      const ctx = createRLSContext(req.user);
       const result = await storage.getEstimateWithItems(ctx, req.params.id);
       if (!result) {
         return res.status(404).json({ error: "Estimate not found" });
@@ -4758,6 +4776,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!emailIntegration) {
         return res.status(400).json({ error: "No email service configured" });
       }
+
+      // Get company settings with RLS context
+      const companySettings = await storage.getCompanySettings(ctx);
 
       // Generate PDF
       const estimateData: any = {
@@ -4790,7 +4811,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: estimate.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData);
+      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData, companySettings);
 
       // Send email
       const { EmailService } = await import("./services/emailService");

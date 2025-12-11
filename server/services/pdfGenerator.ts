@@ -261,18 +261,12 @@ export class PdfGeneratorService {
   }
 
   /**
-   * Get company settings for PDF branding
-   * Returns default values if no settings exist
+   * Get default company settings for PDF branding
    */
-  private async getCompanySettings(): Promise<CompanySettings> {
-    const settings = await storage.getCompanySettings();
-    if (settings) {
-      return settings;
-    }
-    
-    // Return default values if no settings exist
+  private getDefaultCompanySettings(): CompanySettings {
     return {
       id: '',
+      tenantId: '',
       name: 'My Company',
       email: '[email protected]',
       phone: '+1 (555) 123-4567',
@@ -284,8 +278,7 @@ export class PdfGeneratorService {
       country: 'USA',
       taxId: '',
       logoUrl: null,
-      primaryColor: '#3b82f6',
-      accentColor: '#10b981',
+      currency: 'USD',
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -294,9 +287,9 @@ export class PdfGeneratorService {
   /**
    * Generate Invoice PDF
    */
-  async generateInvoicePdf(data: InvoiceData, verificationUrl?: string): Promise<Buffer> {
-    // Fetch company settings for branding
-    const company = await this.getCompanySettings();
+  async generateInvoicePdf(data: InvoiceData, companySettings?: CompanySettings | null, verificationUrl?: string): Promise<Buffer> {
+    // Use provided company settings or default
+    const company = companySettings || this.getDefaultCompanySettings();
     
     // Generate QR code if verification URL provided
     const qrCode = verificationUrl ? await this.generateQrCode(verificationUrl) : '';
@@ -665,9 +658,9 @@ export class PdfGeneratorService {
   /**
    * Generate Estimate PDF
    */
-  async generateEstimatePdf(data: EstimateData, verificationUrl?: string): Promise<Buffer> {
-    // Fetch company settings for branding
-    const company = await this.getCompanySettings();
+  async generateEstimatePdf(data: EstimateData, companySettings?: CompanySettings | null, verificationUrl?: string): Promise<Buffer> {
+    // Use provided company settings or default
+    const company = companySettings || this.getDefaultCompanySettings();
     
     const qrCode = verificationUrl ? await this.generateQrCode(verificationUrl) : '';
 
@@ -997,9 +990,9 @@ export class PdfGeneratorService {
   /**
    * Generate Payment Receipt PDF
    */
-  async generatePaymentReceiptPdf(data: PaymentReceiptData): Promise<Buffer> {
-    // Fetch company settings for branding
-    const company = await this.getCompanySettings();
+  async generatePaymentReceiptPdf(data: PaymentReceiptData, companySettings?: CompanySettings | null): Promise<Buffer> {
+    // Use provided company settings or default
+    const company = companySettings || this.getDefaultCompanySettings();
     
     const html = `
 <!DOCTYPE html>
@@ -1176,9 +1169,9 @@ export class PdfGeneratorService {
   /**
    * Generate Expense PDF
    */
-  async generateExpensePdf(data: ExpenseData): Promise<Buffer> {
-    // Fetch company settings for branding
-    const company = await this.getCompanySettings();
+  async generateExpensePdf(data: ExpenseData, companySettings?: CompanySettings | null): Promise<Buffer> {
+    // Use provided company settings or default
+    const company = companySettings || this.getDefaultCompanySettings();
     
     const html = `
 <!DOCTYPE html>
@@ -1382,9 +1375,9 @@ export class PdfGeneratorService {
   /**
    * Generate Delivery Note PDF
    */
-  async generateDeliveryNotePdf(data: DeliveryNoteData): Promise<Buffer> {
-    // Fetch company settings for branding
-    const company = await this.getCompanySettings();
+  async generateDeliveryNotePdf(data: DeliveryNoteData, companySettings?: CompanySettings | null): Promise<Buffer> {
+    // Use provided company settings or default
+    const company = companySettings || this.getDefaultCompanySettings();
     
     const html = `
 <!DOCTYPE html>
@@ -1673,8 +1666,8 @@ export class PdfGeneratorService {
   /**
    * Generate Credit Note PDF
    */
-  async generateCreditNotePDF(data: CreditNoteData, companySettings?: CompanySettings): Promise<Buffer> {
-    const company = companySettings || await this.getCompanySettings();
+  async generateCreditNotePDF(data: CreditNoteData, companySettings?: CompanySettings | null): Promise<Buffer> {
+    const company = companySettings || this.getDefaultCompanySettings();
     
     const companyAddressLines = [];
     if (company.address) companyAddressLines.push(company.address);
