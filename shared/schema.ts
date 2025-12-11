@@ -205,6 +205,7 @@ export const clients = pgTable("clients", {
 
 export const insertClientSchema = createInsertSchema(clients).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -278,6 +279,7 @@ export const invoices = pgTable("invoices", {
 
 export const insertInvoiceSchema = createInsertSchema(invoices).omit({
   id: true,
+  tenantId: true,
   invoiceNumber: true,
   createdAt: true,
   updatedAt: true,
@@ -307,6 +309,7 @@ export const invoiceItems = pgTable("invoice_items", {
 
 export const insertInvoiceItemSchema = createInsertSchema(invoiceItems).omit({
   id: true,
+  tenantId: true,
 });
 
 export type InsertInvoiceItem = z.infer<typeof insertInvoiceItemSchema>;
@@ -345,6 +348,7 @@ export const creditNotes = pgTable("credit_notes", {
 
 export const insertCreditNoteSchema = createInsertSchema(creditNotes).omit({
   id: true,
+  tenantId: true,
   creditNoteNumber: true,
   createdAt: true,
   updatedAt: true,
@@ -373,6 +377,7 @@ export const creditNoteItems = pgTable("credit_note_items", {
 
 export const insertCreditNoteItemSchema = createInsertSchema(creditNoteItems).omit({
   id: true,
+  tenantId: true,
   creditNoteId: true,
 });
 
@@ -414,6 +419,7 @@ export const estimates = pgTable("estimates", {
 
 export const insertEstimateSchema = createInsertSchema(estimates).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -442,6 +448,7 @@ export const estimateItems = pgTable("estimate_items", {
 
 export const insertEstimateItemSchema = createInsertSchema(estimateItems).omit({
   id: true,
+  tenantId: true,
 });
 
 export type InsertEstimateItem = z.infer<typeof insertEstimateItemSchema>;
@@ -472,6 +479,7 @@ export const payments = pgTable("payments", {
 
 export const insertPaymentSchema = createInsertSchema(payments).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 }).extend({
   paymentDate: z.coerce.date(),
@@ -498,6 +506,7 @@ export const expenses = pgTable("expenses", {
 
 export const insertExpenseSchema = createInsertSchema(expenses).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -539,6 +548,7 @@ export const recurringExpenses = pgTable("recurring_expenses", {
 
 export const insertRecurringExpenseSchema = createInsertSchema(recurringExpenses).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -582,6 +592,7 @@ export const recurringInvoices = pgTable("recurring_invoices", {
 
 export const insertRecurringInvoiceSchema = createInsertSchema(recurringInvoices).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -612,6 +623,7 @@ export const recurringInvoiceItems = pgTable("recurring_invoice_items", {
 
 export const insertRecurringInvoiceItemSchema = createInsertSchema(recurringInvoiceItems).omit({
   id: true,
+  tenantId: true,
 });
 
 export type InsertRecurringInvoiceItem = z.infer<typeof insertRecurringInvoiceItemSchema>;
@@ -657,6 +669,7 @@ export const integrations = pgTable("integrations", {
 
 export const insertIntegrationSchema = createInsertSchema(integrations).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -693,6 +706,7 @@ export const integrationEvents = pgTable("integration_events", {
 
 export const insertIntegrationEventSchema = createInsertSchema(integrationEvents).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -761,6 +775,7 @@ export const deliveryNotes = pgTable("delivery_notes", {
 
 export const insertDeliveryNoteSchema = createInsertSchema(deliveryNotes).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
@@ -790,6 +805,7 @@ export const deliveryNoteItems = pgTable("delivery_note_items", {
 
 export const insertDeliveryNoteItemSchema = createInsertSchema(deliveryNoteItems).omit({
   id: true,
+  tenantId: true,
 });
 
 export type InsertDeliveryNoteItem = z.infer<typeof insertDeliveryNoteItemSchema>;
@@ -812,6 +828,7 @@ export const deliveryProofs = pgTable("delivery_proofs", {
 
 export const insertDeliveryProofSchema = createInsertSchema(deliveryProofs).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -835,6 +852,7 @@ export const deliveryEvents = pgTable("delivery_events", {
 
 export const insertDeliveryEventSchema = createInsertSchema(deliveryEvents).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -855,6 +873,7 @@ export const deliveryQrCodes = pgTable("delivery_qr_codes", {
 
 export const insertDeliveryQrCodeSchema = createInsertSchema(deliveryQrCodes).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -882,6 +901,7 @@ export const userPreferences = pgTable("user_preferences", {
 
 export const insertUserPreferenceSchema = createInsertSchema(userPreferences).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -921,6 +941,7 @@ export const savedViews = pgTable("saved_views", {
 
 export const insertSavedViewSchema = createInsertSchema(savedViews).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -945,6 +966,7 @@ export const smartFilters = pgTable("smart_filters", {
 
 export const insertSmartFilterSchema = createInsertSchema(smartFilters).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -964,6 +986,7 @@ export const roleAssignments = pgTable("role_assignments", {
 
 export const insertRoleAssignmentSchema = createInsertSchema(roleAssignments).omit({
   id: true,
+  tenantId: true,
   assignedAt: true,
 });
 
@@ -1001,6 +1024,7 @@ export const auditLog = pgTable("audit_log", {
 
 export const insertAuditLogSchema = createInsertSchema(auditLog).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1036,6 +1060,7 @@ export const pdfDocuments = pgTable("pdf_documents", {
 
 export const insertPdfDocumentSchema = createInsertSchema(pdfDocuments).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1077,6 +1102,7 @@ export const documentSendLogs = pgTable("document_send_logs", {
 
 export const insertDocumentSendLogSchema = createInsertSchema(documentSendLogs).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1105,6 +1131,7 @@ export const companySettings = pgTable("company_settings", {
 
 export const insertCompanySettingsSchema = createInsertSchema(companySettings).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1152,6 +1179,7 @@ export const documentTemplates = pgTable("document_templates", {
 
 export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1197,6 +1225,7 @@ export const webhookSubscriptions = pgTable("webhook_subscriptions", {
 
 export const insertWebhookSubscriptionSchema = createInsertSchema(webhookSubscriptions).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1222,6 +1251,7 @@ export const webhookLogs = pgTable("webhook_logs", {
 
 export const insertWebhookLogSchema = createInsertSchema(webhookLogs).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1245,6 +1275,7 @@ export const shortLinks = pgTable("short_links", {
 
 export const insertShortLinkSchema = createInsertSchema(shortLinks).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   accessCount: true,
 });
@@ -1289,6 +1320,7 @@ export const paymentLinks = pgTable("payment_links", {
 
 export const insertPaymentLinkSchema = createInsertSchema(paymentLinks).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1354,6 +1386,7 @@ export const documentSignatures = pgTable("document_signatures", {
 
 export const insertDocumentSignatureSchema = createInsertSchema(documentSignatures).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1393,6 +1426,7 @@ export const paymentReminderRules = pgTable("payment_reminder_rules", {
 
 export const insertPaymentReminderRuleSchema = createInsertSchema(paymentReminderRules).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1418,6 +1452,7 @@ export const paymentReminderLogs = pgTable("payment_reminder_logs", {
 
 export const insertPaymentReminderLogSchema = createInsertSchema(paymentReminderLogs).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1451,6 +1486,7 @@ export const clientPortalUsers = pgTable("client_portal_users", {
 
 export const insertClientPortalUserSchema = createInsertSchema(clientPortalUsers).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1473,6 +1509,7 @@ export const clientPortalSessions = pgTable("client_portal_sessions", {
 
 export const insertClientPortalSessionSchema = createInsertSchema(clientPortalSessions).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1507,6 +1544,7 @@ export const projects = pgTable("projects", {
 
 export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1533,6 +1571,7 @@ export const timeEntries = pgTable("time_entries", {
 
 export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1596,6 +1635,7 @@ export const tenantTemplates = pgTable("tenant_templates", {
 
 export const insertTenantTemplateSchema = createInsertSchema(tenantTemplates).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1619,6 +1659,7 @@ export const tenantFeatureFlags = pgTable("tenant_feature_flags", {
 
 export const insertTenantFeatureFlagSchema = createInsertSchema(tenantFeatureFlags).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1669,6 +1710,7 @@ export const tenantSettings = pgTable("tenant_settings", {
 
 export const insertTenantSettingsSchema = createInsertSchema(tenantSettings).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1718,6 +1760,7 @@ export const billingEvents = pgTable("billing_events", {
 
 export const insertBillingEventSchema = createInsertSchema(billingEvents).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1754,6 +1797,7 @@ export const tenantUsageLogs = pgTable("tenant_usage_logs", {
 
 export const insertTenantUsageLogSchema = createInsertSchema(tenantUsageLogs).omit({
   id: true,
+  tenantId: true,
   recordedAt: true,
 });
 
@@ -1801,6 +1845,7 @@ export const tenantAuditLogs = pgTable("tenant_audit_logs", {
 
 export const insertTenantAuditLogSchema = createInsertSchema(tenantAuditLogs).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
 });
 
@@ -1827,6 +1872,7 @@ export const tenantRateLimits = pgTable("tenant_rate_limits", {
 
 export const insertTenantRateLimitSchema = createInsertSchema(tenantRateLimits).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1994,6 +2040,7 @@ export const platformInvoices = pgTable("platform_invoices", {
 
 export const insertPlatformInvoiceSchema = createInsertSchema(platformInvoices).omit({
   id: true,
+  tenantId: true,
   createdAt: true,
   updatedAt: true,
 });
