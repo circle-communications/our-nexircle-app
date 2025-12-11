@@ -5649,20 +5649,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       
+      // Get tenant info before deletion for audit log
+      const tenant = await storage.getTenant(id);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+      
       const success = await storage.deleteTenant(id);
       
       if (!success) {
-        return res.status(404).json({ error: "Tenant not found" });
+        return res.status(500).json({ error: "Failed to delete tenant" });
       }
 
-      // Log the action
+      // Log the action with null tenantId since tenant is now deleted
       await storage.createPlatformAuditLog({
         adminUserId: req.user!.userId,
         action: "tenant_deleted",
         resourceType: "tenant",
         resourceId: id,
-        tenantId: id,
-        description: "Tenant permanently deleted",
+        tenantId: null,
+        description: `Tenant "${tenant.name}" (${tenant.subdomain}) permanently deleted`,
         ipAddress: req.ip,
         userAgent: req.get("user-agent"),
       });
