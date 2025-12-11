@@ -160,7 +160,7 @@ export async function getActiveWhatsAppIntegration(storage: any): Promise<Integr
 export function generateInvoiceReminderWhatsApp(
   invoice: { invoiceNumber: string; dueDate: Date | string; total: number; currency: string },
   client: { name: string; phone?: string },
-  companyName: string = "SmartInvoice"
+  companyName: string = "Nexircle"
 ): string {
   const dueDate = new Date(invoice.dueDate).toLocaleDateString();
   const currencySymbols: Record<string, string> = {

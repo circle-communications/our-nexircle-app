@@ -1,6 +1,6 @@
 {
-  "name": "SmartInvoice - Invoicing & Business Management",
-  "short_name": "SmartInvoice",
+  "name": "Nexircle - Invoicing & Business Management",
+  "short_name": "Nexircle",
   "description": "Complete invoicing and business management platform for managing clients, invoices, estimates, payments, and more",
   "start_url": "/",
   "display": "standalone",

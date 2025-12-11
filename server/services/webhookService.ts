@@ -70,7 +70,7 @@ export class WebhookService {
           "Content-Type": "application/json",
           "X-Webhook-Signature": signature,
           "X-Webhook-Event": eventType,
-          "User-Agent": "SmartInvoice-Webhooks/1.0",
+          "User-Agent": "Nexircle-Webhooks/1.0",
         },
         body: payloadString,
         signal: AbortSignal.timeout(10000), // 10 second timeout

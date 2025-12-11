@@ -173,7 +173,7 @@ export function generateInvoiceEmailTemplate(
   let bodyText = "";
 
   if (type === "created") {
-    subject = `Invoice ${invoice.invoiceNumber} from SmartInvoice`;
+    subject = `Invoice ${invoice.invoiceNumber} from Nexircle`;
     headerText = "New Invoice";
     bodyText = `We've sent you a new invoice. Please review the details below.`;
   } else if (type === "reminder") {
@@ -248,7 +248,7 @@ export function generateInvoiceEmailTemplate(
           ${invoice.notes ? `<p style="margin-top: 30px; padding: 15px; background-color: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px;"><strong>Note:</strong> ${invoice.notes}</p>` : ''}
         </div>
         <div class="footer">
-          <p>SmartInvoice - Professional Invoicing System</p>
+          <p>Nexircle - Professional Invoicing System</p>
           <p>If you have any questions, please contact us.</p>
         </div>
       </div>
@@ -273,7 +273,7 @@ View your invoice: ${invoiceUrl}
 
 ${invoice.notes ? `Note: ${invoice.notes}` : ''}
 
-SmartInvoice - Professional Invoicing System
+Nexircle - Professional Invoicing System
   `;
 
   return { subject, html, text };
@@ -288,7 +288,7 @@ export function generateEstimateEmailTemplate(
     : "http://localhost:5000";
   
   const estimateUrl = `${baseUrl}/estimates/${estimate.id}`;
-  const subject = `Estimate ${estimate.estimateNumber} from SmartInvoice`;
+  const subject = `Estimate ${estimate.estimateNumber} from Nexircle`;
 
   const html = `
     <!DOCTYPE html>
@@ -352,7 +352,7 @@ export function generateEstimateEmailTemplate(
           ${estimate.notes ? `<p style="margin-top: 30px; padding: 15px; background-color: #d1fae5; border-left: 4px solid #10b981; border-radius: 4px;"><strong>Note:</strong> ${estimate.notes}</p>` : ''}
         </div>
         <div class="footer">
-          <p>SmartInvoice - Professional Invoicing System</p>
+          <p>Nexircle - Professional Invoicing System</p>
           <p>If you have any questions, please contact us.</p>
         </div>
       </div>
@@ -377,7 +377,7 @@ View your estimate: ${estimateUrl}
 
 ${estimate.notes ? `Note: ${estimate.notes}` : ''}
 
-SmartInvoice - Professional Invoicing System
+Nexircle - Professional Invoicing System
   `;
 
   return { subject, html, text };

@@ -217,7 +217,7 @@ export class TrialMonitorService {
               <strong>Your ${data.companyName} trial expires in ${data.daysRemaining} days</strong>
             </div>
             
-            <p>We hope you've been enjoying SmartInvoice! Your ${data.daysRemaining}-day trial is coming to an end.</p>
+            <p>We hope you've been enjoying Nexircle! Your ${data.daysRemaining}-day trial is coming to an end.</p>
             
             <p>To continue using all the features you love, please upgrade to a paid plan.</p>
             
@@ -228,10 +228,10 @@ export class TrialMonitorService {
             <p>If you have any questions about our plans or need help choosing the right one for your business, we're here to assist!</p>
             
             <p>Best regards,<br>
-            <strong>The SmartInvoice Team</strong></p>
+            <strong>The Nexircle Team</strong></p>
           </div>
           <div class="footer">
-            <p>© ${new Date().getFullYear()} SmartInvoice. All rights reserved.</p>
+            <p>© ${new Date().getFullYear()} Nexircle. All rights reserved.</p>
           </div>
         </div>
       </body>
@@ -273,7 +273,7 @@ export class TrialMonitorService {
               Your account has been temporarily suspended
             </div>
             
-            <p>We hope you enjoyed exploring SmartInvoice! Your trial has now concluded and your account has been suspended.</p>
+            <p>We hope you enjoyed exploring Nexircle! Your trial has now concluded and your account has been suspended.</p>
             
             <p><strong>To reactivate your account and continue where you left off:</strong></p>
             <ul>
@@ -289,10 +289,10 @@ export class TrialMonitorService {
             <p>Need help or have questions? Our support team is ready to assist you!</p>
             
             <p>Best regards,<br>
-            <strong>The SmartInvoice Team</strong></p>
+            <strong>The Nexircle Team</strong></p>
           </div>
           <div class="footer">
-            <p>© ${new Date().getFullYear()} SmartInvoice. All rights reserved.</p>
+            <p>© ${new Date().getFullYear()} Nexircle. All rights reserved.</p>
           </div>
         </div>
       </body>

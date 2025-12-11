@@ -14,7 +14,7 @@ self.addEventListener('push', (event) => {
   console.log('Push notification received:', event);
   
   const data = event.data ? event.data.json() : {};
-  const title = data.title || 'SmartInvoice Delivery Update';
+  const title = data.title || 'Nexircle Delivery Update';
   const options = {
     body: data.body || 'Your delivery status has been updated',
     icon: '/icon-192x192.png',

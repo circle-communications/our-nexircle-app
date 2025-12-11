@@ -1,9 +1,9 @@
-# SmartInvoice Design Guidelines
+# Nexircle Design Guidelines
 
 ## Design Approach: Modern SaaS Productivity System
 
 **Selected Framework**: Material Design principles combined with modern SaaS patterns from Linear, Stripe, and Notion
-**Rationale**: SmartInvoice is a utility-focused business application requiring clarity, professionalism, and efficient data handling. Material Design provides excellent patterns for data-dense interfaces while maintaining visual hierarchy and usability.
+**Rationale**: Nexircle is a utility-focused business application requiring clarity, professionalism, and efficient data handling. Material Design provides excellent patterns for data-dense interfaces while maintaining visual hierarchy and usability.
 
 ---
 

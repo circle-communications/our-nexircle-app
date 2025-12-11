@@ -135,7 +135,7 @@ export default function Onboarding() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
       toast({
-        title: "Welcome to SmartInvoice!",
+        title: "Welcome to Nexircle!",
         description: "Your company information has been saved.",
       });
       // Small delay to ensure cache is updated before redirect
@@ -202,7 +202,7 @@ export default function Onboarding() {
               <Building2 className="h-6 w-6 text-primary" />
             </div>
           </div>
-          <CardTitle className="text-2xl">Welcome to SmartInvoice</CardTitle>
+          <CardTitle className="text-2xl">Welcome to Nexircle</CardTitle>
           <CardDescription>
             Let's set up your company information to get started
           </CardDescription>

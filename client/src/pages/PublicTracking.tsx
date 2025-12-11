@@ -198,7 +198,7 @@ export default function PublicTracking() {
         {/* Footer */}
         <div className="text-center text-sm text-muted-foreground pt-8">
           <p>Need help? Contact customer support</p>
-          <p className="mt-1">Powered by SmartInvoice</p>
+          <p className="mt-1">Powered by Nexircle</p>
         </div>
       </div>
     </div>

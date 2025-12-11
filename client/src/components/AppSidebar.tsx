@@ -78,7 +78,7 @@ export default function AppSidebar() {
             <FileText className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">SmartInvoice</h2>
+            <h2 className="text-lg font-semibold">Nexircle</h2>
             <p className="text-xs text-muted-foreground">Pro Plan</p>
           </div>
         </div>

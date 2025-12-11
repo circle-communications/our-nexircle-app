@@ -201,11 +201,11 @@ export function createInvitationEmailTemplate(options: {
     <body>
       <div class="header">
         <h1 style="margin: 0;">You're Invited!</h1>
-        <p style="margin: 10px 0 0;">Join ${options.companyName} on SmartInvoice</p>
+        <p style="margin: 10px 0 0;">Join ${options.companyName} on Nexircle</p>
       </div>
       <div class="content">
         <p>Hi ${options.inviteeName},</p>
-        <p>${options.inviterName} has invited you to join <strong>${options.companyName}</strong> on SmartInvoice.</p>
+        <p>${options.inviterName} has invited you to join <strong>${options.companyName}</strong> on Nexircle.</p>
         <p>You've been assigned the role: <span class="role-badge">${options.role.charAt(0).toUpperCase() + options.role.slice(1)}</span></p>
         <p>Click the button below to accept your invitation and create your account:</p>
         <div style="text-align: center;">
@@ -216,7 +216,7 @@ export function createInvitationEmailTemplate(options: {
         </p>
       </div>
       <div class="footer">
-        <p>Powered by SmartInvoice</p>
+        <p>Powered by Nexircle</p>
         <p style="margin: 5px 0 0; font-size: 12px;">
           If the button doesn't work, copy and paste this link into your browser:<br>
           <a href="${options.invitationLink}" style="color: #667eea;">${options.invitationLink}</a>
@@ -258,7 +258,7 @@ export function createWelcomeEmailTemplate(data: {
     <body>
       <div class="container">
         <div class="header">
-          <h1 style="margin: 0;">Welcome to SmartInvoice! 🎉</h1>
+          <h1 style="margin: 0;">Welcome to Nexircle! 🎉</h1>
         </div>
         <div class="content">
           <p>Hi ${data.adminName},</p>
@@ -298,11 +298,11 @@ export function createWelcomeEmailTemplate(data: {
           <p>If you have any questions or need assistance, our support team is here to help.</p>
           
           <p>Best regards,<br>
-          <strong>The SmartInvoice Team</strong></p>
+          <strong>The Nexircle Team</strong></p>
         </div>
         <div class="footer">
           <p>This email was sent to ${data.adminName} for ${data.companyName}</p>
-          <p>© ${new Date().getFullYear()} SmartInvoice. All rights reserved.</p>
+          <p>© ${new Date().getFullYear()} Nexircle. All rights reserved.</p>
         </div>
       </div>
     </body>
@@ -349,7 +349,7 @@ export async function sendWelcomeEmail(
 
     const result = await emailService.send({
       to: data.adminEmail,
-      subject: `Welcome to SmartInvoice - Your ${data.trialDays || 15}-Day Trial Starts Now!`,
+      subject: `Welcome to Nexircle - Your ${data.trialDays || 15}-Day Trial Starts Now!`,
       html,
     });
 
@@ -407,7 +407,7 @@ export async function sendInvitationEmail(
 
     return await emailService.send({
       to: invitation.email,
-      subject: `You're invited to join ${options.companyName} on SmartInvoice`,
+      subject: `You're invited to join ${options.companyName} on Nexircle`,
       html,
     });
   } catch (error) {

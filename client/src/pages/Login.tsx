@@ -39,7 +39,7 @@ export default function Login() {
       await login(formData.email, formData.password);
       toast({
         title: "Login successful",
-        description: "Welcome back to SmartInvoice!",
+        description: "Welcome back to Nexircle!",
       });
     } catch (error: any) {
       console.error("Login error:", error);
@@ -60,7 +60,7 @@ export default function Login() {
           <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary text-primary-foreground">
             <FileText className="w-7 h-7" />
           </div>
-          <h1 className="text-3xl font-bold">SmartInvoice</h1>
+          <h1 className="text-3xl font-bold">Nexircle</h1>
         </div>
 
         <Card>

@@ -1,7 +1,7 @@
-# SmartInvoice - Multi-Tenant SaaS Invoicing Platform
+# Nexircle - Multi-Tenant SaaS Invoicing Platform
 
 ## Overview
-SmartInvoice is a comprehensive multi-tenant SaaS invoicing and business management platform designed for complete tenant isolation using Row-Level Security (RLS). It offers a fully isolated super admin control panel with dual-channel authentication, encompassing enquiry/lead management, platform-wide billing, tenant usage monitoring, subscription plan management, audit logging, and automated tenant provisioning with trial period tracking. The platform provides end-to-end functionality for managing clients, invoices, estimates, payments, expenses, delivery notes, and recurring billing, aiming to capture the market for efficient, scalable business invoicing solutions.
+Nexircle is a comprehensive multi-tenant SaaS invoicing and business management platform designed for complete tenant isolation using Row-Level Security (RLS). It offers a fully isolated super admin control panel with dual-channel authentication, encompassing enquiry/lead management, platform-wide billing, tenant usage monitoring, subscription plan management, audit logging, and automated tenant provisioning with trial period tracking. The platform provides end-to-end functionality for managing clients, invoices, estimates, payments, expenses, delivery notes, and recurring billing, aiming to capture the market for efficient, scalable business invoicing solutions.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.

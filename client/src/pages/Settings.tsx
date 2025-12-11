@@ -2738,7 +2738,7 @@ export default function Settings() {
                 <AccordionTrigger className="text-left">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">Step 3</Badge>
-                    <span>Add Credentials to SmartInvoice</span>
+                    <span>Add Credentials to Nexircle</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">
@@ -2767,7 +2767,7 @@ export default function Settings() {
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">
                   <ol className="list-decimal list-inside space-y-2 text-sm">
-                    <li>Create a test invoice in SmartInvoice</li>
+                    <li>Create a test invoice in Nexircle</li>
                     <li>Click on the invoice to view details</li>
                     <li>Click <strong>"Generate Payment Link"</strong></li>
                     <li>Select <strong>Stripe</strong> as the provider</li>
@@ -2879,7 +2879,7 @@ export default function Settings() {
                 <AccordionContent className="space-y-3 pt-3">
                   <ol className="list-decimal list-inside space-y-2 text-sm">
                     <li>Under <strong>"REST API apps"</strong>, click <strong>"Create App"</strong></li>
-                    <li>Enter an app name (e.g., "SmartInvoice Integration")</li>
+                    <li>Enter an app name (e.g., "Nexircle Integration")</li>
                     <li>Select your business account as the merchant</li>
                     <li>Click <strong>"Create App"</strong></li>
                     <li>You'll see your <strong>Client ID</strong> and <strong>Secret</strong></li>
@@ -2907,7 +2907,7 @@ export default function Settings() {
                 <AccordionTrigger className="text-left">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">Step 4</Badge>
-                    <span>Add Credentials to SmartInvoice</span>
+                    <span>Add Credentials to Nexircle</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">
@@ -2938,7 +2938,7 @@ export default function Settings() {
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">
                   <ol className="list-decimal list-inside space-y-2 text-sm">
-                    <li>Create a test invoice in SmartInvoice</li>
+                    <li>Create a test invoice in Nexircle</li>
                     <li>Click on the invoice to view details</li>
                     <li>Click <strong>"Generate Payment Link"</strong></li>
                     <li>Select <strong>PayPal</strong> as the provider</li>
@@ -3041,7 +3041,7 @@ export default function Settings() {
                     <li>Log in to <a href="https://app.sendgrid.com" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">SendGrid Dashboard <ExternalLink className="w-3 h-3" /></a></li>
                     <li>Navigate to <strong>"Settings"</strong> → <strong>"API Keys"</strong></li>
                     <li>Click <strong>"Create API Key"</strong></li>
-                    <li>Enter a name (e.g., "SmartInvoice")</li>
+                    <li>Enter a name (e.g., "Nexircle")</li>
                     <li>Select <strong>"Full Access"</strong> or <strong>"Restricted Access"</strong></li>
                     <li>If using Restricted Access, ensure <strong>"Mail Send"</strong> permission is enabled</li>
                     <li>Click <strong>"Create & View"</strong></li>
@@ -3083,7 +3083,7 @@ export default function Settings() {
                 <AccordionTrigger className="text-left">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">Step 4</Badge>
-                    <span>Add Credentials to SmartInvoice</span>
+                    <span>Add Credentials to Nexircle</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">
@@ -3114,7 +3114,7 @@ export default function Settings() {
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">
                   <ol className="list-decimal list-inside space-y-2 text-sm">
-                    <li>Create a test invoice in SmartInvoice</li>
+                    <li>Create a test invoice in Nexircle</li>
                     <li>Add a client with a valid email address</li>
                     <li>Open the invoice details page</li>
                     <li>Click <strong>"Send Email"</strong></li>
@@ -3273,7 +3273,7 @@ export default function Settings() {
                 <AccordionTrigger className="text-left">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">Step 5</Badge>
-                    <span>Add Credentials to SmartInvoice</span>
+                    <span>Add Credentials to Nexircle</span>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="space-y-3 pt-3">

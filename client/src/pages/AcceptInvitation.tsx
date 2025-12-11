@@ -63,7 +63,7 @@ export default function AcceptInvitation() {
     },
     onSuccess: () => {
       toast({
-        title: "Welcome to SmartInvoice!",
+        title: "Welcome to Nexircle!",
         description: "Your account has been created successfully. You can now log in.",
       });
       // Redirect to login page after 2 seconds
@@ -207,7 +207,7 @@ export default function AcceptInvitation() {
                 </div>
                 <div>
                   <CardTitle>Account Created!</CardTitle>
-                  <CardDescription>Welcome to SmartInvoice</CardDescription>
+                  <CardDescription>Welcome to Nexircle</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -232,7 +232,7 @@ export default function AcceptInvitation() {
           <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary text-primary-foreground">
             <FileText className="w-7 h-7" />
           </div>
-          <h1 className="text-3xl font-bold">SmartInvoice</h1>
+          <h1 className="text-3xl font-bold">Nexircle</h1>
         </div>
 
         <Card>
