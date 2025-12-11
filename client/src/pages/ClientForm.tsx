@@ -65,17 +65,13 @@ export default function ClientForm() {
         const response = await apiRequest("PUT", `/api/clients/${params.id}`, data);
         return response.json();
       } else {
-        const response = await fetch("/api/clients", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (!response.ok) throw new Error("Failed to create client");
+        const response = await apiRequest("POST", "/api/clients", data);
         return response.json();
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/clients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/clients/paginated"] });
       toast({
         title: isEditing ? "Client updated" : "Client created",
         description: `Client has been ${isEditing ? "updated" : "added"} successfully.`,

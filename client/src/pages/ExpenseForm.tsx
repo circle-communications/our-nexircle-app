@@ -60,12 +60,7 @@ export default function ExpenseForm() {
         const response = await apiRequest("PUT", `/api/expenses/${expenseId}`, data);
         return response.json();
       } else {
-        const response = await fetch("/api/expenses", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (!response.ok) throw new Error("Failed to create expense");
+        const response = await apiRequest("POST", "/api/expenses", data);
         return response.json();
       }
     },

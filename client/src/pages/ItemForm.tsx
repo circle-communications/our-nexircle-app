@@ -60,12 +60,7 @@ export default function ItemForm() {
         const response = await apiRequest("PUT", `/api/items/${params.id}`, data);
         return response.json();
       } else {
-        const response = await fetch("/api/items", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        if (!response.ok) throw new Error("Failed to create item");
+        const response = await apiRequest("POST", "/api/items", data);
         return response.json();
       }
     },

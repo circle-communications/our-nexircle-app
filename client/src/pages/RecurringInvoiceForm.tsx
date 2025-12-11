@@ -169,11 +169,7 @@ export default function RecurringInvoiceForm() {
         const response = await apiRequest("PUT", `/api/recurring-invoices/${recurringInvoiceId}`, data);
         return response.json();
       } else {
-        const response = await fetch("/api/recurring-invoices", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
+        const response = await apiRequest("POST", "/api/recurring-invoices", data);
         if (!response.ok) {
           const error = await response.json();
           throw new Error(error.error || "Failed to create recurring invoice");

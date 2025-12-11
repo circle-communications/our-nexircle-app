@@ -166,11 +166,7 @@ export default function InvoiceForm() {
         const response = await apiRequest("PUT", `/api/invoices/${invoiceId}`, data);
         return response.json();
       } else {
-        const response = await fetch("/api/invoices", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
+        const response = await apiRequest("POST", "/api/invoices", data);
         if (!response.ok) {
           const error = await response.json();
           throw new Error(error.error || "Failed to create invoice");
