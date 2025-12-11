@@ -37,6 +37,17 @@ interface SignupData {
   company?: string;
 }
 
+// Helper to generate subdomain from company name
+function generateSubdomain(companyName: string): string {
+  return companyName
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '') // Remove special chars
+    .replace(/\s+/g, '-') // Replace spaces with hyphens
+    .replace(/-+/g, '-') // Replace multiple hyphens with single
+    .substring(0, 63) // Max subdomain length
+    || 'tenant'; // Fallback
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -97,7 +108,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Signup mutation
   const signupMutation = useMutation({
     mutationFn: async (data: SignupData) => {
-      const response = await apiRequest('POST', '/api/tenants/signup', data);
+      // Map frontend field names to backend expected field names
+      const companyName = data.company || `${data.name}'s Company`;
+      const payload = {
+        companyName,
+        subdomain: generateSubdomain(companyName),
+        adminName: data.name,
+        adminEmail: data.email,
+        adminUsername: data.username,
+        adminPassword: data.password,
+      };
+      const response = await apiRequest('POST', '/api/tenants/signup', payload);
       return response;
     },
     onSuccess: async () => {
