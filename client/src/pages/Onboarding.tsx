@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Loader2 } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -69,6 +70,10 @@ export default function Onboarding() {
   const { toast } = useToast();
   const [step, setStep] = useState(1);
 
+  const { data: companySettings, isLoading: isLoadingSettings } = useQuery<any>({
+    queryKey: ["/api/company-settings"],
+  });
+
   const form = useForm<OnboardingFormData>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
@@ -84,6 +89,31 @@ export default function Onboarding() {
       zipCode: "",
     },
   });
+
+  useEffect(() => {
+    if (companySettings && companySettings.name && companySettings.name !== "My Company") {
+      form.reset({
+        companyName: companySettings.name || "",
+        country: companySettings.country || "USA",
+        currency: companySettings.currency || "USD",
+        taxId: companySettings.taxId || "",
+        email: companySettings.email || "",
+        phone: companySettings.phone || "",
+        address: companySettings.address || "",
+        city: companySettings.city || "",
+        state: companySettings.state || "",
+        zipCode: companySettings.zipCode || "",
+      });
+    }
+  }, [companySettings, form]);
+
+  const handleSkip = () => {
+    toast({
+      title: "Skipped for now",
+      description: "You can update your company settings later from the Settings page.",
+    });
+    window.location.href = "/";
+  };
 
   const onboardingMutation = useMutation({
     mutationFn: async (data: OnboardingFormData) => {
@@ -106,7 +136,7 @@ export default function Onboarding() {
         title: "Welcome to SmartInvoice!",
         description: "Your company information has been saved.",
       });
-      setLocation("/");
+      window.location.href = "/";
     },
     onError: () => {
       toast({
@@ -131,6 +161,17 @@ export default function Onboarding() {
   const handleBack = () => {
     setStep(1);
   };
+
+  if (isLoadingSettings) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
@@ -273,7 +314,15 @@ export default function Onboarding() {
                     )}
                   />
 
-                  <div className="flex justify-end gap-3 mt-6">
+                  <div className="flex justify-between items-center gap-3 mt-6">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={handleSkip}
+                      data-testid="button-skip"
+                    >
+                      Skip for now
+                    </Button>
                     <Button
                       type="button"
                       onClick={handleNext}
