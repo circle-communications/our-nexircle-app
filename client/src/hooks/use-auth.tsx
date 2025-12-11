@@ -136,10 +136,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: async () => {
       // Clear all cached queries to ensure fresh data with new tenant
       queryClient.clear();
+      // Small delay to ensure cookie is properly set by browser
+      await new Promise(resolve => setTimeout(resolve, 100));
       // Wait for the user query to refetch before redirecting
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
-      await refetch();
-      setLocation('/');
+      const result = await refetch();
+      // Only redirect if we successfully got user data
+      if (result.data) {
+        setLocation('/');
+      }
     },
   });
 
