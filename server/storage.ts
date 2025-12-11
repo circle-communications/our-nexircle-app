@@ -382,6 +382,7 @@ export interface IStorage {
   // Enquiries/Leads Management
   getAllEnquiries(): Promise<schema.Enquiry[]>;
   getEnquiry(id: string): Promise<schema.Enquiry | undefined>;
+  getEnquiryByConvertedTenantId(tenantId: string): Promise<schema.Enquiry | undefined>;
   createEnquiry(enquiry: schema.InsertEnquiry): Promise<schema.Enquiry>;
   updateEnquiry(id: string, enquiry: Partial<schema.InsertEnquiry>): Promise<schema.Enquiry | undefined>;
   deleteEnquiry(id: string): Promise<boolean>;
@@ -4004,6 +4005,13 @@ export class DatabaseStorage implements IStorage {
   async getEnquiry(id: string): Promise<schema.Enquiry | undefined> {
     const result = await db.select().from(schema.enquiries)
       .where(eq(schema.enquiries.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async getEnquiryByConvertedTenantId(tenantId: string): Promise<schema.Enquiry | undefined> {
+    const result = await db.select().from(schema.enquiries)
+      .where(eq(schema.enquiries.convertedToTenantId, tenantId))
       .limit(1);
     return result[0];
   }

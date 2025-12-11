@@ -82,9 +82,28 @@ interface TenantUsage {
   activeUsers: number;
 }
 
+interface Enquiry {
+  id: string;
+  companyName: string;
+  contactName: string;
+  email: string;
+  phone: string | null;
+  website: string | null;
+  industry: string | null;
+  companySize: string | null;
+  country: string | null;
+  status: string;
+  source: string | null;
+  expectedRevenue: string | null;
+  notes: string | null;
+  convertedAt: string | null;
+  createdAt: string;
+}
+
 interface TenantDetails {
   tenant: Tenant;
   usage: TenantUsage;
+  enquiry?: Enquiry | null;
 }
 
 export default function TenantsManagement() {
@@ -450,6 +469,80 @@ export default function TenantsManagement() {
                   </div>
                 </div>
               </div>
+
+              {tenantDetails?.enquiry && (
+                <div className="border-t pt-4">
+                  <h4 className="font-semibold mb-3">Original Enquiry Details</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-muted-foreground">Contact Name</Label>
+                      <div className="font-medium mt-1">{tenantDetails.enquiry.contactName}</div>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground">Email</Label>
+                      <div className="font-medium mt-1">{tenantDetails.enquiry.email}</div>
+                    </div>
+                    {tenantDetails.enquiry.phone && (
+                      <div>
+                        <Label className="text-muted-foreground">Phone</Label>
+                        <div className="font-medium mt-1">{tenantDetails.enquiry.phone}</div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.website && (
+                      <div>
+                        <Label className="text-muted-foreground">Website</Label>
+                        <div className="font-medium mt-1">{tenantDetails.enquiry.website}</div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.industry && (
+                      <div>
+                        <Label className="text-muted-foreground">Industry</Label>
+                        <div className="font-medium mt-1">{tenantDetails.enquiry.industry}</div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.companySize && (
+                      <div>
+                        <Label className="text-muted-foreground">Company Size</Label>
+                        <div className="font-medium mt-1">{tenantDetails.enquiry.companySize}</div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.country && (
+                      <div>
+                        <Label className="text-muted-foreground">Country</Label>
+                        <div className="font-medium mt-1">{tenantDetails.enquiry.country}</div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.source && (
+                      <div>
+                        <Label className="text-muted-foreground">Lead Source</Label>
+                        <div className="font-medium mt-1 capitalize">{tenantDetails.enquiry.source}</div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.expectedRevenue && (
+                      <div>
+                        <Label className="text-muted-foreground">Expected Revenue</Label>
+                        <div className="font-medium mt-1">
+                          ${safeParseNumber(tenantDetails.enquiry.expectedRevenue).toLocaleString()}
+                        </div>
+                      </div>
+                    )}
+                    {tenantDetails.enquiry.convertedAt && (
+                      <div>
+                        <Label className="text-muted-foreground">Converted</Label>
+                        <div className="font-medium mt-1">
+                          {formatDistanceToNow(new Date(tenantDetails.enquiry.convertedAt), { addSuffix: true })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {tenantDetails.enquiry.notes && (
+                    <div className="mt-4">
+                      <Label className="text-muted-foreground">Notes</Label>
+                      <div className="font-medium mt-1 text-sm">{tenantDetails.enquiry.notes}</div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </DialogContent>

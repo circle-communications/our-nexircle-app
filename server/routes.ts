@@ -5665,7 +5665,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get usage stats for this tenant
       const usage = await storage.getTenantUsageStats(id);
       
-      res.json({ tenant, usage });
+      // Get enquiry that was converted to this tenant (if any)
+      const enquiry = await storage.getEnquiryByConvertedTenantId(id);
+      
+      res.json({ tenant, usage, enquiry });
     } catch (error) {
       console.error("Error fetching tenant:", error);
       res.status(500).json({ error: "Failed to fetch tenant" });
