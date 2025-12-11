@@ -8,7 +8,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2 } from "lucide-react";
+import { Loader2, LogOut } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Card,
   CardContent,
@@ -68,6 +69,7 @@ const countries = [
 export default function Onboarding() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const { logout } = useAuth();
   const [step, setStep] = useState(1);
 
   const { data: companySettings, isLoading: isLoadingSettings } = useQuery<any>({
@@ -173,10 +175,25 @@ export default function Onboarding() {
     );
   }
 
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = '/login';
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       <Card className="w-full max-w-2xl">
-        <CardHeader className="text-center">
+        <CardHeader className="text-center relative">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleLogout}
+            className="absolute right-4 top-4 text-muted-foreground"
+            data-testid="button-logout"
+          >
+            <LogOut className="h-4 w-4 mr-1" />
+            Logout
+          </Button>
           <div className="flex justify-center mb-4">
             <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
               <Building2 className="h-6 w-6 text-primary" />
