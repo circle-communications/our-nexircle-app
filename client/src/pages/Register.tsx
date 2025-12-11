@@ -2,12 +2,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FileText, Loader2, CheckCircle2 } from "lucide-react";
+import { FileText, Loader2, CheckCircle2, AlertCircle, Check } from "lucide-react";
 import { Link, useLocation } from "wouter";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
+
+interface FieldValidation {
+  isChecking: boolean;
+  isValid: boolean | null;
+  error: string | null;
+  suggestions?: string[];
+}
 
 export default function Register() {
   const { toast } = useToast();
@@ -23,22 +30,152 @@ export default function Register() {
   });
   const [isLoading, setIsLoading] = useState(false);
 
-  // Check if Google OAuth is enabled
+  const latestUsernameRef = useRef<string>("");
+  const latestEmailRef = useRef<string>("");
+
+  const [usernameValidation, setUsernameValidation] = useState<FieldValidation>({
+    isChecking: false,
+    isValid: null,
+    error: null,
+    suggestions: [],
+  });
+
+  const [emailValidation, setEmailValidation] = useState<FieldValidation>({
+    isChecking: false,
+    isValid: null,
+    error: null,
+  });
+
   const { data: googleOAuthStatus } = useQuery<{ enabled: boolean }>({
     queryKey: ["/api/auth/google/status"],
   });
 
-  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
       setLocation('/');
     }
   }, [isAuthenticated, authLoading, setLocation]);
 
+  const checkUsername = useCallback(async (username: string) => {
+    latestUsernameRef.current = username;
+
+    if (!username || username.length < 3) {
+      setUsernameValidation({
+        isChecking: false,
+        isValid: false,
+        error: username.length > 0 ? "Username must be at least 3 characters" : null,
+        suggestions: [],
+      });
+      return;
+    }
+
+    setUsernameValidation(prev => ({ ...prev, isChecking: true }));
+
+    try {
+      const response = await fetch(`/api/tenants/check-username/${encodeURIComponent(username)}`);
+      const data = await response.json();
+
+      if (latestUsernameRef.current !== username) return;
+
+      setUsernameValidation({
+        isChecking: false,
+        isValid: data.available,
+        error: data.error,
+        suggestions: data.suggestions || [],
+      });
+    } catch {
+      if (latestUsernameRef.current !== username) return;
+
+      setUsernameValidation({
+        isChecking: false,
+        isValid: null,
+        error: "Failed to check username",
+        suggestions: [],
+      });
+    }
+  }, []);
+
+  const checkEmail = useCallback(async (email: string) => {
+    latestEmailRef.current = email;
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(email)) {
+      setEmailValidation({
+        isChecking: false,
+        isValid: false,
+        error: email.length > 0 ? "Please enter a valid email address" : null,
+      });
+      return;
+    }
+
+    setEmailValidation(prev => ({ ...prev, isChecking: true }));
+
+    try {
+      const response = await fetch(`/api/tenants/check-email/${encodeURIComponent(email)}`);
+      const data = await response.json();
+
+      if (latestEmailRef.current !== email) return;
+
+      setEmailValidation({
+        isChecking: false,
+        isValid: data.available,
+        error: data.error,
+      });
+    } catch {
+      if (latestEmailRef.current !== email) return;
+
+      setEmailValidation({
+        isChecking: false,
+        isValid: null,
+        error: "Failed to check email",
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!formData.username) {
+      setUsernameValidation({ isChecking: false, isValid: null, error: null, suggestions: [] });
+      return;
+    }
+    
+    const timeoutId = setTimeout(() => {
+      checkUsername(formData.username);
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [formData.username, checkUsername]);
+
+  useEffect(() => {
+    if (!formData.email) {
+      setEmailValidation({ isChecking: false, isValid: null, error: null });
+      return;
+    }
+    
+    const timeoutId = setTimeout(() => {
+      checkEmail(formData.email);
+    }, 500);
+
+    return () => clearTimeout(timeoutId);
+  }, [formData.email, checkEmail]);
+
+  const selectSuggestion = (suggestion: string) => {
+    setFormData({ ...formData, username: suggestion });
+  };
+
+  const isFormValid = () => {
+    const hasRequiredFields = formData.name && formData.email && formData.username && formData.password && formData.confirmPassword;
+    const passwordsMatch = formData.password === formData.confirmPassword;
+    const passwordLongEnough = formData.password.length >= 8;
+    const usernameValid = usernameValidation.isValid === true;
+    const emailValid = emailValidation.isValid === true;
+    const notChecking = !usernameValidation.isChecking && !emailValidation.isChecking;
+    
+    return hasRequiredFields && passwordsMatch && passwordLongEnough && usernameValid && emailValid && notChecking;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Validate passwords match
     if (formData.password !== formData.confirmPassword) {
       toast({
         title: "Error",
@@ -48,11 +185,28 @@ export default function Register() {
       return;
     }
 
-    // Validate password length
     if (formData.password.length < 8) {
       toast({
         title: "Error",
         description: "Password must be at least 8 characters long",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (usernameValidation.isValid === false) {
+      toast({
+        title: "Error",
+        description: usernameValidation.error || "Please choose a valid username",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (emailValidation.isValid === false) {
+      toast({
+        title: "Error",
+        description: emailValidation.error || "Please use a valid email",
         variant: "destructive",
       });
       return;
@@ -85,6 +239,19 @@ export default function Register() {
     }
   };
 
+  const renderFieldStatus = (validation: FieldValidation) => {
+    if (validation.isChecking) {
+      return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+    }
+    if (validation.isValid === true) {
+      return <Check className="h-4 w-4 text-green-500" />;
+    }
+    if (validation.isValid === false && validation.error) {
+      return <AlertCircle className="h-4 w-4 text-destructive" />;
+    }
+    return null;
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
       <div className="w-full max-w-md">
@@ -113,30 +280,76 @@ export default function Register() {
                   data-testid="input-name"
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  required
-                  data-testid="input-email"
-                />
+                <div className="relative">
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                    data-testid="input-email"
+                    className={emailValidation.isValid === false && emailValidation.error ? "border-destructive pr-10" : emailValidation.isValid === true ? "border-green-500 pr-10" : "pr-10"}
+                  />
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    {renderFieldStatus(emailValidation)}
+                  </div>
+                </div>
+                {emailValidation.error && (
+                  <p className="text-xs text-destructive flex items-center gap-1" data-testid="error-email">
+                    <AlertCircle className="h-3 w-3" />
+                    {emailValidation.error}
+                  </p>
+                )}
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
-                <Input
-                  id="username"
-                  placeholder="johndoe"
-                  value={formData.username}
-                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  required
-                  minLength={3}
-                  data-testid="input-username"
-                />
+                <div className="relative">
+                  <Input
+                    id="username"
+                    placeholder="johndoe"
+                    value={formData.username}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    required
+                    minLength={3}
+                    data-testid="input-username"
+                    className={usernameValidation.isValid === false && usernameValidation.error ? "border-destructive pr-10" : usernameValidation.isValid === true ? "border-green-500 pr-10" : "pr-10"}
+                  />
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    {renderFieldStatus(usernameValidation)}
+                  </div>
+                </div>
+                {usernameValidation.error && (
+                  <p className="text-xs text-destructive flex items-center gap-1" data-testid="error-username">
+                    <AlertCircle className="h-3 w-3" />
+                    {usernameValidation.error}
+                  </p>
+                )}
+                {usernameValidation.suggestions && usernameValidation.suggestions.length > 0 && (
+                  <div className="mt-2" data-testid="username-suggestions">
+                    <p className="text-xs text-muted-foreground mb-1">Try one of these:</p>
+                    <div className="flex flex-wrap gap-2">
+                      {usernameValidation.suggestions.map((suggestion) => (
+                        <Button
+                          key={suggestion}
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => selectSuggestion(suggestion)}
+                          data-testid={`suggestion-${suggestion}`}
+                        >
+                          {suggestion}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="company">Company Name (Optional)</Label>
                 <Input
@@ -147,6 +360,7 @@ export default function Register() {
                   data-testid="input-company"
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
                 <Input
@@ -161,6 +375,7 @@ export default function Register() {
                 />
                 <p className="text-xs text-muted-foreground">At least 8 characters</p>
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">Confirm Password</Label>
                 <Input
@@ -171,7 +386,14 @@ export default function Register() {
                   onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                   required
                   data-testid="input-confirm-password"
+                  className={formData.confirmPassword && formData.password !== formData.confirmPassword ? "border-destructive" : ""}
                 />
+                {formData.confirmPassword && formData.password !== formData.confirmPassword && (
+                  <p className="text-xs text-destructive flex items-center gap-1" data-testid="error-confirm-password">
+                    <AlertCircle className="h-3 w-3" />
+                    Passwords do not match
+                  </p>
+                )}
               </div>
               
               <div className="bg-muted/50 rounded-md p-3 space-y-2">
@@ -189,7 +411,12 @@ export default function Register() {
                 </div>
               </div>
 
-              <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-register">
+              <Button 
+                type="submit" 
+                className="w-full" 
+                disabled={isLoading || !isFormValid()} 
+                data-testid="button-register"
+              >
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

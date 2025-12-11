@@ -465,6 +465,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check username availability with suggestions
+  app.get("/api/tenants/check-username/:username", async (req, res) => {
+    try {
+      const { username } = req.params;
+      
+      if (!username || username.length < 3) {
+        return res.json({
+          available: false,
+          error: "Username must be at least 3 characters",
+          suggestions: [],
+        });
+      }
+
+      const existingUser = await storage.getUserByUsernameGlobal(username);
+      
+      if (existingUser) {
+        // Generate suggestions
+        const suggestions: string[] = [];
+        const baseUsername = username.replace(/\d+$/, ''); // Remove trailing numbers
+        
+        for (let i = 1; suggestions.length < 3 && i <= 99; i++) {
+          const suggestion = `${baseUsername}${i}`;
+          const exists = await storage.getUserByUsernameGlobal(suggestion);
+          if (!exists) {
+            suggestions.push(suggestion);
+          }
+        }
+        
+        // Add random suffix suggestions
+        if (suggestions.length < 3) {
+          const randomSuffix = Math.floor(Math.random() * 900) + 100;
+          const randomSuggestion = `${baseUsername}${randomSuffix}`;
+          const exists = await storage.getUserByUsernameGlobal(randomSuggestion);
+          if (!exists) {
+            suggestions.push(randomSuggestion);
+          }
+        }
+
+        return res.json({
+          available: false,
+          error: "This username is already taken",
+          suggestions,
+        });
+      }
+
+      res.json({
+        available: true,
+        error: null,
+        suggestions: [],
+      });
+    } catch (error) {
+      console.error("Username check error:", error);
+      res.status(500).json({ error: "Failed to check username" });
+    }
+  });
+
+  // Check email availability
+  app.get("/api/tenants/check-email/:email", async (req, res) => {
+    try {
+      const { email } = req.params;
+      
+      // Basic email validation
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!email || !emailRegex.test(email)) {
+        return res.json({
+          available: false,
+          error: "Please enter a valid email address",
+        });
+      }
+
+      const existingUser = await storage.getUserByEmailGlobal(email);
+      
+      if (existingUser) {
+        return res.json({
+          available: false,
+          error: "This email is already registered",
+        });
+      }
+
+      res.json({
+        available: true,
+        error: null,
+      });
+    } catch (error) {
+      console.error("Email check error:", error);
+      res.status(500).json({ error: "Failed to check email" });
+    }
+  });
+
   // Tenant signup - Creates tenant + admin user
   app.post("/api/tenants/signup", async (req, res) => {
     try {

@@ -62,6 +62,7 @@ export interface IStorage {
   updateUserById(id: string, user: Partial<InsertUser>): Promise<User | undefined>; // Update current user (no tenant filter) - used for /api/profile
   createUserForProvisioning(user: InsertUser): Promise<User>; // Used during signup/invitation before tenant context exists
   getUserByUsernameGlobal(username: string): Promise<User | undefined>; // Used during signup validation
+  getUserByEmailGlobal(email: string): Promise<User | undefined>; // Used during signup validation
 
   // Clients - Tenant-scoped CRUD
   getAllClients(ctx: RLSContext): Promise<Client[]>;
@@ -636,6 +637,15 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(schema.users)
       .where(eq(schema.users.username, username));
+    return result[0];
+  }
+
+  async getUserByEmailGlobal(email: string): Promise<User | undefined> {
+    // NO tenant filtering - used during signup validation to check global email uniqueness
+    const result = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
     return result[0];
   }
 
