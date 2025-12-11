@@ -122,6 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return response;
     },
     onSuccess: async () => {
+      // Clear all cached queries to ensure fresh data with new tenant
+      queryClient.clear();
       // Wait for the user query to refetch before redirecting
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
       await refetch();
