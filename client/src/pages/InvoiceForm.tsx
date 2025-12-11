@@ -58,14 +58,13 @@ export default function InvoiceForm() {
     adjustment: 0,
     notes: "",
     terms: "",
+    reference: "",
   });
 
-  // Fetch company settings for currency
   const { data: companySettings, isLoading: isLoadingSettings, error: settingsError } = useQuery({
     queryKey: ["/api/company-settings"],
   });
 
-  // Get currency symbol from company settings
   const currencyCode = (companySettings as any)?.currency || "USD";
   const currencySymbol = getCurrencySymbol(currencyCode);
 
@@ -80,6 +79,7 @@ export default function InvoiceForm() {
         adjustment: parseFloat(existingInvoice.adjustment || "0"),
         notes: existingInvoice.notes || "",
         terms: existingInvoice.terms || "",
+        reference: existingInvoice.reference || "",
       });
       
       if (existingInvoice.items && existingInvoice.items.length > 0) {
@@ -239,7 +239,7 @@ export default function InvoiceForm() {
       currency: isEditMode ? existingInvoice?.currency : ((companySettings as any)?.currency || "USD"),
       notes: formData.notes,
       terms: formData.terms,
-      reference: "",
+      reference: formData.reference,
       attachments: null,
     };
 
@@ -360,99 +360,119 @@ export default function InvoiceForm() {
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader>
                 <CardTitle>Line Items</CardTitle>
-                <Button type="button" variant="outline" size="sm" onClick={addLineItem} data-testid="button-add-line-item">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Item
-                </Button>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {lineItems.map((item, index) => (
-                    <div key={item.id} className="grid grid-cols-12 gap-3 pb-4 border-b last:border-0">
+                  {lineItems.map((lineItem) => (
+                    <div key={lineItem.id} className="grid grid-cols-12 gap-2 items-start">
                       <div className="col-span-12 md:col-span-3">
-                        <Label>Item</Label>
+                        <Label className="text-xs">Item</Label>
                         <Select
-                          value={item.itemId}
-                          onValueChange={(value) => updateLineItem(item.id, "itemId", value)}
+                          value={lineItem.itemId}
+                          onValueChange={(value) => updateLineItem(lineItem.id, "itemId", value)}
                         >
-                          <SelectTrigger data-testid={`select-item-${index}`}>
+                          <SelectTrigger data-testid={`select-item-${lineItem.id}`}>
                             <SelectValue placeholder="Select item" />
                           </SelectTrigger>
                           <SelectContent>
-                            {items.map((availableItem) => (
-                              <SelectItem key={availableItem.id} value={availableItem.id}>
-                                {availableItem.name}
+                            {items.map((item) => (
+                              <SelectItem key={item.id} value={item.id}>
+                                {item.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
                       <div className="col-span-12 md:col-span-3">
-                        <Label>Description</Label>
+                        <Label className="text-xs">Description</Label>
                         <Input
-                          value={item.description}
-                          onChange={(e) =>
-                            updateLineItem(item.id, "description", e.target.value)
-                          }
-                          placeholder="Details"
-                          data-testid={`input-description-${index}`}
-                        />
-                      </div>
-                      <div className="col-span-4 md:col-span-2">
-                        <Label>Qty</Label>
-                        <Input
-                          type="number"
-                          value={item.quantity}
-                          onChange={(e) =>
-                            updateLineItem(item.id, "quantity", parseFloat(e.target.value) || 0)
-                          }
-                          min="0"
-                          step="0.01"
-                          data-testid={`input-quantity-${index}`}
-                        />
-                      </div>
-                      <div className="col-span-4 md:col-span-2">
-                        <Label>Rate</Label>
-                        <Input
-                          type="number"
-                          value={item.rate}
-                          onChange={(e) =>
-                            updateLineItem(item.id, "rate", parseFloat(e.target.value) || 0)
-                          }
-                          min="0"
-                          step="0.01"
-                          data-testid={`input-rate-${index}`}
+                          value={lineItem.description}
+                          onChange={(e) => updateLineItem(lineItem.id, "description", e.target.value)}
+                          placeholder="Description"
+                          data-testid={`input-description-${lineItem.id}`}
                         />
                       </div>
                       <div className="col-span-4 md:col-span-1">
-                        <Label>Tax%</Label>
+                        <Label className="text-xs">Qty</Label>
                         <Input
                           type="number"
-                          value={item.taxRate}
-                          onChange={(e) =>
-                            updateLineItem(item.id, "taxRate", parseFloat(e.target.value) || 0)
-                          }
                           min="0"
                           step="0.01"
-                          data-testid={`input-tax-${index}`}
+                          value={lineItem.quantity}
+                          onChange={(e) => updateLineItem(lineItem.id, "quantity", parseFloat(e.target.value) || 0)}
+                          data-testid={`input-quantity-${lineItem.id}`}
                         />
                       </div>
-                      <div className="col-span-12 md:col-span-1 flex items-end justify-center">
+                      <div className="col-span-4 md:col-span-2">
+                        <Label className="text-xs">Rate</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={lineItem.rate}
+                          onChange={(e) => updateLineItem(lineItem.id, "rate", parseFloat(e.target.value) || 0)}
+                          data-testid={`input-rate-${lineItem.id}`}
+                        />
+                      </div>
+                      <div className="col-span-4 md:col-span-1">
+                        <Label className="text-xs">Disc%</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={lineItem.discount}
+                          onChange={(e) => updateLineItem(lineItem.id, "discount", parseFloat(e.target.value) || 0)}
+                          data-testid={`input-discount-${lineItem.id}`}
+                        />
+                      </div>
+                      <div className="col-span-4 md:col-span-1">
+                        <Label className="text-xs">Tax%</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          value={lineItem.taxRate}
+                          onChange={(e) => updateLineItem(lineItem.id, "taxRate", parseFloat(e.target.value) || 0)}
+                          data-testid={`input-tax-rate-${lineItem.id}`}
+                        />
+                      </div>
+                      <div className="col-span-7 md:col-span-1">
+                        <Label className="text-xs">Amount</Label>
+                        <Input
+                          value={lineItem.amount.toFixed(2)}
+                          readOnly
+                          className="bg-muted"
+                          data-testid={`input-amount-${lineItem.id}`}
+                        />
+                      </div>
+                      <div className="col-span-1 flex items-end">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          onClick={() => removeLineItem(item.id)}
+                          onClick={() => removeLineItem(lineItem.id)}
                           disabled={lineItems.length === 1}
-                          data-testid={`button-remove-${index}`}
+                          data-testid={`button-remove-item-${lineItem.id}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
                     </div>
                   ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addLineItem}
+                    className="w-full"
+                    data-testid="button-add-line-item"
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Line Item
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -462,72 +482,36 @@ export default function InvoiceForm() {
                 <CardTitle>Additional Information</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="discount">Discount (%)</Label>
-                    <Input
-                      id="discount"
-                      type="number"
-                      value={formData.discount}
-                      onChange={(e) =>
-                        setFormData({ ...formData, discount: parseFloat(e.target.value) || 0 })
-                      }
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      data-testid="input-discount"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="shippingCost">Shipping Cost</Label>
-                    <Input
-                      id="shippingCost"
-                      type="number"
-                      value={formData.shippingCost}
-                      onChange={(e) =>
-                        setFormData({ ...formData, shippingCost: parseFloat(e.target.value) || 0 })
-                      }
-                      min="0"
-                      step="0.01"
-                      data-testid="input-shipping"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="adjustment">Adjustment</Label>
-                    <Input
-                      id="adjustment"
-                      type="number"
-                      value={formData.adjustment}
-                      onChange={(e) =>
-                        setFormData({ ...formData, adjustment: parseFloat(e.target.value) || 0 })
-                      }
-                      step="0.01"
-                      data-testid="input-adjustment"
-                    />
-                  </div>
-                </div>
-
                 <div className="space-y-2">
                   <Label htmlFor="notes">Notes</Label>
                   <Textarea
                     id="notes"
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Additional notes for the client..."
-                    rows={2}
+                    placeholder="Internal notes or customer-facing notes"
+                    rows={3}
                     data-testid="input-notes"
                   />
                 </div>
-
                 <div className="space-y-2">
                   <Label htmlFor="terms">Terms & Conditions</Label>
                   <Textarea
                     id="terms"
                     value={formData.terms}
                     onChange={(e) => setFormData({ ...formData, terms: e.target.value })}
-                    placeholder="Payment terms and conditions..."
-                    rows={2}
+                    placeholder="Payment terms, cancellation policy, etc."
+                    rows={3}
                     data-testid="input-terms"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="reference">Reference</Label>
+                  <Input
+                    id="reference"
+                    value={formData.reference}
+                    onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
+                    placeholder="PO number, project code, etc."
+                    data-testid="input-reference"
                   />
                 </div>
               </CardContent>
@@ -539,47 +523,69 @@ export default function InvoiceForm() {
               <CardHeader>
                 <CardTitle>Summary</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-medium" data-testid="text-subtotal">{currencySymbol}{subtotal.toFixed(2)}</span>
-                </div>
-                {formData.discount > 0 && (
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Discount ({formData.discount}%)</span>
-                    <span>-{currencySymbol}{discountAmount.toFixed(2)}</span>
+                    <span className="text-muted-foreground">Subtotal</span>
+                    <span data-testid="text-subtotal">{currencySymbol}{subtotal.toFixed(2)}</span>
                   </div>
-                )}
-                {formData.shippingCost > 0 && (
+                  <div className="space-y-2">
+                    <Label htmlFor="discount">Discount (%)</Label>
+                    <Input
+                      id="discount"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={formData.discount}
+                      onChange={(e) => setFormData({ ...formData, discount: parseFloat(e.target.value) || 0 })}
+                      data-testid="input-global-discount"
+                    />
+                    <div className="flex justify-between text-sm text-muted-foreground">
+                      <span>Discount Amount</span>
+                      <span data-testid="text-discount-amount">-{currencySymbol}{discountAmount.toFixed(2)}</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="shippingCost">Shipping Cost</Label>
+                    <Input
+                      id="shippingCost"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={formData.shippingCost}
+                      onChange={(e) => setFormData({ ...formData, shippingCost: parseFloat(e.target.value) || 0 })}
+                      data-testid="input-shipping-cost"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="adjustment">Adjustment</Label>
+                    <Input
+                      id="adjustment"
+                      type="number"
+                      step="0.01"
+                      value={formData.adjustment}
+                      onChange={(e) => setFormData({ ...formData, adjustment: parseFloat(e.target.value) || 0 })}
+                      data-testid="input-adjustment"
+                    />
+                  </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Shipping</span>
-                    <span>{currencySymbol}{formData.shippingCost.toFixed(2)}</span>
+                    <span className="text-muted-foreground">Tax</span>
+                    <span data-testid="text-tax-amount">{currencySymbol}{taxAmount.toFixed(2)}</span>
                   </div>
-                )}
-                {formData.adjustment !== 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Adjustment</span>
-                    <span>{currencySymbol}{formData.adjustment.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Tax</span>
-                  <span>{currencySymbol}{taxAmount.toFixed(2)}</span>
-                </div>
-                <div className="pt-3 border-t">
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-lg">Total</span>
-                    <span className="font-bold text-2xl" data-testid="text-total">{currencySymbol}{total.toFixed(2)}</span>
+                  <div className="border-t pt-2 flex justify-between font-semibold">
+                    <span>Total</span>
+                    <span data-testid="text-total">{currencySymbol}{total.toFixed(2)}</span>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <div className="flex flex-col gap-3">
-              <Button 
-                type="submit" 
-                className="w-full" 
-                disabled={saveInvoiceMutation.isPending || (!isEditMode && (isLoadingSettings || !!settingsError))} 
+            <div className="flex flex-col gap-2">
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={saveInvoiceMutation.isPending || (!isEditMode && (isLoadingSettings || !!settingsError))}
                 data-testid="button-save-invoice"
               >
                 {saveInvoiceMutation.isPending ? (isEditMode ? "Updating..." : "Creating...") : 
@@ -590,11 +596,15 @@ export default function InvoiceForm() {
               {!isEditMode && settingsError && (
                 <p className="text-xs text-destructive text-center">Failed to load company settings. Please refresh the page.</p>
               )}
-              <Link href="/invoices">
-                <Button variant="ghost" className="w-full" type="button" data-testid="button-cancel">
-                  Cancel
-                </Button>
-              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => setLocation("/invoices")}
+                data-testid="button-cancel"
+              >
+                Cancel
+              </Button>
             </div>
           </div>
         </div>
