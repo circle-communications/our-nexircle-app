@@ -115,18 +115,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Signup mutation
   const signupMutation = useMutation({
     mutationFn: async (data: SignupData) => {
+      // Validate input data
+      if (!data.name || !data.name.trim()) {
+        throw new Error('Full name is required');
+      }
+      if (!data.email || !data.email.trim()) {
+        throw new Error('Email is required');
+      }
+      if (!data.username || !data.username.trim()) {
+        throw new Error('Username is required');
+      }
+      if (!data.password || data.password.length < 8) {
+        throw new Error('Password must be at least 8 characters');
+      }
+      
       // Map frontend field names to backend expected field names
       // Ensure company name is never empty
       const companyName = (data.company && data.company.trim()) 
         ? data.company.trim() 
-        : `${data.name}'s Company`;
+        : `${data.name.trim()}'s Company`;
       
       const payload = {
         companyName,
         subdomain: generateSubdomain(companyName),
-        adminName: data.name,
-        adminEmail: data.email,
-        adminUsername: data.username,
+        adminName: data.name.trim(),
+        adminEmail: data.email.trim(),
+        adminUsername: data.username.trim(),
         adminPassword: data.password,
       };
       console.log('[Signup] Sending payload:', JSON.stringify(payload));
