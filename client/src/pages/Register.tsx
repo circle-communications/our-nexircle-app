@@ -2,7 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FileText, Loader2, CheckCircle2, AlertCircle, Check } from "lucide-react";
+import { FileText, Loader2, CheckCircle2, AlertCircle, Check, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -264,6 +264,12 @@ export default function Register() {
 
         <Card>
           <CardHeader>
+            <Link href="/login">
+              <span className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground cursor-pointer mb-2" data-testid="link-back-to-login">
+                <ArrowLeft className="h-4 w-4" />
+                Back to login
+              </span>
+            </Link>
             <CardTitle>Create an account</CardTitle>
             <CardDescription>Start your 15-day free trial today - no credit card required</CardDescription>
           </CardHeader>
