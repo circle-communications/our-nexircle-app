@@ -39,13 +39,20 @@ interface SignupData {
 
 // Helper to generate subdomain from company name
 function generateSubdomain(companyName: string): string {
-  return companyName
+  let subdomain = companyName
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '') // Remove special chars
     .replace(/\s+/g, '-') // Replace spaces with hyphens
     .replace(/-+/g, '-') // Replace multiple hyphens with single
-    .substring(0, 63) // Max subdomain length
-    || 'tenant'; // Fallback
+    .replace(/^-|-$/g, '') // Remove leading/trailing hyphens
+    .substring(0, 63); // Max subdomain length
+  
+  // Ensure subdomain is at least 3 characters
+  if (!subdomain || subdomain.length < 3) {
+    subdomain = 'tenant-' + Date.now().toString(36);
+  }
+  
+  return subdomain;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -109,7 +116,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signupMutation = useMutation({
     mutationFn: async (data: SignupData) => {
       // Map frontend field names to backend expected field names
-      const companyName = data.company || `${data.name}'s Company`;
+      // Ensure company name is never empty
+      const companyName = (data.company && data.company.trim()) 
+        ? data.company.trim() 
+        : `${data.name}'s Company`;
+      
       const payload = {
         companyName,
         subdomain: generateSubdomain(companyName),
@@ -118,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         adminUsername: data.username,
         adminPassword: data.password,
       };
+      console.log('[Signup] Sending payload:', JSON.stringify(payload));
       const response = await apiRequest('POST', '/api/tenants/signup', payload);
       return response;
     },
