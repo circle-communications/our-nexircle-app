@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import ExportButton from "./ExportButton";
 import AnalyticsDialog from "./AnalyticsDialog";
 
@@ -15,6 +15,8 @@ interface ModuleHeaderProps {
   analyticsMapper?: (data: any) => any[];
   exportEndpoint?: string;
   exportFilters?: string;
+  onImportClick?: () => void;
+  importButtonText?: string;
 }
 
 export default function ModuleHeader({
@@ -28,6 +30,8 @@ export default function ModuleHeader({
   analyticsMapper,
   exportEndpoint,
   exportFilters,
+  onImportClick,
+  importButtonText,
 }: ModuleHeaderProps) {
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8 animate-fade-slide-in">
@@ -43,6 +47,18 @@ export default function ModuleHeader({
       </div>
 
       <div className="flex items-center gap-2">
+        {onImportClick && (
+          <Button
+            variant="outline"
+            size="default"
+            onClick={onImportClick}
+            data-testid="button-import"
+          >
+            <Upload className="h-4 w-4" />
+            <span className="hidden sm:inline">{importButtonText || "Import"}</span>
+          </Button>
+        )}
+
         {exportEndpoint && (
           <ExportButton
             moduleName={title}

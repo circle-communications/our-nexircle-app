@@ -5,6 +5,7 @@ import { Package } from "lucide-react";
 import ModuleHeader from "@/components/ModuleHeader";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
 import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
+import { BulkImportDialog } from "@/components/BulkImportDialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { itemStatsMapper } from "@/lib/statsMappers";
@@ -27,6 +28,7 @@ export default function Items() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<string>("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -173,6 +175,20 @@ export default function Items() {
         analyticsEndpoint="/api/items/stats"
         analyticsMapper={itemStatsMapper}
         exportEndpoint="/api/items/export"
+        onImportClick={() => setImportDialogOpen(true)}
+        importButtonText="Import"
+      />
+
+      <BulkImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        type="items"
+        onSuccess={() => {
+          toast({
+            title: "Import Complete",
+            description: "Items have been imported successfully.",
+          });
+        }}
       />
 
       <AdvancedDataTable

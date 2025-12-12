@@ -4,6 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { AdvancedDataTable, ColumnDef, QuickFilter, RowAction } from "@/components/AdvancedDataTable";
 import ModuleHeader from "@/components/ModuleHeader";
 import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/components/RowActionsDropdown";
+import { BulkImportDialog } from "@/components/BulkImportDialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { clientStatsMapper } from "@/lib/statsMappers";
@@ -32,6 +33,7 @@ export default function Clients() {
   const [sortBy, setSortBy] = useState<string>("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [filters, setFilters] = useState<any[]>([]);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   const buildQueryParams = () => {
     const params = new URLSearchParams();
@@ -220,6 +222,20 @@ export default function Clients() {
         analyticsEndpoint="/api/clients/stats"
         analyticsMapper={clientStatsMapper}
         exportEndpoint="/api/clients/export"
+        onImportClick={() => setImportDialogOpen(true)}
+        importButtonText="Import"
+      />
+
+      <BulkImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        type="clients"
+        onSuccess={() => {
+          toast({
+            title: "Import Complete",
+            description: "Clients have been imported successfully.",
+          });
+        }}
       />
 
       <AdvancedDataTable
