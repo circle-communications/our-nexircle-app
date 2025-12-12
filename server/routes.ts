@@ -2459,6 +2459,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Recurring Expenses Export
+  app.get("/api/recurring-expenses/export", requireAuth, async (req, res) => {
+    try {
+      const format = (req.query.format as string) || 'csv';
+      const dateFrom = req.query.dateFrom as string | undefined;
+      const dateTo = req.query.dateTo as string | undefined;
+      
+      let recurringExpenses = await storage.getAllRecurringExpenses();
+      
+      // Apply date filtering on nextExpenseDate
+      if (dateFrom || dateTo) {
+        recurringExpenses = recurringExpenses.filter((expense: any) => {
+          if (!expense.nextExpenseDate) return false;
+          const expenseDate = new Date(expense.nextExpenseDate);
+          if (dateFrom && expenseDate < new Date(dateFrom)) return false;
+          if (dateTo && expenseDate > new Date(dateTo)) return false;
+          return true;
+        });
+      }
+      
+      const columns: ExportColumn[] = [
+        { id: 'category', title: 'Category' },
+        { id: 'vendor', title: 'Vendor' },
+        { id: 'amount', title: 'Amount', format: (v) => `$${parseFloat(v).toFixed(2)}` },
+        { id: 'frequency', title: 'Frequency' },
+        { id: 'startDate', title: 'Start Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'endDate', title: 'End Date', format: (v) => v ? new Date(v).toLocaleDateString() : '' },
+        { id: 'nextExpenseDate', title: 'Next Expense Date', format: (v) => new Date(v).toLocaleDateString() },
+        { id: 'isActive', title: 'Active', format: (v) => v ? 'Yes' : 'No' },
+      ];
+      
+      const options = {
+        filename: `recurring_expenses_${new Date().toISOString().split('T')[0]}`,
+        columns,
+        data: recurringExpenses,
+        title: 'Recurring Expenses Export'
+      };
+      
+      if (format === 'csv') {
+        await exportToCSV(options, res);
+      } else if (format === 'excel' || format === 'xlsx') {
+        exportToExcel(options, res);
+      } else if (format === 'pdf') {
+        exportToPDF(options, res);
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf' });
+      }
+    } catch (error) {
+      console.error('Recurring expenses export error:', error);
+      res.status(500).json({ error: "Failed to export recurring expenses" });
+    }
+  });
+
   // Bulk Delete Endpoints
   app.post("/api/invoices/bulk-delete", requireAuth, async (req, res) => {
     try {
@@ -5585,6 +5638,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting project:", error);
       res.status(500).json({ error: "Failed to delete project" });
+    }
+  });
+
+  // Projects Export
+  app.get("/api/projects/export", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const format = (req.query.format as string) || 'csv';
+      const dateFrom = req.query.dateFrom as string | undefined;
+      const dateTo = req.query.dateTo as string | undefined;
+      
+      let projects = await storage.getAllProjects(ctx);
+      
+      // Apply date filtering on startDate
+      if (dateFrom || dateTo) {
+        projects = projects.filter((project: any) => {
+          if (!project.startDate) return false;
+          const projectDate = new Date(project.startDate);
+          if (dateFrom && projectDate < new Date(dateFrom)) return false;
+          if (dateTo && projectDate > new Date(dateTo)) return false;
+          return true;
+        });
+      }
+      
+      const columns: ExportColumn[] = [
+        { id: 'name', title: 'Project Name' },
+        { id: 'clientId', title: 'Client ID' },
+        { id: 'description', title: 'Description' },
+        { id: 'hourlyRate', title: 'Hourly Rate', format: (v) => v ? `$${parseFloat(v).toFixed(2)}` : '' },
+        { id: 'budget', title: 'Budget', format: (v) => v ? `$${parseFloat(v).toFixed(2)}` : '' },
+        { id: 'status', title: 'Status' },
+        { id: 'startDate', title: 'Start Date', format: (v) => v ? new Date(v).toLocaleDateString() : '' },
+        { id: 'endDate', title: 'End Date', format: (v) => v ? new Date(v).toLocaleDateString() : '' },
+      ];
+      
+      const options = {
+        filename: `projects_${new Date().toISOString().split('T')[0]}`,
+        columns,
+        data: projects,
+        title: 'Projects Export'
+      };
+      
+      if (format === 'csv') {
+        await exportToCSV(options, res);
+      } else if (format === 'excel' || format === 'xlsx') {
+        exportToExcel(options, res);
+      } else if (format === 'pdf') {
+        exportToPDF(options, res);
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf' });
+      }
+    } catch (error) {
+      console.error('Projects export error:', error);
+      res.status(500).json({ error: "Failed to export projects" });
     }
   });
 

@@ -222,6 +222,8 @@ export default function Clients() {
         analyticsEndpoint="/api/clients/stats"
         analyticsMapper={clientStatsMapper}
         exportEndpoint="/api/clients/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Created Date"
         onImportClick={() => setImportDialogOpen(true)}
         importButtonText="Import"
       />

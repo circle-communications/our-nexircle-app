@@ -171,6 +171,9 @@ export default function Projects() {
         description="Manage projects and track time"
         createButtonText="Create Project"
         createButtonLink="/projects/new"
+        exportEndpoint="/api/projects/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Start Date"
       />
 
       <AdvancedDataTable

@@ -203,6 +203,9 @@ export default function RecurringExpenses() {
         description="Manage automated recurring expense tracking"
         createButtonText="New Recurring Expense"
         createButtonLink="/recurring-expenses/new"
+        exportEndpoint="/api/recurring-expenses/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Next Expense Date"
       />
 
       <div className="flex-1 overflow-hidden px-6 pb-6 space-y-4">
