@@ -2,7 +2,7 @@ import type { Express, Request } from "express";
 import { createServer, type Server } from "http";
 import passport from "passport";
 import { storage } from "./storage";
-import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema } from "@shared/schema";
+import { insertClientSchema, insertItemSchema, insertInvoiceSchema, insertEstimateSchema, insertPaymentSchema, insertExpenseSchema, insertRecurringExpenseSchema, insertRecurringInvoiceSchema, insertRecurringInvoiceItemSchema, insertDeliveryNoteSchema, insertDeliveryNoteItemSchema, insertProjectSchema, insertTimeEntrySchema, itemImportRowSchema, clientImportRowSchema, type ItemImportRow, type ClientImportRow, type BulkImportResult, type Item, type Client } from "@shared/schema";
 import { z } from "zod";
 import { createEmailProvider, generateInvoiceEmailTemplate, generateEstimateEmailTemplate } from "./services/email";
 import { sendInvitationEmail } from "./services/emailService";
@@ -1117,6 +1117,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk import clients from CSV/Excel
+  app.post("/api/clients/import", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { role } = req.user!;
+      
+      if (!["admin", "manager"].includes(role)) {
+        return res.status(403).json({ error: "Only admins and managers can import clients" });
+      }
+      
+      const rows: unknown[] = req.body.rows || [];
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return res.status(400).json({ error: "No rows provided for import" });
+      }
+      
+      const result: BulkImportResult<Client> = {
+        success: true,
+        imported: 0,
+        failed: 0,
+        errors: [],
+        createdRecords: []
+      };
+      
+      const validClients: any[] = [];
+      const seenEmails = new Set<string>();
+      
+      for (let i = 0; i < rows.length; i++) {
+        try {
+          const parsed = clientImportRowSchema.parse(rows[i]);
+          
+          // Check for duplicate email within import
+          if (seenEmails.has(parsed.email.toLowerCase())) {
+            result.errors.push({ row: i + 1, error: `Duplicate email: ${parsed.email}`, data: parsed });
+            result.failed++;
+            continue;
+          }
+          seenEmails.add(parsed.email.toLowerCase());
+          
+          validClients.push({
+            name: parsed.name,
+            email: parsed.email,
+            phone: parsed.phone || null,
+            company: parsed.company || null,
+            gstNumber: parsed.gstNumber || null,
+            billingAddress: parsed.billingAddress || null,
+            shippingAddress: parsed.shippingAddress || null,
+            city: parsed.city || null,
+            state: parsed.state || null,
+            country: parsed.country || null,
+            zipCode: parsed.zipCode || null,
+            website: parsed.website || null,
+            notes: parsed.notes || null,
+          });
+        } catch (error) {
+          if (error instanceof z.ZodError) {
+            result.errors.push({ 
+              row: i + 1, 
+              error: error.errors.map(e => e.message).join(", "),
+              data: rows[i] as any
+            });
+          } else {
+            result.errors.push({ row: i + 1, error: "Invalid row data" });
+          }
+          result.failed++;
+        }
+      }
+      
+      if (validClients.length > 0) {
+        const created = await storage.bulkInsertClients(ctx, validClients);
+        result.imported = created.length;
+        result.createdRecords = created;
+      }
+      
+      result.success = result.failed === 0;
+      res.json(result);
+    } catch (error) {
+      console.error("Clients import error:", error);
+      res.status(500).json({ error: "Failed to import clients" });
+    }
+  });
+
   app.get("/api/items", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
@@ -1270,6 +1351,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete item" });
+    }
+  });
+
+  // Bulk import items from CSV/Excel
+  app.post("/api/items/import", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { role } = req.user!;
+      
+      if (!["admin", "manager"].includes(role)) {
+        return res.status(403).json({ error: "Only admins and managers can import items" });
+      }
+      
+      const rows: unknown[] = req.body.rows || [];
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return res.status(400).json({ error: "No rows provided for import" });
+      }
+      
+      const result: BulkImportResult<Item> = {
+        success: true,
+        imported: 0,
+        failed: 0,
+        errors: [],
+        createdRecords: []
+      };
+      
+      const validItems: any[] = [];
+      const seenSkus = new Set<string>();
+      
+      for (let i = 0; i < rows.length; i++) {
+        try {
+          const parsed = itemImportRowSchema.parse(rows[i]);
+          
+          // Check for duplicate SKU within import
+          if (parsed.sku && seenSkus.has(parsed.sku.toLowerCase())) {
+            result.errors.push({ row: i + 1, error: `Duplicate SKU: ${parsed.sku}`, data: parsed });
+            result.failed++;
+            continue;
+          }
+          
+          if (parsed.sku) {
+            seenSkus.add(parsed.sku.toLowerCase());
+          }
+          
+          validItems.push({
+            name: parsed.name,
+            sku: parsed.sku || null,
+            description: parsed.description || null,
+            category: parsed.category || null,
+            unitCost: parsed.unitCost,
+            taxRate: parsed.taxRate || "0",
+            quantityType: parsed.quantityType || "unit",
+          });
+        } catch (error) {
+          if (error instanceof z.ZodError) {
+            result.errors.push({ 
+              row: i + 1, 
+              error: error.errors.map(e => e.message).join(", "),
+              data: rows[i] as any
+            });
+          } else {
+            result.errors.push({ row: i + 1, error: "Invalid row data" });
+          }
+          result.failed++;
+        }
+      }
+      
+      if (validItems.length > 0) {
+        const created = await storage.bulkInsertItems(ctx, validItems);
+        result.imported = created.length;
+        result.createdRecords = created;
+      }
+      
+      result.success = result.failed === 0;
+      res.json(result);
+    } catch (error) {
+      console.error("Items import error:", error);
+      res.status(500).json({ error: "Failed to import items" });
     }
   });
 
