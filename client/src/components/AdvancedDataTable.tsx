@@ -63,7 +63,7 @@ export interface PaginationState {
 
 export interface FilterConfig {
   field: string;
-  operator: "eq" | "contains" | "gt" | "lt" | "gte" | "lte";
+  operator: "eq" | "contains" | "gt" | "lt" | "gte" | "lte" | "notEmpty";
   value: any;
 }
 
