@@ -9,6 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import StatusBadge from "@/components/StatusBadge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCurrencySymbol } from "@/lib/currency";
+import type { CompanySettings } from "@shared/schema";
 
 interface Document {
   id: string;
@@ -25,6 +27,10 @@ export default function Documents() {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  // Fetch company settings for default currency
+  const { data: companySettings } = useQuery<CompanySettings>({ queryKey: ["/api/company-settings"] });
+  const defaultCurrency = companySettings?.currency || "USD";
 
   // Fetch all document types
   const { data: invoices = [] } = useQuery<any[]>({ queryKey: ["/api/invoices"] });
@@ -73,7 +79,7 @@ export default function Documents() {
       clientName: exp.vendor || "Internal",
       amount: exp.amount,
       status: exp.status || "recorded",
-      currency: exp.currency || "USD",
+      currency: exp.currency || defaultCurrency,
     })),
     ...payments.map((pay: any) => ({
       id: pay.id,
@@ -83,7 +89,7 @@ export default function Documents() {
       clientName: "Payment",
       amount: pay.amount,
       status: "completed",
-      currency: "USD",
+      currency: pay.currency || defaultCurrency,
     })),
   ];
 
@@ -249,7 +255,7 @@ export default function Documents() {
                       </td>
                       <td className="py-3 px-4">{doc.clientName}</td>
                       <td className="py-3 px-4">
-                        {doc.amount !== "N/A" ? `${doc.currency} ${doc.amount}` : "N/A"}
+                        {doc.amount !== "N/A" ? `${getCurrencySymbol(doc.currency)}${parseFloat(doc.amount).toFixed(2)}` : "N/A"}
                       </td>
                       <td className="py-3 px-4">
                         <Badge variant="outline">
