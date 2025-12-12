@@ -70,6 +70,7 @@ export interface IStorage {
   createClient(ctx: RLSContext, client: InsertClient): Promise<Client>;
   updateClient(ctx: RLSContext, id: string, client: Partial<InsertClient>): Promise<Client | undefined>;
   deleteClient(ctx: RLSContext, id: string): Promise<boolean>;
+  bulkInsertClients(ctx: RLSContext, clientsData: InsertClient[]): Promise<Client[]>;
   getClientStats(ctx: RLSContext): Promise<{
     total: number;
     withInvoices: number;
@@ -91,6 +92,7 @@ export interface IStorage {
   createItem(ctx: RLSContext, item: InsertItem): Promise<Item>;
   updateItem(ctx: RLSContext, id: string, item: Partial<InsertItem>): Promise<Item | undefined>;
   deleteItem(ctx: RLSContext, id: string): Promise<boolean>;
+  bulkInsertItems(ctx: RLSContext, itemsData: InsertItem[]): Promise<Item[]>;
   getItemStats(ctx: RLSContext): Promise<{
     total: number;
     totalValue: string;
@@ -690,6 +692,19 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
+  async bulkInsertClients(ctx: RLSContext, clientsData: InsertClient[]): Promise<Client[]> {
+    const tenantId = requireTenant(ctx);
+    if (clientsData.length === 0) return [];
+    
+    const clientsWithTenant = clientsData.map(client => ({
+      ...client,
+      tenantId,
+    }));
+    
+    const result = await db.insert(schema.clients).values(clientsWithTenant).returning();
+    return result;
+  }
+
   async getAllItems(ctx: RLSContext): Promise<Item[]> {
     const tenantId = requireTenant(ctx);
     return await db.select().from(schema.items)
@@ -726,6 +741,19 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(schema.items.id, id), eq(schema.items.tenantId, tenantId)))
       .returning();
     return result.length > 0;
+  }
+
+  async bulkInsertItems(ctx: RLSContext, itemsData: InsertItem[]): Promise<Item[]> {
+    const tenantId = requireTenant(ctx);
+    if (itemsData.length === 0) return [];
+    
+    const itemsWithTenant = itemsData.map(item => ({
+      ...item,
+      tenantId,
+    }));
+    
+    const result = await db.insert(schema.items).values(itemsWithTenant).returning();
+    return result;
   }
 
   async getAllInvoices(ctx: RLSContext): Promise<Invoice[]> {

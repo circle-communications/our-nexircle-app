@@ -2077,3 +2077,42 @@ export interface PaginatedResponse<T> {
     totalPages: number;
   };
 }
+
+// Bulk Import Schemas for Items and Clients
+export const itemImportRowSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  sku: z.string().optional(),
+  description: z.string().optional(),
+  category: z.string().optional(),
+  unitCost: z.union([z.string(), z.number()]).transform(val => String(val)),
+  taxRate: z.union([z.string(), z.number()]).optional().transform(val => val ? String(val) : "0"),
+  quantityType: z.string().optional().default("unit"),
+});
+
+export type ItemImportRow = z.infer<typeof itemImportRowSchema>;
+
+export const clientImportRowSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  email: z.string().email("Invalid email format"),
+  phone: z.string().optional(),
+  company: z.string().optional(),
+  gstNumber: z.string().optional(),
+  billingAddress: z.string().optional(),
+  shippingAddress: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  country: z.string().optional(),
+  zipCode: z.string().optional(),
+  website: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+export type ClientImportRow = z.infer<typeof clientImportRowSchema>;
+
+export interface BulkImportResult<T> {
+  success: boolean;
+  imported: number;
+  failed: number;
+  errors: Array<{ row: number; error: string; data?: Partial<T> }>;
+  createdRecords: T[];
+}
