@@ -175,6 +175,8 @@ export default function Items() {
         analyticsEndpoint="/api/items/stats"
         analyticsMapper={itemStatsMapper}
         exportEndpoint="/api/items/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Created Date"
         onImportClick={() => setImportDialogOpen(true)}
         importButtonText="Import"
       />

@@ -276,6 +276,8 @@ export default function DeliveryNotes() {
         analyticsEndpoint="/api/delivery-notes/stats"
         analyticsMapper={deliveryNoteStatsMapper}
         exportEndpoint="/api/delivery-notes/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Delivery Date"
       />
 
       <div className="flex items-center justify-between gap-4">

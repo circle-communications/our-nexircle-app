@@ -254,6 +254,8 @@ export default function Payments() {
         analyticsEndpoint="/api/payments/stats"
         analyticsMapper={paymentStatsMapper}
         exportEndpoint="/api/payments/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Payment Date"
       />
 
       <div className="flex justify-end">

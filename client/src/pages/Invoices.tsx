@@ -342,6 +342,8 @@ export default function Invoices() {
         analyticsEndpoint="/api/invoices/stats"
         analyticsMapper={invoiceStatsMapper}
         exportEndpoint="/api/invoices/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Invoice Date"
       />
 
       <div className="flex items-center justify-between gap-4">

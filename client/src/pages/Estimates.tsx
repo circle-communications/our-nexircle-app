@@ -341,6 +341,8 @@ export default function Estimates() {
         analyticsEndpoint="/api/estimates/stats"
         analyticsMapper={estimateStatsMapper}
         exportEndpoint="/api/estimates/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Estimate Date"
       />
 
       <div className="flex items-center justify-between gap-4">

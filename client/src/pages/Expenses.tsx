@@ -263,6 +263,8 @@ export default function Expenses() {
         analyticsEndpoint="/api/expenses/stats"
         analyticsMapper={expenseStatsMapper}
         exportEndpoint="/api/expenses/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Expense Date"
       />
 
       <DateRangePicker

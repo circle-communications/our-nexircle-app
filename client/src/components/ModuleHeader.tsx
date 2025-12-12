@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Plus, Upload } from "lucide-react";
+import { Plus, Upload, Download } from "lucide-react";
 import ExportButton from "./ExportButton";
+import { AdvancedExportDialog } from "./AdvancedExportDialog";
 import AnalyticsDialog from "./AnalyticsDialog";
 
 interface ModuleHeaderProps {
@@ -17,6 +19,8 @@ interface ModuleHeaderProps {
   exportFilters?: string;
   onImportClick?: () => void;
   importButtonText?: string;
+  useAdvancedExport?: boolean;
+  exportDateFieldLabel?: string;
 }
 
 export default function ModuleHeader({
@@ -32,7 +36,10 @@ export default function ModuleHeader({
   exportFilters,
   onImportClick,
   importButtonText,
+  useAdvancedExport = false,
+  exportDateFieldLabel,
 }: ModuleHeaderProps) {
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8 animate-fade-slide-in">
       <div className="flex-1">
@@ -59,12 +66,33 @@ export default function ModuleHeader({
           </Button>
         )}
 
-        {exportEndpoint && (
+        {exportEndpoint && !useAdvancedExport && (
           <ExportButton
             moduleName={title}
             endpoint={exportEndpoint}
             currentFilters={exportFilters}
           />
+        )}
+
+        {exportEndpoint && useAdvancedExport && (
+          <>
+            <Button
+              variant="outline"
+              size="default"
+              onClick={() => setExportDialogOpen(true)}
+              data-testid="button-advanced-export"
+            >
+              <Download className="h-4 w-4" />
+              <span className="hidden sm:inline">Export</span>
+            </Button>
+            <AdvancedExportDialog
+              open={exportDialogOpen}
+              onOpenChange={setExportDialogOpen}
+              moduleName={title}
+              endpoint={exportEndpoint}
+              dateFieldLabel={exportDateFieldLabel}
+            />
+          </>
         )}
 
         {showAnalytics && analyticsEndpoint && analyticsMapper && (

@@ -282,6 +282,8 @@ export default function RecurringInvoices() {
         analyticsEndpoint="/api/recurring-invoices/stats"
         analyticsMapper={recurringInvoiceStatsMapper}
         exportEndpoint="/api/recurring-invoices/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Next Invoice Date"
       />
 
       <div className="flex items-center justify-between gap-4">

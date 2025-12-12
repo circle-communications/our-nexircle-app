@@ -262,6 +262,8 @@ export default function CreditNotes() {
         analyticsEndpoint="/api/credit-notes/stats"
         analyticsMapper={creditNoteStatsMapper}
         exportEndpoint="/api/credit-notes/export"
+        useAdvancedExport={true}
+        exportDateFieldLabel="Credit Note Date"
       />
 
       <div className="flex items-center justify-between gap-4">
