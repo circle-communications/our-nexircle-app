@@ -68,7 +68,7 @@ export default function Invoices() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/invoices/paginated?${buildQueryParams()}`, {
@@ -381,6 +381,8 @@ export default function Invoices() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No invoices found. Create your first invoice to get started."
         showPagination={true}
         showSearch={true}

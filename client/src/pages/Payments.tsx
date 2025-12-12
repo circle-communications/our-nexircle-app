@@ -58,7 +58,7 @@ export default function Payments() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/payments/paginated", page, perPage, searchQuery, sortBy, sortOrder, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/payments/paginated?${buildQueryParams()}`, {
@@ -280,6 +280,8 @@ export default function Payments() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No payments recorded. Record payments received from your clients to track invoice status."
         showPagination={true}
         showSearch={true}

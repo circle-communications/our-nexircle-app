@@ -66,7 +66,7 @@ export default function RecurringInvoices() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/recurring-invoices/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/recurring-invoices/paginated?${buildQueryParams()}`, {
@@ -318,6 +318,8 @@ export default function RecurringInvoices() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No recurring invoices found. Create your first recurring invoice to get started."
         showPagination={true}
         showSearch={true}

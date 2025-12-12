@@ -52,7 +52,7 @@ export default function Clients() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/clients/paginated", page, perPage, searchQuery, sortBy, sortOrder],
     queryFn: async () => {
       const response = await fetch(`/api/clients/paginated?${buildQueryParams()}`, {
@@ -252,6 +252,8 @@ export default function Clients() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No clients found. Create your first client to start managing invoices and estimates."
         showPagination={true}
         showSearch={true}

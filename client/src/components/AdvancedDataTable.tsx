@@ -29,6 +29,7 @@ import {
   X,
   Trash2,
   Download,
+  RefreshCw,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -95,6 +96,8 @@ export interface AdvancedDataTableProps<T = any> {
   onSearch?: (query: string) => void;
   onSort?: (key: string, order: "asc" | "desc") => void;
   onFilterChange?: (filters: FilterConfig[]) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   
   emptyMessage?: string;
   showPagination?: boolean;
@@ -131,6 +134,8 @@ export function AdvancedDataTable<T = any>({
   onSearch,
   onSort,
   onFilterChange,
+  onRefresh,
+  isRefreshing = false,
   
   emptyMessage = "No data available",
   showPagination = true,
@@ -300,21 +305,35 @@ export function AdvancedDataTable<T = any>({
   return (
     <div className="space-y-4">
       {/* Search and Filter Bar */}
-      {(showSearch || showFilters) && (
+      {(showSearch || showFilters || onRefresh) && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {showSearch && (
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search..."
-                  value={localSearchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  className="pl-9"
-                  data-testid="input-search"
-                />
-              </div>
-            )}
+            <div className="flex items-center gap-2 flex-1">
+              {showSearch && (
+                <div className="relative flex-1 max-w-md">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search..."
+                    value={localSearchQuery}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    className="pl-9"
+                    data-testid="input-search"
+                  />
+                </div>
+              )}
+              {onRefresh && (
+                <Button
+                  variant="outline"
+                  size="default"
+                  onClick={onRefresh}
+                  disabled={isRefreshing || isLoading}
+                  data-testid="button-refresh-data"
+                >
+                  <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">Refresh</span>
+                </Button>
+              )}
+            </div>
             
             {showFilters && (
             <Popover open={showFilterPanel} onOpenChange={setShowFilterPanel}>
@@ -538,21 +557,34 @@ export function AdvancedDataTable<T = any>({
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              Array.from({ length: pagination.perPage }).map((_, index) => (
-                <TableRow key={`skeleton-${index}`}>
+              Array.from({ length: Math.min(pagination.perPage, 10) }).map((_, index) => (
+                <TableRow 
+                  key={`skeleton-${index}`}
+                  className="animate-pulse"
+                  style={{ animationDelay: `${index * 50}ms` }}
+                >
                   {enableBulkSelect && (
                     <TableCell>
-                      <Skeleton className="h-5 w-5" />
+                      <Skeleton className="h-5 w-5 bg-muted/60" />
                     </TableCell>
                   )}
-                  {columns.map((column) => (
+                  {columns.map((column, colIndex) => (
                     <TableCell key={column.key}>
-                      <Skeleton className="h-5 w-full" />
+                      <Skeleton 
+                        className="h-5 bg-muted/60" 
+                        style={{ 
+                          width: colIndex === 0 ? '70%' : colIndex === columns.length - 1 ? '50%' : '85%',
+                          animationDelay: `${(index * 50) + (colIndex * 25)}ms`
+                        }}
+                      />
                     </TableCell>
                   ))}
                   {rowActions.length > 0 && (
                     <TableCell>
-                      <Skeleton className="h-5 w-full" />
+                      <div className="flex gap-1 justify-end">
+                        <Skeleton className="h-8 w-8 rounded-md bg-muted/60" />
+                        <Skeleton className="h-8 w-8 rounded-md bg-muted/60" />
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>

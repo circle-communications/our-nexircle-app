@@ -62,7 +62,7 @@ export default function CreditNotes() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/credit-notes/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/credit-notes/paginated?${buildQueryParams()}`, {
@@ -300,6 +300,8 @@ export default function CreditNotes() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No credit notes found. Create your first credit note to get started."
         showPagination={true}
         showSearch={true}

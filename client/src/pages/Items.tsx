@@ -47,7 +47,7 @@ export default function Items() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/items/paginated", page, perPage, searchQuery, sortBy, sortOrder],
     queryFn: async () => {
       const response = await fetch(`/api/items/paginated?${buildQueryParams()}`, {
@@ -205,6 +205,8 @@ export default function Items() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No items found. Create your first product or service item to use in invoices and estimates."
         showPagination={true}
         showSearch={true}

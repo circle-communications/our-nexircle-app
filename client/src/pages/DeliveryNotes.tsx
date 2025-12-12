@@ -64,7 +64,7 @@ export default function DeliveryNotes() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/delivery-notes/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/delivery-notes/paginated?${buildQueryParams()}`, {
@@ -315,6 +315,8 @@ export default function DeliveryNotes() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No delivery notes found. Create your first delivery note to track shipments."
         showPagination={true}
         showSearch={true}

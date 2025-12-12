@@ -47,8 +47,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { 
   Eye, 
@@ -58,7 +64,13 @@ import {
   Search,
   Filter,
   RefreshCw,
-  TrendingUp
+  TrendingUp,
+  Building2,
+  Users,
+  FileText,
+  DollarSign,
+  Calendar,
+  Activity
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -294,14 +306,93 @@ export default function TenantsManagement() {
                   filteredTenants.map((tenant) => (
                     <TableRow key={tenant.id} data-testid={`row-tenant-${tenant.id}`}>
                       <TableCell>
-                        <div>
-                          <div className="font-medium" data-testid={`text-tenant-name-${tenant.id}`}>
-                            {tenant.name}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {tenant.subdomain}.app.com
-                          </div>
-                        </div>
+                        <HoverCard>
+                          <HoverCardTrigger asChild>
+                            <div className="cursor-pointer hover:opacity-80 transition-opacity">
+                              <div className="font-medium text-primary underline-offset-4 hover:underline" data-testid={`text-tenant-name-${tenant.id}`}>
+                                {tenant.name}
+                              </div>
+                              <div className="text-sm text-muted-foreground">
+                                {tenant.subdomain}.app.com
+                              </div>
+                            </div>
+                          </HoverCardTrigger>
+                          <HoverCardContent className="w-80" align="start">
+                            <div className="space-y-3">
+                              <div className="flex items-center gap-2">
+                                <Building2 className="h-5 w-5 text-primary" />
+                                <div>
+                                  <h4 className="font-semibold">{tenant.name}</h4>
+                                  <p className="text-sm text-muted-foreground">{tenant.subdomain}.app.com</p>
+                                </div>
+                              </div>
+                              <Separator />
+                              <div className="grid grid-cols-2 gap-3 text-sm">
+                                <div className="flex items-center gap-2">
+                                  <Users className="h-4 w-4 text-muted-foreground" />
+                                  <div>
+                                    <p className="text-muted-foreground">Users</p>
+                                    <p className="font-medium">{tenant.totalUsers || 0}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <FileText className="h-4 w-4 text-muted-foreground" />
+                                  <div>
+                                    <p className="text-muted-foreground">Invoices</p>
+                                    <p className="font-medium">{tenant.totalInvoices || 0}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <DollarSign className="h-4 w-4 text-muted-foreground" />
+                                  <div>
+                                    <p className="text-muted-foreground">Revenue</p>
+                                    <p className="font-medium">${safeParseNumber(tenant.totalRevenue).toLocaleString()}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                                  <div>
+                                    <p className="text-muted-foreground">Created</p>
+                                    <p className="font-medium">{formatDistanceToNow(new Date(tenant.createdAt), { addSuffix: true })}</p>
+                                  </div>
+                                </div>
+                              </div>
+                              <Separator />
+                              <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2">
+                                  <Activity className="h-4 w-4 text-muted-foreground" />
+                                  <span className="text-sm text-muted-foreground">Status</span>
+                                </div>
+                                {getStatusBadge(tenant.status)}
+                              </div>
+                              {tenant.trialEndsAt && tenant.status === 'trial' && (
+                                <p className="text-xs text-muted-foreground">
+                                  Trial ends {formatDistanceToNow(new Date(tenant.trialEndsAt), { addSuffix: true })}
+                                </p>
+                              )}
+                              <Button 
+                                size="sm" 
+                                variant="outline" 
+                                className="w-full"
+                                onClick={() => {
+                                  const details: TenantDetails = {
+                                    tenant,
+                                    usage: {
+                                      storageUsedMB: 0,
+                                      apiCallsThisMonth: 0,
+                                      activeUsers: 0,
+                                    },
+                                  };
+                                  setSelectedTenant(details);
+                                }}
+                                data-testid={`button-quick-view-${tenant.id}`}
+                              >
+                                <Eye className="h-4 w-4 mr-2" />
+                                View Full Details
+                              </Button>
+                            </div>
+                          </HoverCardContent>
+                        </HoverCard>
                       </TableCell>
                       <TableCell>{getStatusBadge(tenant.status)}</TableCell>
                       <TableCell>{getTierBadge(tenant.subscriptionTier)}</TableCell>

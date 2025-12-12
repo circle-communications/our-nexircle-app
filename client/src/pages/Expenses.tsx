@@ -58,7 +58,7 @@ export default function Expenses() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/expenses/paginated", page, perPage, searchQuery, sortBy, sortOrder, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/expenses/paginated?${buildQueryParams()}`, {
@@ -287,6 +287,8 @@ export default function Expenses() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No expenses recorded. Start tracking your business expenses for better financial management."
         showPagination={true}
         showSearch={true}

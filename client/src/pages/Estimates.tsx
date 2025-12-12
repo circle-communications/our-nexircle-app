@@ -68,7 +68,7 @@ export default function Estimates() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["/api/estimates/paginated", page, perPage, searchQuery, sortBy, sortOrder, statusFilter, dateRange],
     queryFn: async () => {
       const response = await fetch(`/api/estimates/paginated?${buildQueryParams()}`, {
@@ -380,6 +380,8 @@ export default function Estimates() {
         onPerPageChange={handlePerPageChange}
         onSearch={handleSearch}
         onSort={handleSort}
+        onRefresh={() => refetch()}
+        isRefreshing={isFetching && !isLoading}
         emptyMessage="No estimates found. Create your first estimate to get started."
         showPagination={true}
         showSearch={true}
