@@ -178,7 +178,7 @@ export default function Dashboard() {
   const expenseStats = stats?.expenses || { total: 0, totalAmount: "0" };
 
   const pendingAmount = invoices
-    .filter(inv => ['sent', 'viewed', 'partially_paid', 'overdue'].includes(inv.status))
+    .filter(inv => inv.status !== 'paid' && inv.status !== 'cancelled')
     .reduce((sum, inv) => sum + parseFloat(inv.amountDue || "0"), 0);
 
   const deliveryStats = {
