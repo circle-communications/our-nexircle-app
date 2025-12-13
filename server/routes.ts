@@ -23,6 +23,7 @@ import { requirePermission, getPermissionsForRole, type SuperAdminRole } from ".
 import { createRLSContext } from './rls-context';
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
+import { Client as ObjectStorageClient } from "@replit/object-storage";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -4352,60 +4353,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      // Initialize GCS client
-      const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
-      const gcsClient = new Storage({
-        credentials: {
-          audience: "replit",
-          subject_token_type: "access_token",
-          token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
-          type: "external_account",
-          credential_source: {
-            url: `${REPLIT_SIDECAR_ENDPOINT}/credential`,
-            format: {
-              type: "json",
-              subject_token_field_name: "access_token",
-            },
-          },
-          universe_domain: "googleapis.com",
-        },
-        projectId: "",
-      });
-
-      // Get the public search paths and use the first one
-      const publicPaths = (process.env.PUBLIC_OBJECT_SEARCH_PATHS || "").split(",").map(p => p.trim()).filter(Boolean);
-      if (publicPaths.length === 0) {
-        return res.status(500).json({ error: "Object storage not configured" });
-      }
-
-      // Parse bucket and path from the first public path (format: /bucket_name/path/prefix)
-      const publicPath = publicPaths[0];
-      const pathParts = publicPath.split("/").filter(Boolean);
-      if (pathParts.length < 1) {
-        return res.status(500).json({ error: "Invalid object storage configuration" });
-      }
-
-      const bucketName = pathParts[0];
-      const pathPrefix = pathParts.slice(1).join("/");
+      // Use Replit Object Storage client
+      const objectStorage = new ObjectStorageClient();
 
       // Generate a unique filename
       const timestamp = Date.now();
       const ext = req.file.originalname.split('.').pop();
-      const filename = `logo-${timestamp}.${ext}`;
-      const objectPath = pathPrefix ? `${pathPrefix}/${filename}` : filename;
+      const filename = `logos/logo-${timestamp}.${ext}`;
 
-      // Upload to GCS
-      const bucket = gcsClient.bucket(bucketName);
-      const file = bucket.file(objectPath);
+      // Upload using Replit Object Storage
+      const { ok, error } = await objectStorage.uploadFromBytes(filename, req.file.buffer);
+      
+      if (!ok) {
+        console.error("Logo upload error:", error);
+        return res.status(500).json({ error: "Failed to upload logo" });
+      }
 
-      await file.save(req.file.buffer, {
-        metadata: {
-          contentType: req.file.mimetype,
-        },
-        public: true,
-      });
-
-      // Generate public URL
+      // Generate URL for serving the logo
       const publicUrl = `/public-objects/${filename}`;
 
       res.json({ url: publicUrl });
@@ -4418,62 +4382,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Serve public objects (logos, images, etc.)
   app.get("/public-objects/:filePath(*)", async (req, res) => {
     try {
-      const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
-      const gcsClient = new Storage({
-        credentials: {
-          audience: "replit",
-          subject_token_type: "access_token",
-          token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
-          type: "external_account",
-          credential_source: {
-            url: `${REPLIT_SIDECAR_ENDPOINT}/credential`,
-            format: {
-              type: "json",
-              subject_token_field_name: "access_token",
-            },
-          },
-          universe_domain: "googleapis.com",
-        },
-        projectId: "",
-      });
-
+      const objectStorage = new ObjectStorageClient();
       const filePath = req.params.filePath;
-      const publicPaths = (process.env.PUBLIC_OBJECT_SEARCH_PATHS || "").split(",").map(p => p.trim()).filter(Boolean);
       
-      // Try to find the file in public search paths
-      for (const searchPath of publicPaths) {
-        const fullPath = `${searchPath}/${filePath}`;
-        const pathParts = fullPath.split("/").filter(Boolean);
-        
-        if (pathParts.length < 1) continue;
-        
-        const bucketName = pathParts[0];
-        const objectName = pathParts.slice(1).join("/");
-        
-        const bucket = gcsClient.bucket(bucketName);
-        const file = bucket.file(objectName);
-        
-        const [exists] = await file.exists();
-        if (exists) {
-          const [metadata] = await file.getMetadata();
-          res.set({
-            'Content-Type': metadata.contentType || 'application/octet-stream',
-            'Cache-Control': 'public, max-age=3600',
-          });
-          
-          const stream = file.createReadStream();
-          stream.on('error', (err) => {
-            console.error('Stream error:', err);
-            if (!res.headersSent) {
-              res.status(500).json({ error: 'Error streaming file' });
-            }
-          });
-          stream.pipe(res);
-          return;
-        }
+      // Download the file using Replit Object Storage
+      const result = await objectStorage.downloadAsBytes(filePath);
+      
+      if (!result.ok || !result.value) {
+        return res.status(404).json({ error: "File not found" });
       }
+
+      // Determine content type from file extension
+      const ext = filePath.split('.').pop()?.toLowerCase();
+      const contentTypes: Record<string, string> = {
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'gif': 'image/gif',
+        'webp': 'image/webp',
+        'svg': 'image/svg+xml',
+      };
       
-      res.status(404).json({ error: "File not found" });
+      res.set({
+        'Content-Type': contentTypes[ext || ''] || 'application/octet-stream',
+        'Cache-Control': 'public, max-age=3600',
+      });
+      
+      res.send(Buffer.from(result.value));
     } catch (error) {
       console.error("Error serving public object:", error);
       res.status(500).json({ error: "Failed to serve file" });
