@@ -381,13 +381,15 @@ export default function Dashboard() {
       <div className="space-y-6">
         <h2 className="text-2xl font-semibold">Financial Analytics</h2>
         <Tabs defaultValue="revenue" className="w-full">
-          <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full max-w-4xl">
-            <TabsTrigger value="revenue" data-testid="tab-revenue-trends">Revenue & Profit</TabsTrigger>
-            <TabsTrigger value="payments" data-testid="tab-payment-trends">Payments</TabsTrigger>
-            <TabsTrigger value="invoices" data-testid="tab-invoice-status">Invoices</TabsTrigger>
-            <TabsTrigger value="expenses" data-testid="tab-expense-breakdown">Expenses</TabsTrigger>
-            <TabsTrigger value="methods" data-testid="tab-payment-methods">Methods</TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto">
+            <TabsList className="inline-flex h-auto gap-1 p-1 min-w-max">
+              <TabsTrigger value="revenue" data-testid="tab-revenue-trends">Revenue & Profit</TabsTrigger>
+              <TabsTrigger value="payments" data-testid="tab-payment-trends">Payments</TabsTrigger>
+              <TabsTrigger value="invoices" data-testid="tab-invoice-status">Invoices</TabsTrigger>
+              <TabsTrigger value="expenses" data-testid="tab-expense-breakdown">Expenses</TabsTrigger>
+              <TabsTrigger value="methods" data-testid="tab-payment-methods">Methods</TabsTrigger>
+            </TabsList>
+          </div>
           
           <TabsContent value="revenue" className="space-y-4">
             <Card>
