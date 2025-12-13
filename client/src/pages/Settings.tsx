@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X, HardDrive, Cloud } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -1240,6 +1240,317 @@ function TemplatesManagement() {
   );
 }
 
+interface StorageConfig {
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  bucket?: string;
+  region?: string;
+  endpoint?: string;
+  accountId?: string;
+  uploadDir?: string;
+}
+
+function StorageSettings() {
+  const { toast } = useToast();
+  const [storageProvider, setStorageProvider] = useState<string>("replit");
+  const [storageConfig, setStorageConfig] = useState<StorageConfig>({});
+  const [testingConnection, setTestingConnection] = useState(false);
+
+  const { data: settings, isLoading } = useQuery<CompanySettings>({
+    queryKey: ["/api/company-settings"],
+  });
+
+  useEffect(() => {
+    if (settings) {
+      setStorageProvider(settings.storageProvider || "replit");
+      if (settings.storageConfig && typeof settings.storageConfig === 'object') {
+        setStorageConfig(settings.storageConfig as StorageConfig);
+      }
+    }
+  }, [settings]);
+
+  const updateStorageMutation = useMutation({
+    mutationFn: async (data: { storageProvider: string; storageConfig: StorageConfig }) => {
+      return await apiRequest("PUT", "/api/company-settings", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/company-settings"] });
+      toast({
+        title: "Storage settings saved",
+        description: "Your storage configuration has been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update storage settings.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSaveStorage = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateStorageMutation.mutate({ storageProvider, storageConfig });
+  };
+
+  const handleTestConnection = async () => {
+    setTestingConnection(true);
+    try {
+      const response = await fetch('/api/storage/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ storageProvider, storageConfig }),
+      });
+      const result = await response.json();
+      if (response.ok && result.success) {
+        toast({
+          title: "Connection successful",
+          description: "Storage provider connection test passed.",
+        });
+      } else {
+        toast({
+          title: "Connection failed",
+          description: result.error || "Could not connect to storage provider.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Connection failed",
+        description: "Could not connect to storage provider.",
+        variant: "destructive",
+      });
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
+  const getProviderDescription = (provider: string) => {
+    switch (provider) {
+      case "replit":
+        return "Use Replit's built-in object storage. Best for apps hosted on Replit.";
+      case "aws_s3":
+        return "Amazon S3 or any S3-compatible storage service.";
+      case "cloudflare_r2":
+        return "Cloudflare R2 storage with S3-compatible API.";
+      case "digitalocean_spaces":
+        return "DigitalOcean Spaces object storage.";
+      case "local":
+        return "Store files locally on the server filesystem.";
+      default:
+        return "";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <Loader2 className="w-6 h-6 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSaveStorage}>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Cloud className="w-5 h-5" />
+            Storage Provider
+          </CardTitle>
+          <CardDescription>
+            Configure where uploaded files (logos, attachments) are stored. This is useful when deploying outside of Replit.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="storageProvider">Storage Provider</Label>
+              <Select
+                value={storageProvider}
+                onValueChange={(value) => {
+                  setStorageProvider(value);
+                  setStorageConfig({});
+                }}
+              >
+                <SelectTrigger data-testid="select-storage-provider">
+                  <SelectValue placeholder="Select storage provider" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="replit">Replit Object Storage (Default)</SelectItem>
+                  <SelectItem value="aws_s3">Amazon S3 / S3-Compatible</SelectItem>
+                  <SelectItem value="cloudflare_r2">Cloudflare R2</SelectItem>
+                  <SelectItem value="digitalocean_spaces">DigitalOcean Spaces</SelectItem>
+                  <SelectItem value="local">Local Filesystem</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-sm text-muted-foreground">
+                {getProviderDescription(storageProvider)}
+              </p>
+            </div>
+
+            {storageProvider === "replit" && (
+              <Alert>
+                <CheckCircle2 className="h-4 w-4" />
+                <AlertDescription>
+                  Replit Object Storage is automatically configured. No additional setup required.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {(storageProvider === "aws_s3" || storageProvider === "cloudflare_r2" || storageProvider === "digitalocean_spaces") && (
+              <div className="space-y-4 p-4 border rounded-lg">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="accessKeyId">Access Key ID *</Label>
+                    <Input
+                      id="accessKeyId"
+                      value={storageConfig.accessKeyId || ""}
+                      onChange={(e) => setStorageConfig({ ...storageConfig, accessKeyId: e.target.value })}
+                      placeholder="Enter access key ID"
+                      required
+                      data-testid="input-storage-access-key"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="secretAccessKey">Secret Access Key *</Label>
+                    <Input
+                      id="secretAccessKey"
+                      type="password"
+                      value={storageConfig.secretAccessKey || ""}
+                      onChange={(e) => setStorageConfig({ ...storageConfig, secretAccessKey: e.target.value })}
+                      placeholder="Enter secret access key"
+                      required
+                      data-testid="input-storage-secret-key"
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="bucket">Bucket Name *</Label>
+                    <Input
+                      id="bucket"
+                      value={storageConfig.bucket || ""}
+                      onChange={(e) => setStorageConfig({ ...storageConfig, bucket: e.target.value })}
+                      placeholder="my-bucket-name"
+                      required
+                      data-testid="input-storage-bucket"
+                    />
+                  </div>
+                  {storageProvider === "cloudflare_r2" ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="accountId">Cloudflare Account ID *</Label>
+                      <Input
+                        id="accountId"
+                        value={storageConfig.accountId || ""}
+                        onChange={(e) => setStorageConfig({ ...storageConfig, accountId: e.target.value })}
+                        placeholder="Enter your Cloudflare account ID"
+                        required
+                        data-testid="input-storage-account-id"
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="region">Region *</Label>
+                      <Input
+                        id="region"
+                        value={storageConfig.region || ""}
+                        onChange={(e) => setStorageConfig({ ...storageConfig, region: e.target.value })}
+                        placeholder={storageProvider === "digitalocean_spaces" ? "nyc3" : "us-east-1"}
+                        required
+                        data-testid="input-storage-region"
+                      />
+                    </div>
+                  )}
+                </div>
+                {storageProvider === "aws_s3" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="endpoint">Custom Endpoint (Optional)</Label>
+                    <Input
+                      id="endpoint"
+                      value={storageConfig.endpoint || ""}
+                      onChange={(e) => setStorageConfig({ ...storageConfig, endpoint: e.target.value })}
+                      placeholder="https://s3.custom-endpoint.com"
+                      data-testid="input-storage-endpoint"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      For S3-compatible services like MinIO, Wasabi, etc.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {storageProvider === "local" && (
+              <div className="space-y-4 p-4 border rounded-lg">
+                <div className="space-y-2">
+                  <Label htmlFor="uploadDir">Upload Directory</Label>
+                  <Input
+                    id="uploadDir"
+                    value={storageConfig.uploadDir || "./uploads"}
+                    onChange={(e) => setStorageConfig({ ...storageConfig, uploadDir: e.target.value })}
+                    placeholder="./uploads"
+                    data-testid="input-storage-upload-dir"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Relative path from the project root where files will be stored.
+                  </p>
+                </div>
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Local storage is not recommended for production deployments as files may be lost during server restarts.
+                  </AlertDescription>
+                </Alert>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-3 pt-4 border-t">
+            {storageProvider !== "replit" && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleTestConnection}
+                disabled={testingConnection}
+                data-testid="button-test-storage-connection"
+              >
+                {testingConnection ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Testing...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 mr-2" />
+                    Test Connection
+                  </>
+                )}
+              </Button>
+            )}
+            <Button
+              type="submit"
+              disabled={updateStorageMutation.isPending}
+              data-testid="button-save-storage"
+            >
+              {updateStorageMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save Storage Settings"
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </form>
+  );
+}
+
 export default function Settings() {
   const { toast } = useToast();
   const { user, refetch: refetchUser } = useAuth();
@@ -1708,6 +2019,10 @@ export default function Settings() {
             <TabsTrigger value="payment-reminders" data-testid="tab-payment-reminders">
               <Clock className="w-4 h-4 mr-2" />
               Payment Reminders
+            </TabsTrigger>
+            <TabsTrigger value="storage" data-testid="tab-storage">
+              <HardDrive className="w-4 h-4 mr-2" />
+              Storage
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -2666,6 +2981,10 @@ export default function Settings() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="storage" className="space-y-6">
+          <StorageSettings />
         </TabsContent>
       </Tabs>
 
