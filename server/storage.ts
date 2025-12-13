@@ -379,6 +379,15 @@ export interface IStorage {
   deleteTimeEntry(ctx: RLSContext, id: string): Promise<boolean>;
   markTimeEntriesAsBilled(ctx: RLSContext, timeEntryIds: string[], invoiceId: string): Promise<boolean>;
 
+  // In-App Notifications
+  getUserNotifications(ctx: RLSContext, userId: string, limit?: number): Promise<schema.Notification[]>;
+  getUnreadNotificationCount(ctx: RLSContext, userId: string): Promise<number>;
+  createNotification(ctx: RLSContext, notification: schema.InsertNotification): Promise<schema.Notification>;
+  markNotificationAsRead(ctx: RLSContext, id: string, userId: string): Promise<schema.Notification | undefined>;
+  markAllNotificationsAsRead(ctx: RLSContext, userId: string): Promise<number>;
+  deleteNotification(ctx: RLSContext, id: string, userId: string): Promise<boolean>;
+  createDueDateNotifications(ctx: RLSContext): Promise<number>;
+
   // ========== SUPER ADMIN CONTROL PANEL ==========
   
   // Enquiries/Leads Management
@@ -4465,6 +4474,187 @@ export class DatabaseStorage implements IStorage {
       .set({ isActive: false, updatedAt: new Date() })
       .where(eq(schema.subscriptionPlans.id, id));
     return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  // ===== IN-APP NOTIFICATIONS =====
+
+  async getUserNotifications(ctx: RLSContext, userId: string, limit: number = 50): Promise<schema.Notification[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.notifications)
+      .where(and(
+        eq(schema.notifications.tenantId, tenantId),
+        eq(schema.notifications.userId, userId)
+      ))
+      .orderBy(desc(schema.notifications.createdAt))
+      .limit(limit);
+  }
+
+  async getUnreadNotificationCount(ctx: RLSContext, userId: string): Promise<number> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select({ count: sql<number>`count(*)::int` })
+      .from(schema.notifications)
+      .where(and(
+        eq(schema.notifications.tenantId, tenantId),
+        eq(schema.notifications.userId, userId),
+        eq(schema.notifications.isRead, false)
+      ));
+    return result[0]?.count || 0;
+  }
+
+  async createNotification(ctx: RLSContext, notification: schema.InsertNotification): Promise<schema.Notification> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.notifications)
+      .values({ ...notification, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async markNotificationAsRead(ctx: RLSContext, id: string, userId: string): Promise<schema.Notification | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.notifications)
+      .set({ isRead: true, readAt: new Date() })
+      .where(and(
+        eq(schema.notifications.id, id),
+        eq(schema.notifications.tenantId, tenantId),
+        eq(schema.notifications.userId, userId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async markAllNotificationsAsRead(ctx: RLSContext, userId: string): Promise<number> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.notifications)
+      .set({ isRead: true, readAt: new Date() })
+      .where(and(
+        eq(schema.notifications.tenantId, tenantId),
+        eq(schema.notifications.userId, userId),
+        eq(schema.notifications.isRead, false)
+      ));
+    return result.rowCount || 0;
+  }
+
+  async deleteNotification(ctx: RLSContext, id: string, userId: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.notifications)
+      .where(and(
+        eq(schema.notifications.id, id),
+        eq(schema.notifications.tenantId, tenantId),
+        eq(schema.notifications.userId, userId)
+      ));
+    return result.rowCount ? result.rowCount > 0 : false;
+  }
+
+  async createDueDateNotifications(ctx: RLSContext): Promise<number> {
+    const tenantId = requireTenant(ctx);
+    const today = new Date();
+    const threeDaysFromNow = new Date(today);
+    threeDaysFromNow.setDate(today.getDate() + 3);
+
+    // Get invoices due within 3 days that haven't been paid
+    const dueSoonInvoices = await db.select()
+      .from(schema.invoices)
+      .leftJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
+      .where(and(
+        eq(schema.invoices.tenantId, tenantId),
+        lte(schema.invoices.dueDate, threeDaysFromNow),
+        gte(schema.invoices.dueDate, today),
+        or(
+          eq(schema.invoices.status, "sent"),
+          eq(schema.invoices.status, "viewed"),
+          eq(schema.invoices.status, "partially_paid")
+        )
+      ));
+
+    // Get overdue invoices
+    const overdueInvoices = await db.select()
+      .from(schema.invoices)
+      .leftJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
+      .where(and(
+        eq(schema.invoices.tenantId, tenantId),
+        lte(schema.invoices.dueDate, today),
+        or(
+          eq(schema.invoices.status, "sent"),
+          eq(schema.invoices.status, "viewed"),
+          eq(schema.invoices.status, "partially_paid"),
+          eq(schema.invoices.status, "overdue")
+        )
+      ));
+
+    // Get all users for this tenant to notify
+    const users = await db.select()
+      .from(schema.users)
+      .where(eq(schema.users.tenantId, tenantId));
+
+    let notificationsCreated = 0;
+
+    // Create notifications for due soon invoices
+    for (const row of dueSoonInvoices) {
+      const invoice = row.invoices;
+      const client = row.clients;
+      for (const user of users) {
+        // Check if notification already exists for this invoice/user combo
+        const existing = await db.select()
+          .from(schema.notifications)
+          .where(and(
+            eq(schema.notifications.tenantId, tenantId),
+            eq(schema.notifications.userId, user.id),
+            eq(schema.notifications.type, "invoice_due_soon"),
+            eq(schema.notifications.relatedEntityId, invoice.id)
+          ))
+          .limit(1);
+
+        if (existing.length === 0) {
+          await db.insert(schema.notifications).values({
+            tenantId,
+            userId: user.id,
+            type: "invoice_due_soon",
+            title: "Invoice Due Soon",
+            message: `Invoice ${invoice.invoiceNumber} for ${client?.name || 'Unknown Client'} is due on ${new Date(invoice.dueDate).toLocaleDateString()}`,
+            link: `/invoices/${invoice.id}`,
+            relatedEntityType: "invoice",
+            relatedEntityId: invoice.id,
+            isRead: false,
+          });
+          notificationsCreated++;
+        }
+      }
+    }
+
+    // Create notifications for overdue invoices
+    for (const row of overdueInvoices) {
+      const invoice = row.invoices;
+      const client = row.clients;
+      for (const user of users) {
+        const existing = await db.select()
+          .from(schema.notifications)
+          .where(and(
+            eq(schema.notifications.tenantId, tenantId),
+            eq(schema.notifications.userId, user.id),
+            eq(schema.notifications.type, "invoice_overdue"),
+            eq(schema.notifications.relatedEntityId, invoice.id)
+          ))
+          .limit(1);
+
+        if (existing.length === 0) {
+          await db.insert(schema.notifications).values({
+            tenantId,
+            userId: user.id,
+            type: "invoice_overdue",
+            title: "Invoice Overdue",
+            message: `Invoice ${invoice.invoiceNumber} for ${client?.name || 'Unknown Client'} is overdue (was due ${new Date(invoice.dueDate).toLocaleDateString()})`,
+            link: `/invoices/${invoice.id}`,
+            relatedEntityType: "invoice",
+            relatedEntityId: invoice.id,
+            isRead: false,
+          });
+          notificationsCreated++;
+        }
+      }
+    }
+
+    return notificationsCreated;
   }
 }
 

@@ -2060,6 +2060,46 @@ export const insertPlatformInvoiceSchema = createInsertSchema(platformInvoices).
 export type InsertPlatformInvoice = z.infer<typeof insertPlatformInvoiceSchema>;
 export type PlatformInvoice = typeof platformInvoices.$inferSelect;
 
+// ===== IN-APP NOTIFICATIONS =====
+
+export const notificationTypeEnum = pgEnum("notification_type", [
+  "invoice_due_soon",
+  "invoice_overdue",
+  "payment_received",
+  "estimate_accepted",
+  "estimate_rejected",
+  "recurring_invoice_generated",
+  "system"
+]);
+
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  type: notificationTypeEnum("type").notNull(),
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  link: text("link"),
+  relatedEntityType: text("related_entity_type"),
+  relatedEntityId: varchar("related_entity_id"),
+  isRead: boolean("is_read").default(false).notNull(),
+  readAt: timestamp("read_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("notifications_tenant_id_idx").on(table.tenantId),
+  userIdIdx: index("notifications_user_id_idx").on(table.userId),
+  isReadIdx: index("notifications_is_read_idx").on(table.isRead),
+}));
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  readAt: true,
+});
+
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;
+
 // Pagination and Filtering Types
 export interface PaginationParams {
   page: number;

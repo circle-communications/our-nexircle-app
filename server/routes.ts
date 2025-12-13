@@ -2105,6 +2105,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Update invoice payment status
       await storage.updateInvoicePaymentStatus(ctx, validatedData.invoiceId);
+
+      // Create payment received notification for all tenant users
+      try {
+        const client = await storage.getClient(ctx, invoice.clientId);
+        const users = await storage.getAllUsers(ctx);
+        
+        for (const user of users) {
+          await storage.createNotification(ctx, {
+            userId: user.id,
+            type: "payment_received",
+            title: "Payment Received",
+            message: `Payment of $${paymentAmount.toFixed(2)} received for Invoice ${invoice.invoiceNumber} from ${client?.name || 'Unknown Client'}`,
+            link: `/invoices/${invoice.id}`,
+            relatedEntityType: "payment",
+            relatedEntityId: payment.id,
+            isRead: false,
+          });
+        }
+      } catch (notifError) {
+        console.error("Failed to create payment notification:", notifError);
+      }
       
       res.status(201).json(payment);
     } catch (error) {
@@ -5768,6 +5789,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error regenerating magic link:", error);
       res.status(500).json({ error: "Failed to regenerate magic link" });
+    }
+  });
+
+  // ===== IN-APP NOTIFICATIONS ROUTES =====
+
+  // Get user notifications
+  app.get("/api/notifications", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const limit = parseInt(req.query.limit as string) || 50;
+      const notifications = await storage.getUserNotifications(ctx, req.user.userId, limit);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  // Get unread notification count
+  app.get("/api/notifications/unread-count", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const count = await storage.getUnreadNotificationCount(ctx, req.user.userId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  // Mark notification as read
+  app.patch("/api/notifications/:id/read", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const notification = await storage.markNotificationAsRead(ctx, id, req.user.userId);
+      
+      if (!notification) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ error: "Failed to mark notification as read" });
+    }
+  });
+
+  // Mark all notifications as read
+  app.post("/api/notifications/mark-all-read", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const count = await storage.markAllNotificationsAsRead(ctx, req.user.userId);
+      res.json({ success: true, count });
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ error: "Failed to mark all notifications as read" });
+    }
+  });
+
+  // Delete notification
+  app.delete("/api/notifications/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const success = await storage.deleteNotification(ctx, id, req.user.userId);
+      
+      if (!success) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting notification:", error);
+      res.status(500).json({ error: "Failed to delete notification" });
+    }
+  });
+
+  // Generate due date notifications (can be called via cron or manually)
+  app.post("/api/notifications/generate-due-date-alerts", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const count = await storage.createDueDateNotifications(ctx);
+      res.json({ success: true, notificationsCreated: count });
+    } catch (error) {
+      console.error("Error generating due date notifications:", error);
+      res.status(500).json({ error: "Failed to generate notifications" });
     }
   });
 
