@@ -806,6 +806,7 @@ export const deliveryNoteItems = pgTable("delivery_note_items", {
 export const insertDeliveryNoteItemSchema = createInsertSchema(deliveryNoteItems).omit({
   id: true,
   tenantId: true,
+  deliveryNoteId: true,
 });
 
 export type InsertDeliveryNoteItem = z.infer<typeof insertDeliveryNoteItemSchema>;
@@ -1555,6 +1556,9 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
   tenantId: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  startDate: z.coerce.date().optional().nullable(),
+  endDate: z.coerce.date().optional().nullable(),
 });
 
 export type InsertProject = z.infer<typeof insertProjectSchema>;

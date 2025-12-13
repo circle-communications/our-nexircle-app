@@ -88,8 +88,11 @@ export default function ProjectForm() {
     mutationFn: async (values: ProjectFormValues) => {
       const payload = {
         ...values,
-        startDate: values.startDate ? new Date(values.startDate).toISOString() : null,
-        endDate: values.endDate ? new Date(values.endDate).toISOString() : null,
+        hourlyRate: values.hourlyRate ? values.hourlyRate : undefined,
+        budget: values.budget ? values.budget : undefined,
+        description: values.description?.trim() || undefined,
+        startDate: values.startDate ? new Date(values.startDate).toISOString() : undefined,
+        endDate: values.endDate ? new Date(values.endDate).toISOString() : undefined,
       };
 
       if (isEditing) {

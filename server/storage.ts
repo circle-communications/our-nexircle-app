@@ -1809,6 +1809,7 @@ export class DatabaseStorage implements IStorage {
 
     const itemsWithDeliveryNoteId = items.map(item => ({
       ...item,
+      tenantId,
       deliveryNoteId: createdDeliveryNote.id
     }));
 
@@ -1855,6 +1856,7 @@ export class DatabaseStorage implements IStorage {
     if (items.length > 0) {
       const itemsWithDeliveryNoteId = items.map(item => ({
         ...item,
+        tenantId,
         deliveryNoteId: id
       }));
       await db.insert(schema.deliveryNoteItems).values(itemsWithDeliveryNoteId);
@@ -3462,7 +3464,6 @@ export class DatabaseStorage implements IStorage {
 
   async getAgingReport(ctx: RLSContext): Promise<Array<{ invoiceId: string; clientName: string; invoiceNumber: string; dueDate: string; amountDue: string; daysOverdue: number }>> {
     const tenantId = requireTenant(ctx);
-    const today = new Date().toISOString().split('T')[0];
     
     const results = await db
       .select({
@@ -3471,7 +3472,7 @@ export class DatabaseStorage implements IStorage {
         invoiceNumber: schema.invoices.invoiceNumber,
         dueDate: schema.invoices.dueDate,
         amountDue: schema.invoices.amountDue,
-        daysOverdue: sql<number>`EXTRACT(DAY FROM (CURRENT_DATE - ${schema.invoices.dueDate}::date))::int`
+        daysOverdue: sql<number>`(CURRENT_DATE - ${schema.invoices.dueDate}::date)::int`
       })
       .from(schema.invoices)
       .innerJoin(schema.clients, eq(schema.invoices.clientId, schema.clients.id))
@@ -3480,7 +3481,7 @@ export class DatabaseStorage implements IStorage {
         sql`${schema.invoices.status} IN ('sent', 'overdue', 'partially_paid')`,
         sql`${schema.invoices.dueDate}::date < CURRENT_DATE`
       ))
-      .orderBy(desc(sql`EXTRACT(DAY FROM (CURRENT_DATE - ${schema.invoices.dueDate}::date))`));
+      .orderBy(desc(sql`(CURRENT_DATE - ${schema.invoices.dueDate}::date)`));
 
     return results.map(r => ({
       invoiceId: r.invoiceId,
