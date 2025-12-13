@@ -283,13 +283,13 @@ export interface IStorage {
   updateCompanySettings(ctx: RLSContext, settings: UpdateCompanySettings): Promise<CompanySettings>;
 
   // Document Templates
-  getAllDocumentTemplates(type?: "invoice" | "estimate"): Promise<DocumentTemplate[]>;
-  getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined>;
-  getDefaultDocumentTemplate(type: "invoice" | "estimate"): Promise<DocumentTemplate | undefined>;
-  createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate>;
-  updateDocumentTemplate(id: string, template: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined>;
-  deleteDocumentTemplate(id: string): Promise<boolean>;
-  setDefaultDocumentTemplate(id: string, type: "invoice" | "estimate"): Promise<void>;
+  getAllDocumentTemplates(ctx: RLSContext, type?: "invoice" | "estimate"): Promise<DocumentTemplate[]>;
+  getDocumentTemplate(ctx: RLSContext, id: string): Promise<DocumentTemplate | undefined>;
+  getDefaultDocumentTemplate(ctx: RLSContext, type: "invoice" | "estimate"): Promise<DocumentTemplate | undefined>;
+  createDocumentTemplate(ctx: RLSContext, template: InsertDocumentTemplate): Promise<DocumentTemplate>;
+  updateDocumentTemplate(ctx: RLSContext, id: string, template: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined>;
+  deleteDocumentTemplate(ctx: RLSContext, id: string): Promise<boolean>;
+  setDefaultDocumentTemplate(ctx: RLSContext, id: string, type: "invoice" | "estimate"): Promise<void>;
 
   // Payment Reminder Rules
   getAllPaymentReminderRules(ctx: RLSContext): Promise<PaymentReminderRule[]>;
@@ -3100,25 +3100,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Document Templates Methods
-  async getAllDocumentTemplates(type?: "invoice" | "estimate"): Promise<DocumentTemplate[]> {
+  async getAllDocumentTemplates(ctx: RLSContext, type?: "invoice" | "estimate"): Promise<DocumentTemplate[]> {
+    const tenantId = requireTenant(ctx);
     if (type) {
       return await db.select().from(schema.documentTemplates)
-        .where(eq(schema.documentTemplates.type, type))
+        .where(and(
+          eq(schema.documentTemplates.tenantId, tenantId),
+          eq(schema.documentTemplates.type, type)
+        ))
         .orderBy(desc(schema.documentTemplates.isDefault), asc(schema.documentTemplates.name));
     }
     return await db.select().from(schema.documentTemplates)
+      .where(eq(schema.documentTemplates.tenantId, tenantId))
       .orderBy(desc(schema.documentTemplates.isDefault), asc(schema.documentTemplates.type), asc(schema.documentTemplates.name));
   }
 
-  async getDocumentTemplate(id: string): Promise<DocumentTemplate | undefined> {
+  async getDocumentTemplate(ctx: RLSContext, id: string): Promise<DocumentTemplate | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db.select().from(schema.documentTemplates)
-      .where(eq(schema.documentTemplates.id, id));
+      .where(and(
+        eq(schema.documentTemplates.id, id),
+        eq(schema.documentTemplates.tenantId, tenantId)
+      ));
     return result[0];
   }
 
-  async getDefaultDocumentTemplate(type: "invoice" | "estimate"): Promise<DocumentTemplate | undefined> {
+  async getDefaultDocumentTemplate(ctx: RLSContext, type: "invoice" | "estimate"): Promise<DocumentTemplate | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db.select().from(schema.documentTemplates)
       .where(and(
+        eq(schema.documentTemplates.tenantId, tenantId),
         eq(schema.documentTemplates.type, type),
         eq(schema.documentTemplates.isDefault, true)
       ))
@@ -3126,37 +3137,51 @@ export class DatabaseStorage implements IStorage {
     return result[0];
   }
 
-  async createDocumentTemplate(template: InsertDocumentTemplate): Promise<DocumentTemplate> {
-    const result = await db.insert(schema.documentTemplates).values(template).returning();
+  async createDocumentTemplate(ctx: RLSContext, template: InsertDocumentTemplate): Promise<DocumentTemplate> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.documentTemplates).values({ ...template, tenantId }).returning();
     return result[0];
   }
 
-  async updateDocumentTemplate(id: string, template: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined> {
+  async updateDocumentTemplate(ctx: RLSContext, id: string, template: Partial<InsertDocumentTemplate>): Promise<DocumentTemplate | undefined> {
+    const tenantId = requireTenant(ctx);
     const result = await db.update(schema.documentTemplates)
       .set({ ...template, updatedAt: new Date() })
-      .where(eq(schema.documentTemplates.id, id))
+      .where(and(
+        eq(schema.documentTemplates.id, id),
+        eq(schema.documentTemplates.tenantId, tenantId)
+      ))
       .returning();
     return result[0];
   }
 
-  async deleteDocumentTemplate(id: string): Promise<boolean> {
+  async deleteDocumentTemplate(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
     const result = await db.delete(schema.documentTemplates)
-      .where(eq(schema.documentTemplates.id, id));
+      .where(and(
+        eq(schema.documentTemplates.id, id),
+        eq(schema.documentTemplates.tenantId, tenantId)
+      ));
     return result.rowCount !== null && result.rowCount > 0;
   }
 
-  async setDefaultDocumentTemplate(id: string, type: "invoice" | "estimate"): Promise<void> {
+  async setDefaultDocumentTemplate(ctx: RLSContext, id: string, type: "invoice" | "estimate"): Promise<void> {
+    const tenantId = requireTenant(ctx);
     await db.transaction(async (tx) => {
       await tx.update(schema.documentTemplates)
         .set({ isDefault: false, updatedAt: new Date() })
         .where(and(
+          eq(schema.documentTemplates.tenantId, tenantId),
           eq(schema.documentTemplates.type, type),
           eq(schema.documentTemplates.isDefault, true)
         ));
       
       await tx.update(schema.documentTemplates)
         .set({ isDefault: true, updatedAt: new Date() })
-        .where(eq(schema.documentTemplates.id, id));
+        .where(and(
+          eq(schema.documentTemplates.id, id),
+          eq(schema.documentTemplates.tenantId, tenantId)
+        ));
     });
   }
 

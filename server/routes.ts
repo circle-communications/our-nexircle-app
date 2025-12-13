@@ -4241,19 +4241,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Document Templates Routes
-  app.get("/api/document-templates", async (req, res) => {
+  app.get("/api/document-templates", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const type = req.query.type as "invoice" | "estimate" | undefined;
-      const templates = await storage.getAllDocumentTemplates(type);
+      const templates = await storage.getAllDocumentTemplates(ctx, type);
       res.json(templates);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch document templates" });
     }
   });
 
-  app.get("/api/document-templates/:id", async (req, res) => {
+  app.get("/api/document-templates/:id", requireAuth, async (req, res) => {
     try {
-      const template = await storage.getDocumentTemplate(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const template = await storage.getDocumentTemplate(ctx, req.params.id);
       if (!template) {
         return res.status(404).json({ error: "Template not found" });
       }
@@ -4263,10 +4265,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/document-templates/default/:type", async (req, res) => {
+  app.get("/api/document-templates/default/:type", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const type = req.params.type as "invoice" | "estimate";
-      const template = await storage.getDefaultDocumentTemplate(type);
+      const template = await storage.getDefaultDocumentTemplate(ctx, type);
       if (!template) {
         return res.status(404).json({ error: "No default template found" });
       }
@@ -4276,11 +4279,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/document-templates", async (req, res) => {
+  app.post("/api/document-templates", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { insertDocumentTemplateSchema } = await import("@shared/schema");
       const validatedData = insertDocumentTemplateSchema.parse(req.body);
-      const template = await storage.createDocumentTemplate(validatedData);
+      const template = await storage.createDocumentTemplate(ctx, validatedData);
       res.status(201).json(template);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -4290,11 +4294,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.put("/api/document-templates/:id", async (req, res) => {
+  app.put("/api/document-templates/:id", requireAuth, async (req, res) => {
     try {
+      const ctx = createRLSContext(req.user);
       const { updateDocumentTemplateSchema } = await import("@shared/schema");
       const validatedData = updateDocumentTemplateSchema.parse(req.body);
-      const template = await storage.updateDocumentTemplate(req.params.id, validatedData);
+      const template = await storage.updateDocumentTemplate(ctx, req.params.id, validatedData);
       if (!template) {
         return res.status(404).json({ error: "Template not found" });
       }
@@ -4307,9 +4312,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/document-templates/:id", async (req, res) => {
+  app.delete("/api/document-templates/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteDocumentTemplate(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteDocumentTemplate(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Template not found" });
       }
@@ -4319,13 +4325,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/document-templates/:id/set-default", async (req, res) => {
+  app.post("/api/document-templates/:id/set-default", requireAuth, async (req, res) => {
     try {
-      const template = await storage.getDocumentTemplate(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const template = await storage.getDocumentTemplate(ctx, req.params.id);
       if (!template) {
         return res.status(404).json({ error: "Template not found" });
       }
-      await storage.setDefaultDocumentTemplate(req.params.id, template.type);
+      await storage.setDefaultDocumentTemplate(ctx, req.params.id, template.type);
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to set default template" });
