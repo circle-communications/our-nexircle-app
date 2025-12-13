@@ -1148,11 +1148,19 @@ export const documentTemplateTypeEnum = pgEnum("document_template_type", [
   "estimate",
 ]);
 
+export const templateStyleEnum = pgEnum("template_style", [
+  "classic",
+  "modern",
+  "minimalist",
+  "professional",
+]);
+
 export const documentTemplates = pgTable("document_templates", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   type: documentTemplateTypeEnum("type").notNull(),
+  templateStyle: varchar("template_style", { length: 20 }).default("classic"),
   isDefault: boolean("is_default").default(false).notNull(),
   primaryColor: varchar("primary_color", { length: 7 }).default("#7c3aed").notNull(),
   secondaryColor: varchar("secondary_color", { length: 7 }).default("#333333"),

@@ -530,6 +530,7 @@ function TemplatesManagement() {
   
   const [formData, setFormData] = useState({
     name: "",
+    templateStyle: "classic",
     primaryColor: "#7c3aed",
     secondaryColor: "#333333",
     accentColor: "#666666",
@@ -616,6 +617,7 @@ function TemplatesManagement() {
     setEditingTemplate(null);
     setFormData({
       name: `${type === "invoice" ? "Invoice" : "Estimate"} Template`,
+      templateStyle: "classic",
       primaryColor: "#7c3aed",
       secondaryColor: "#333333",
       accentColor: "#666666",
@@ -641,6 +643,7 @@ function TemplatesManagement() {
     setTemplateType(template.type);
     setFormData({
       name: template.name,
+      templateStyle: (template as any).templateStyle || "classic",
       primaryColor: template.primaryColor || "#7c3aed",
       secondaryColor: template.secondaryColor || "#333333",
       accentColor: template.accentColor || "#666666",
@@ -671,6 +674,7 @@ function TemplatesManagement() {
     const templateData = {
       name: formData.name,
       type: templateType,
+      templateStyle: formData.templateStyle,
       primaryColor: formData.primaryColor,
       secondaryColor: formData.secondaryColor,
       accentColor: formData.accentColor,
@@ -938,6 +942,26 @@ function TemplatesManagement() {
                   placeholder="Professional Invoice"
                   data-testid="input-template-name"
                 />
+              </div>
+
+              {/* Template Style */}
+              <div className="space-y-2">
+                <Label>Template Style</Label>
+                <Select 
+                  value={formData.templateStyle} 
+                  onValueChange={(v) => setFormData({...formData, templateStyle: v})}
+                >
+                  <SelectTrigger data-testid="select-template-style">
+                    <SelectValue placeholder="Select a style" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="classic">Classic - Traditional layout with clean lines</SelectItem>
+                    <SelectItem value="modern">Modern - Gradient header with bold accents</SelectItem>
+                    <SelectItem value="minimalist">Minimalist - Clean and simple design</SelectItem>
+                    <SelectItem value="professional">Professional - Corporate look with sidebar</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">Choose how your invoice PDF will look</p>
               </div>
 
               {/* Brand Colors Section */}
