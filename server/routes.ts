@@ -2690,6 +2690,210 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Reports Export - CSV, Excel, PDF with date filtering
+  app.get("/api/reports/export", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user!);
+      const exportFormat = (req.query.format as string) || 'csv';
+      const dateFrom = req.query.dateFrom ? new Date(req.query.dateFrom as string) : undefined;
+      const dateTo = req.query.dateTo ? new Date(req.query.dateTo as string) : undefined;
+
+      // Get all necessary data
+      const invoices = await storage.getAllInvoices(ctx);
+      const expenses = await storage.getAllExpenses(ctx);
+      const clients = await storage.getAllClients(ctx);
+
+      // Filter by date if provided
+      const filteredInvoices = invoices.filter(inv => {
+        const invDate = new Date(inv.invoiceDate);
+        if (dateFrom && invDate < dateFrom) return false;
+        if (dateTo && invDate > dateTo) return false;
+        return true;
+      });
+
+      const filteredExpenses = expenses.filter(exp => {
+        const expDate = new Date(exp.expenseDate);
+        if (dateFrom && expDate < dateFrom) return false;
+        if (dateTo && expDate > dateTo) return false;
+        return true;
+      });
+
+      // Calculate analytics
+      const paidInvoices = filteredInvoices.filter(inv => inv.status === 'paid' || inv.status === 'partially_paid');
+      const totalRevenue = paidInvoices.reduce((sum, inv) => sum + parseFloat(inv.amountPaid || '0'), 0);
+      const totalExpenses = filteredExpenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0);
+      const netProfit = totalRevenue - totalExpenses;
+
+      // Top clients by revenue
+      const clientRevenue: { [key: string]: { name: string; revenue: number } } = {};
+      paidInvoices.forEach(inv => {
+        const client = clients.find(c => c.id === inv.clientId);
+        const clientName = client?.name || 'Unknown';
+        if (!clientRevenue[inv.clientId]) {
+          clientRevenue[inv.clientId] = { name: clientName, revenue: 0 };
+        }
+        clientRevenue[inv.clientId].revenue += parseFloat(inv.amountPaid || '0');
+      });
+      const topClients = Object.values(clientRevenue)
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 10);
+
+      // Expense breakdown by category
+      const expenseByCategory: { [key: string]: number } = {};
+      filteredExpenses.forEach(exp => {
+        const cat = exp.category || 'Uncategorized';
+        expenseByCategory[cat] = (expenseByCategory[cat] || 0) + parseFloat(exp.amount);
+      });
+      const expenseBreakdown = Object.entries(expenseByCategory)
+        .map(([category, amount]) => ({ category, totalAmount: amount }))
+        .sort((a, b) => b.totalAmount - a.totalAmount);
+
+      const companySettings = await storage.getCompanySettings(ctx);
+      const currencySymbol = companySettings?.currency || 'USD';
+      const format = exportFormat;
+
+      if (format === 'csv') {
+        const escapeCSV = (field: any): string => {
+          const str = String(field ?? '');
+          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+            return `"${str.replace(/"/g, '""')}"`;
+          }
+          return str;
+        };
+
+        const csvRows = [
+          ['Financial Report'],
+          ['Generated on', new Date().toISOString().split('T')[0]],
+          dateFrom ? ['From', dateFrom.toISOString().split('T')[0]] : [],
+          dateTo ? ['To', dateTo.toISOString().split('T')[0]] : [],
+          [''],
+          ['Financial Summary'],
+          ['Metric', 'Amount'],
+          ['Total Revenue', `${currencySymbol} ${totalRevenue.toFixed(2)}`],
+          ['Total Expenses', `${currencySymbol} ${totalExpenses.toFixed(2)}`],
+          ['Net Profit', `${currencySymbol} ${netProfit.toFixed(2)}`],
+          [''],
+          ['Top Clients by Revenue'],
+          ['Client Name', 'Revenue'],
+          ...topClients.map((client) => [
+            client.name,
+            `${currencySymbol} ${client.revenue.toFixed(2)}`
+          ]),
+          [''],
+          ['Expense Breakdown'],
+          ['Category', 'Amount'],
+          ...expenseBreakdown.map((expense) => [
+            expense.category,
+            `${currencySymbol} ${expense.totalAmount.toFixed(2)}`
+          ]),
+        ].filter(row => row.length > 0);
+
+        const csvContent = csvRows.map(row => row.map(escapeCSV).join(',')).join('\n');
+        
+        res.setHeader('Content-Type', 'text/csv;charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename=financial_report.csv');
+        res.send(csvContent);
+      } else if (format === 'excel') {
+        const XLSX = await import('xlsx');
+        const workbook = XLSX.utils.book_new();
+
+        // Summary sheet
+        const summaryData = [
+          ['Financial Report'],
+          ['Generated on', new Date().toISOString().split('T')[0]],
+          ...(dateFrom ? [['From', dateFrom.toISOString().split('T')[0]]] : []),
+          ...(dateTo ? [['To', dateTo.toISOString().split('T')[0]]] : []),
+          [],
+          ['Metric', 'Amount'],
+          ['Total Revenue', totalRevenue],
+          ['Total Expenses', totalExpenses],
+          ['Net Profit', netProfit],
+        ];
+        const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
+        XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+        // Top Clients sheet
+        const clientsData = [
+          ['Top Clients by Revenue'],
+          ['Client Name', 'Revenue'],
+          ...topClients.map((client) => [
+            client.name,
+            client.revenue
+          ])
+        ];
+        const clientsSheet = XLSX.utils.aoa_to_sheet(clientsData);
+        XLSX.utils.book_append_sheet(workbook, clientsSheet, 'Top Clients');
+
+        // Expenses sheet
+        const expensesData = [
+          ['Expense Breakdown'],
+          ['Category', 'Amount'],
+          ...expenseBreakdown.map((expense) => [
+            expense.category,
+            expense.totalAmount
+          ])
+        ];
+        const expensesSheet = XLSX.utils.aoa_to_sheet(expensesData);
+        XLSX.utils.book_append_sheet(workbook, expensesSheet, 'Expenses');
+
+        const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+        
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename=financial_report.xlsx');
+        res.send(buffer);
+      } else if (format === 'pdf') {
+        const PDFDocument = (await import('pdfkit')).default;
+        const doc = new PDFDocument({ margin: 50 });
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'attachment; filename=financial_report.pdf');
+        doc.pipe(res);
+
+        // Title
+        doc.fontSize(20).text('Financial Report', { align: 'center' });
+        doc.moveDown();
+        doc.fontSize(10).text(`Generated on: ${new Date().toLocaleDateString()}`, { align: 'center' });
+        if (dateFrom && dateTo) {
+          doc.text(`Period: ${dateFrom.toLocaleDateString()} - ${dateTo.toLocaleDateString()}`, { align: 'center' });
+        }
+        doc.moveDown(2);
+
+        // Summary
+        doc.fontSize(14).text('Financial Summary', { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10);
+        doc.text(`Total Revenue: ${currencySymbol} ${totalRevenue.toLocaleString()}`);
+        doc.text(`Total Expenses: ${currencySymbol} ${totalExpenses.toLocaleString()}`);
+        doc.text(`Net Profit: ${currencySymbol} ${netProfit.toLocaleString()}`);
+        doc.moveDown(1.5);
+
+        // Top Clients
+        doc.fontSize(14).text('Top Clients by Revenue', { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10);
+        topClients.forEach((client) => {
+          doc.text(`${client.name}: ${currencySymbol} ${client.revenue.toLocaleString()}`);
+        });
+        doc.moveDown(1.5);
+
+        // Expense Breakdown
+        doc.fontSize(14).text('Expense Breakdown', { underline: true });
+        doc.moveDown(0.5);
+        doc.fontSize(10);
+        expenseBreakdown.slice(0, 10).forEach((expense) => {
+          doc.text(`${expense.category}: ${currencySymbol} ${expense.totalAmount.toLocaleString()}`);
+        });
+
+        doc.end();
+      } else {
+        res.status(400).json({ error: 'Invalid format. Use csv, excel, or pdf.' });
+      }
+    } catch (error) {
+      console.error("Report export error:", error);
+      res.status(500).json({ error: "Failed to export report" });
+    }
+  });
+
   // Financial Dashboard Analytics - Revenue trends over time
   app.get("/api/analytics/revenue-trends", requireAuth, async (req, res) => {
     try {

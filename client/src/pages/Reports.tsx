@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Download, TrendingUp, TrendingDown, Loader2, Calendar, Package, AlertTriangle, DollarSign } from "lucide-react";
+import { Download, TrendingUp, TrendingDown, Loader2, Calendar, Package, AlertTriangle, DollarSign, CalendarIcon, X, Filter, FileText, FileSpreadsheet, Sheet } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,6 +10,12 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Legend, ResponsiveContainer } from "recharts";
 import { getCurrencySymbol } from "@/lib/currency";
 import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar as CalendarComponent } from "@/components/ui/calendar";
+import { format, startOfDay, endOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, subDays, subMonths, subYears } from "date-fns";
+import { cn } from "@/lib/utils";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 
 interface AnalyticsData {
   summary: {
@@ -78,22 +84,109 @@ interface TaxSummaryData {
   }>;
 }
 
+interface DateRange {
+  from: Date | undefined;
+  to: Date | undefined;
+}
+
+type DurationPreset = 'today' | 'yesterday' | 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'lastQuarter' | 'thisYear' | 'lastYear' | 'last7Days' | 'last30Days' | 'last90Days' | 'allTime' | 'custom';
+
+const durationPresets: { label: string; value: DurationPreset }[] = [
+  { label: "Today", value: "today" },
+  { label: "Yesterday", value: "yesterday" },
+  { label: "This Week", value: "thisWeek" },
+  { label: "Last Week", value: "lastWeek" },
+  { label: "This Month", value: "thisMonth" },
+  { label: "Last Month", value: "lastMonth" },
+  { label: "This Quarter", value: "thisQuarter" },
+  { label: "Last Quarter", value: "lastQuarter" },
+  { label: "This Year", value: "thisYear" },
+  { label: "Last Year", value: "lastYear" },
+  { label: "Last 7 Days", value: "last7Days" },
+  { label: "Last 30 Days", value: "last30Days" },
+  { label: "Last 90 Days", value: "last90Days" },
+  { label: "All Time", value: "allTime" },
+];
+
+function getDateRangeFromPreset(preset: DurationPreset): DateRange {
+  const now = new Date();
+  switch (preset) {
+    case 'today':
+      return { from: startOfDay(now), to: endOfDay(now) };
+    case 'yesterday':
+      const yesterday = subDays(now, 1);
+      return { from: startOfDay(yesterday), to: endOfDay(yesterday) };
+    case 'thisWeek':
+      return { from: startOfWeek(now, { weekStartsOn: 1 }), to: endOfWeek(now, { weekStartsOn: 1 }) };
+    case 'lastWeek':
+      const lastWeekStart = startOfWeek(subDays(now, 7), { weekStartsOn: 1 });
+      return { from: lastWeekStart, to: endOfWeek(lastWeekStart, { weekStartsOn: 1 }) };
+    case 'thisMonth':
+      return { from: startOfMonth(now), to: endOfMonth(now) };
+    case 'lastMonth':
+      const lastMonth = subMonths(now, 1);
+      return { from: startOfMonth(lastMonth), to: endOfMonth(lastMonth) };
+    case 'thisQuarter':
+      return { from: startOfQuarter(now), to: endOfQuarter(now) };
+    case 'lastQuarter':
+      const lastQuarter = subMonths(now, 3);
+      return { from: startOfQuarter(lastQuarter), to: endOfQuarter(lastQuarter) };
+    case 'thisYear':
+      return { from: startOfYear(now), to: endOfYear(now) };
+    case 'lastYear':
+      const lastYear = subYears(now, 1);
+      return { from: startOfYear(lastYear), to: endOfYear(lastYear) };
+    case 'last7Days':
+      return { from: startOfDay(subDays(now, 6)), to: endOfDay(now) };
+    case 'last30Days':
+      return { from: startOfDay(subDays(now, 29)), to: endOfDay(now) };
+    case 'last90Days':
+      return { from: startOfDay(subDays(now, 89)), to: endOfDay(now) };
+    case 'allTime':
+    default:
+      return { from: undefined, to: undefined };
+  }
+}
+
 export default function Reports() {
   const { toast } = useToast();
   const [heatmapPeriod, setHeatmapPeriod] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
   const [taxYear, setTaxYear] = useState<number>(new Date().getFullYear());
   const [taxQuarter, setTaxQuarter] = useState<number | undefined>(undefined);
+  const [durationPreset, setDurationPreset] = useState<DurationPreset>('thisMonth');
+  const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('thisMonth'));
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handlePresetChange = (preset: DurationPreset) => {
+    setDurationPreset(preset);
+    if (preset !== 'custom') {
+      setDateRange(getDateRangeFromPreset(preset));
+    }
+  };
+
+  const buildQueryParams = () => {
+    const params = new URLSearchParams();
+    if (dateRange.from) {
+      params.set('dateFrom', dateRange.from.toISOString());
+    }
+    if (dateRange.to) {
+      params.set('dateTo', dateRange.to.toISOString());
+    }
+    return params.toString();
+  };
+
+  const queryParams = buildQueryParams();
   
   const { data: analytics, isLoading: isLoadingAnalytics } = useQuery<AnalyticsData>({
-    queryKey: ["/api/reports/analytics"],
+    queryKey: ["/api/reports/analytics", queryParams],
   });
 
   const { data: revenueHeatmap, isLoading: isLoadingHeatmap } = useQuery<RevenueHeatmapData[]>({
-    queryKey: [`/api/reports/revenue-heatmap?period=${heatmapPeriod}`, heatmapPeriod],
+    queryKey: [`/api/reports/revenue-heatmap?period=${heatmapPeriod}${queryParams ? `&${queryParams}` : ''}`, heatmapPeriod, queryParams],
   });
 
   const { data: salesByProduct, isLoading: isLoadingSales } = useQuery<SalesData[]>({
-    queryKey: ["/api/reports/sales-by-product"],
+    queryKey: ["/api/reports/sales-by-product", queryParams],
   });
 
   const { data: agingReport, isLoading: isLoadingAging } = useQuery<AgingData[]>({
@@ -101,7 +194,7 @@ export default function Reports() {
   });
 
   const { data: profitMargins, isLoading: isLoadingProfit } = useQuery<ProfitMarginData[]>({
-    queryKey: ["/api/reports/profit-margins"],
+    queryKey: ["/api/reports/profit-margins", queryParams],
   });
 
   const { data: taxSummary, isLoading: isLoadingTax } = useQuery<TaxSummaryData>({
@@ -114,54 +207,47 @@ export default function Reports() {
 
   const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
-  const handleExportCSV = () => {
+  const handleExport = async (exportFormat: 'csv' | 'excel' | 'pdf') => {
     if (!analytics) return;
+    setIsExporting(true);
 
     try {
-      const escapeCSV = (field: string): string => {
-        const str = String(field ?? '');
-        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      };
+      const params = new URLSearchParams();
+      params.set('format', exportFormat);
+      if (dateRange.from) {
+        params.set('dateFrom', dateRange.from.toISOString());
+      }
+      if (dateRange.to) {
+        params.set('dateTo', dateRange.to.toISOString());
+      }
 
-      const csvRows = [
-        ['Financial Summary'],
-        ['Metric', 'Amount'],
-        ['Total Revenue', `${currencySymbol}${parseFloat(analytics.summary.totalRevenue).toFixed(2)}`],
-        ['Total Expenses', `${currencySymbol}${parseFloat(analytics.summary.totalExpenses).toFixed(2)}`],
-        ['Net Profit', `${currencySymbol}${parseFloat(analytics.summary.netProfit).toFixed(2)}`],
-        [''],
-        ['Top Clients by Revenue'],
-        ['Client Name', 'Revenue'],
-        ...analytics.topClients.map(client => [
-          client.clientName,
-          `${currencySymbol}${parseFloat(client.revenue).toFixed(2)}`
-        ]),
-        [''],
-        ['Expense Breakdown'],
-        ['Category', 'Amount'],
-        ...analytics.expenseBreakdown.map(expense => [
-          expense.category,
-          `${currencySymbol}${parseFloat(expense.totalAmount).toFixed(2)}`
-        ]),
-      ];
+      const response = await fetch(`/api/reports/export?${params.toString()}`, {
+        credentials: 'include',
+      });
 
-      const csvContent = csvRows.map(row => row.map(escapeCSV).join(',')).join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `financial_report_${new Date().toISOString().split('T')[0]}.csv`;
+      
+      const extension = exportFormat === 'excel' ? 'xlsx' : exportFormat;
+      const dateStr = dateRange.from && dateRange.to 
+        ? `_${format(dateRange.from, 'yyyyMMdd')}-${format(dateRange.to, 'yyyyMMdd')}`
+        : `_${new Date().toISOString().split('T')[0]}`;
+      link.download = `financial_report${dateStr}.${extension}`;
+      
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      window.URL.revokeObjectURL(url);
 
       toast({
         title: "Export successful",
-        description: "Your financial report has been downloaded as CSV.",
+        description: `Your ${exportFormat.toUpperCase()} report has been downloaded.`,
       });
     } catch (error) {
       console.error('Export error:', error);
@@ -170,7 +256,24 @@ export default function Reports() {
         description: "There was an error exporting the report. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setIsExporting(false);
     }
+  };
+
+  const clearDateRange = () => {
+    setDurationPreset('allTime');
+    setDateRange({ from: undefined, to: undefined });
+  };
+
+  const getPresetLabel = () => {
+    if (durationPreset === 'custom') {
+      if (dateRange.from && dateRange.to) {
+        return `${format(dateRange.from, 'MMM d')} - ${format(dateRange.to, 'MMM d, yyyy')}`;
+      }
+      return 'Custom Range';
+    }
+    return durationPresets.find(p => p.value === durationPreset)?.label || 'Select Period';
   };
 
   if (isLoadingAnalytics) {
@@ -193,15 +296,137 @@ export default function Reports() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold mb-2">Reports & Analytics</h1>
-          <p className="text-muted-foreground">Business insights and financial overview</p>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold mb-2">Reports & Analytics</h1>
+            <p className="text-muted-foreground">Business insights and financial overview</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={isExporting} data-testid="button-export-report">
+                  <Download className="w-4 h-4 mr-2" />
+                  {isExporting ? "Exporting..." : "Download Report"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Export Format</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => handleExport('csv')} data-testid="menu-export-csv">
+                  <FileText className="w-4 h-4 mr-2" />
+                  CSV (.csv)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('excel')} data-testid="menu-export-excel">
+                  <FileSpreadsheet className="w-4 h-4 mr-2" />
+                  Excel (.xlsx)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('pdf')} data-testid="menu-export-pdf">
+                  <Sheet className="w-4 h-4 mr-2" />
+                  PDF (.pdf)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-        <Button onClick={handleExportCSV} data-testid="button-export-report">
-          <Download className="w-4 h-4 mr-2" />
-          Export CSV
-        </Button>
+
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Filter className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-medium">Filter by Duration:</span>
+              </div>
+              
+              <div className="flex flex-wrap items-center gap-2">
+                <Select value={durationPreset} onValueChange={(v) => handlePresetChange(v as DurationPreset)}>
+                  <SelectTrigger className="w-[180px]" data-testid="select-duration-preset">
+                    <SelectValue>{getPresetLabel()}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {durationPresets.map((preset) => (
+                      <SelectItem key={preset.value} value={preset.value}>
+                        {preset.label}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="custom">Custom Range</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {durationPreset === 'custom' && (
+                  <div className="flex items-center gap-2">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "justify-start text-left font-normal",
+                            !dateRange.from && "text-muted-foreground"
+                          )}
+                          data-testid="button-date-from"
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {dateRange.from ? format(dateRange.from, "PPP") : "From"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <CalendarComponent
+                          mode="single"
+                          selected={dateRange.from}
+                          onSelect={(date) => setDateRange(prev => ({ ...prev, from: date }))}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    
+                    <span className="text-muted-foreground">to</span>
+                    
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          className={cn(
+                            "justify-start text-left font-normal",
+                            !dateRange.to && "text-muted-foreground"
+                          )}
+                          data-testid="button-date-to"
+                        >
+                          <CalendarIcon className="mr-2 h-4 w-4" />
+                          {dateRange.to ? format(dateRange.to, "PPP") : "To"}
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <CalendarComponent
+                          mode="single"
+                          selected={dateRange.to}
+                          onSelect={(date) => setDateRange(prev => ({ ...prev, to: date }))}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                  </div>
+                )}
+
+                {(dateRange.from || dateRange.to) && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={clearDateRange}
+                    data-testid="button-clear-dates"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                )}
+
+                {dateRange.from && dateRange.to && durationPreset !== 'custom' && (
+                  <Badge variant="secondary" className="text-xs">
+                    {format(dateRange.from, 'MMM d')} - {format(dateRange.to, 'MMM d, yyyy')}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -257,7 +482,7 @@ export default function Reports() {
       </div>
 
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList>
+        <TabsList className="flex-wrap">
           <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
           <TabsTrigger value="revenue" data-testid="tab-revenue">Revenue Trends</TabsTrigger>
           <TabsTrigger value="sales" data-testid="tab-sales">Product Sales</TabsTrigger>
@@ -663,7 +888,7 @@ export default function Reports() {
 
         <TabsContent value="tax" className="space-y-6">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-4">
+            <CardHeader className="flex flex-row items-center justify-between gap-4 flex-wrap">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <DollarSign className="w-5 h-5 text-primary" />
@@ -705,7 +930,6 @@ export default function Reports() {
                 </div>
               ) : taxSummary ? (
                 <div className="space-y-6">
-                  {/* Summary Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <Card>
                       <CardContent className="p-4">
@@ -742,7 +966,6 @@ export default function Reports() {
                     </Card>
                   </div>
 
-                  {/* Monthly Breakdown Chart */}
                   {taxSummary.monthlyBreakdown.length > 0 && (
                     <Card>
                       <CardHeader>
@@ -787,7 +1010,6 @@ export default function Reports() {
                     </Card>
                   )}
 
-                  {/* Detailed Breakdown Table */}
                   {taxSummary.monthlyBreakdown.length > 0 && (
                     <Card>
                       <CardHeader>
@@ -809,7 +1031,6 @@ export default function Reports() {
                               <div className="text-right text-muted-foreground">{month.invoices}</div>
                             </div>
                           ))}
-                          {/* Total Row */}
                           <div className="grid grid-cols-4 gap-4 p-3 border-t bg-muted font-semibold">
                             <div>Total</div>
                             <div className="text-right">{currencySymbol}{taxSummary.summary.totalSales.toLocaleString()}</div>
