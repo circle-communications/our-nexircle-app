@@ -2,7 +2,7 @@ import puppeteer, { type Browser } from "puppeteer";
 import { format } from "date-fns";
 import qrcode from "qrcode";
 import { storage } from "../storage";
-import type { CompanySettings } from "@shared/schema";
+import type { CompanySettings, DocumentTemplate } from "@shared/schema";
 
 // Types for document data
 export interface InvoiceData {
@@ -287,12 +287,28 @@ export class PdfGeneratorService {
   /**
    * Generate Invoice PDF
    */
-  async generateInvoicePdf(data: InvoiceData, companySettings?: CompanySettings | null, verificationUrl?: string): Promise<Buffer> {
+  async generateInvoicePdf(data: InvoiceData, companySettings?: CompanySettings | null, verificationUrl?: string, documentTemplate?: DocumentTemplate | null): Promise<Buffer> {
     // Use provided company settings or default
     const company = companySettings || this.getDefaultCompanySettings();
     
-    // Generate QR code if verification URL provided
-    const qrCode = verificationUrl ? await this.generateQrCode(verificationUrl) : '';
+    // Use template settings or defaults
+    const primaryColor = documentTemplate?.primaryColor || '#7c3aed';
+    const secondaryColor = documentTemplate?.secondaryColor || '#333333';
+    const accentColor = documentTemplate?.accentColor || '#666666';
+    const fontFamily = documentTemplate?.fontFamily || 'Segoe UI, sans-serif';
+    const fontSize = documentTemplate?.fontSize || 12;
+    const showLogo = documentTemplate?.showLogo ?? true;
+    const showQrCode = documentTemplate?.showQrCode ?? true;
+    const headerText = documentTemplate?.headerText || '';
+    const footerText = documentTemplate?.footerText || '';
+    const templateTerms = documentTemplate?.termsAndConditions || '';
+    const marginTop = documentTemplate?.pageMarginTop || 20;
+    const marginBottom = documentTemplate?.pageMarginBottom || 20;
+    const marginLeft = documentTemplate?.pageMarginLeft || 20;
+    const marginRight = documentTemplate?.pageMarginRight || 20;
+    
+    // Generate QR code if verification URL provided and template allows
+    const qrCode = (verificationUrl && showQrCode) ? await this.generateQrCode(verificationUrl) : '';
 
     // Build company address line
     const companyAddressLines = [];
@@ -312,15 +328,15 @@ export class PdfGeneratorService {
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      font-size: 12px;
-      color: #333;
+      font-family: ${fontFamily};
+      font-size: ${fontSize}px;
+      color: ${secondaryColor};
       line-height: 1.6;
     }
     .container {
       max-width: 800px;
       margin: 0 auto;
-      padding: 30px;
+      padding: ${marginTop}px ${marginRight}px ${marginBottom}px ${marginLeft}px;
     }
     .header {
       display: flex;
@@ -328,7 +344,7 @@ export class PdfGeneratorService {
       align-items: flex-start;
       margin-bottom: 40px;
       padding-bottom: 20px;
-      border-bottom: 3px solid #2563eb;
+      border-bottom: 3px solid ${primaryColor};
     }
     .company-info {
       flex: 1;
@@ -336,7 +352,7 @@ export class PdfGeneratorService {
     .company-name {
       font-size: 28px;
       font-weight: bold;
-      color: #2563eb;
+      color: ${primaryColor};
       margin-bottom: 8px;
     }
     .document-type {

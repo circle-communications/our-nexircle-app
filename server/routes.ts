@@ -4593,6 +4593,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get company settings with RLS context
       const companySettings = await storage.getCompanySettings(ctx);
+      
+      // Get default document template for invoice styling
+      const documentTemplate = await storage.getDefaultDocumentTemplate(ctx, "invoice");
 
       const invoiceData: InvoiceData = {
         invoiceNumber: invoice.invoiceNumber,
@@ -4629,7 +4632,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         notes: invoice.notes || undefined,
       };
 
-      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData, companySettings);
+      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData, companySettings, undefined, documentTemplate);
 
       // Set response headers for PDF
       res.setHeader('Content-Type', 'application/pdf');
