@@ -510,8 +510,8 @@ export function AdvancedDataTable<T = any>({
       )}
 
       {/* Table */}
-      <div className="rounded-md border">
-        <Table>
+      <div className="rounded-md border overflow-x-auto">
+        <Table className="min-w-[600px]">
           <TableHeader>
             <TableRow>
               {enableBulkSelect && (

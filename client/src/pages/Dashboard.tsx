@@ -226,10 +226,10 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 animate-fade-slide-in">
-        <div>
-          <h1 className="text-4xl font-bold tracking-tight mb-2">Dashboard</h1>
-          <p className="text-base text-muted-foreground">Welcome back! Here's your business overview.</p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between animate-fade-slide-in">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight mb-2">Dashboard</h1>
+          <p className="text-sm sm:text-base text-muted-foreground">Welcome back! Here's your business overview.</p>
         </div>
         <DashboardSettings preferences={preferences} onPreferencesChange={setPreferences} />
       </div>
@@ -381,7 +381,7 @@ export default function Dashboard() {
       <div className="space-y-6">
         <h2 className="text-2xl font-semibold">Financial Analytics</h2>
         <Tabs defaultValue="revenue" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5 max-w-4xl">
+          <TabsList className="flex flex-wrap h-auto gap-1 p-1 w-full max-w-4xl">
             <TabsTrigger value="revenue" data-testid="tab-revenue-trends">Revenue & Profit</TabsTrigger>
             <TabsTrigger value="payments" data-testid="tab-payment-trends">Payments</TabsTrigger>
             <TabsTrigger value="invoices" data-testid="tab-invoice-status">Invoices</TabsTrigger>

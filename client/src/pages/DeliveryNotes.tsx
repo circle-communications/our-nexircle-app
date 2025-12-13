@@ -280,12 +280,12 @@ export default function DeliveryNotes() {
         exportDateFieldLabel="Delivery Date"
       />
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={statusFilter} onValueChange={(value) => {
           setStatusFilter(value);
           setPage(1);
-        }} className="flex-1">
-          <TabsList>
+        }} className="flex-1 overflow-x-auto">
+          <TabsList className="inline-flex h-auto flex-wrap gap-1 p-1">
             <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
             <TabsTrigger value="draft" data-testid="tab-draft">Draft</TabsTrigger>
             <TabsTrigger value="dispatched" data-testid="tab-dispatched">Dispatched</TabsTrigger>
