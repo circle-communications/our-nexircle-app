@@ -24,6 +24,7 @@ import { createRLSContext } from './rls-context';
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
 import { Client as ObjectStorageClient } from "@replit/object-storage";
+import { createStorageProvider, getStorageProviderForTenant, type StorageProviderType, type StorageConfig } from "./services/storageService";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -4347,35 +4348,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/upload-logo", upload.single('file'), async (req, res) => {
+  app.post("/api/upload-logo", requireAuth, upload.single('file'), async (req, res) => {
     try {
       if (!req.file) {
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      // Use Replit Object Storage client
-      const objectStorage = new ObjectStorageClient();
-
-      // Generate a unique filename
-      const timestamp = Date.now();
-      const ext = req.file.originalname.split('.').pop();
-      const filename = `logos/logo-${timestamp}.${ext}`;
-
-      // Upload using Replit Object Storage
-      const { ok, error } = await objectStorage.uploadFromBytes(filename, req.file.buffer);
+      const tenantId = req.user?.tenantId;
       
-      if (!ok) {
-        console.error("Logo upload error:", error);
-        return res.status(500).json({ error: "Failed to upload logo" });
+      // Get storage provider based on tenant settings
+      let storageProvider;
+      if (tenantId) {
+        storageProvider = await getStorageProviderForTenant(tenantId, storage);
+      } else {
+        storageProvider = createStorageProvider("replit");
       }
 
-      // Generate URL for serving the logo
-      const publicUrl = `/public-objects/${filename}`;
+      // Generate a unique filename
+      const ext = req.file.originalname.split('.').pop();
+      const filename = `logo-${Date.now()}.${ext}`;
 
-      res.json({ url: publicUrl });
+      // Upload using the configured storage provider
+      const result = await storageProvider.upload(
+        req.file.buffer,
+        filename,
+        req.file.mimetype
+      );
+      
+      if (!result.success) {
+        console.error("Logo upload error:", result.error);
+        return res.status(500).json({ error: result.error || "Failed to upload logo" });
+      }
+
+      res.json({ url: result.url, key: result.key });
     } catch (error) {
       console.error("Logo upload error:", error);
       res.status(500).json({ error: "Failed to upload logo" });
+    }
+  });
+
+  // Storage connection test endpoint
+  app.post("/api/storage/test", requireAuth, async (req, res) => {
+    try {
+      const { provider, config } = req.body as { provider: StorageProviderType; config?: StorageConfig };
+      
+      if (!provider) {
+        return res.status(400).json({ error: "Storage provider is required" });
+      }
+
+      const storageProvider = createStorageProvider(provider, config);
+      const result = await storageProvider.testConnection();
+
+      if (result.success) {
+        res.json({ success: true, message: "Connection successful" });
+      } else {
+        res.status(400).json({ success: false, error: result.error });
+      }
+    } catch (error) {
+      console.error("Storage test error:", error);
+      res.status(500).json({ 
+        success: false, 
+        error: error instanceof Error ? error.message : "Connection test failed" 
+      });
+    }
+  });
+
+  // Save storage settings endpoint
+  app.put("/api/storage/settings", requireAuth, async (req, res) => {
+    try {
+      const { provider, config } = req.body as { provider: StorageProviderType; config?: StorageConfig };
+      
+      if (!provider) {
+        return res.status(400).json({ error: "Storage provider is required" });
+      }
+
+      const ctx = createRLSContext(req.user!);
+      
+      const settings = await storage.updateCompanySettings(ctx, {
+        storageProvider: provider,
+        storageConfig: config || null,
+      });
+
+      res.json({ 
+        success: true, 
+        message: "Storage settings saved successfully",
+        storageProvider: settings.storageProvider,
+      });
+    } catch (error) {
+      console.error("Error saving storage settings:", error);
+      res.status(500).json({ error: "Failed to save storage settings" });
     }
   });
 

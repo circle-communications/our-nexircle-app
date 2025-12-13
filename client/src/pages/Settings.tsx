@@ -1301,7 +1301,7 @@ function StorageSettings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ storageProvider, storageConfig }),
+        body: JSON.stringify({ provider: storageProvider, config: storageConfig }),
       });
       const result = await response.json();
       if (response.ok && result.success) {
