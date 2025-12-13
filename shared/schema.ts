@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum, index, uniqueIndex, check, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum, index, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1109,9 +1109,6 @@ export const insertDocumentSendLogSchema = createInsertSchema(documentSendLogs).
 export type InsertDocumentSendLog = z.infer<typeof insertDocumentSendLogSchema>;
 export type DocumentSendLog = typeof documentSendLogs.$inferSelect;
 
-// Storage Provider Enum
-export const storageProviderEnum = pgEnum("storage_provider", ["replit", "aws_s3", "cloudflare_r2", "digitalocean_spaces", "local"]);
-
 // Company Settings (for PDF branding and organization info)
 export const companySettings = pgTable("company_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -1128,8 +1125,6 @@ export const companySettings = pgTable("company_settings", {
   taxId: text("tax_id"),
   logoUrl: text("logo_url"),
   currency: varchar("currency", { length: 3 }).default("USD").notNull(),
-  storageProvider: storageProviderEnum("storage_provider").default("replit"),
-  storageConfig: jsonb("storage_config"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
