@@ -1065,11 +1065,26 @@ export class PdfGeneratorService {
   /**
    * Generate Estimate PDF
    */
-  async generateEstimatePdf(data: EstimateData, companySettings?: CompanySettings | null, verificationUrl?: string): Promise<Buffer> {
+  async generateEstimatePdf(data: EstimateData, companySettings?: CompanySettings | null, verificationUrl?: string, documentTemplate?: DocumentTemplate | null): Promise<Buffer> {
     // Use provided company settings or default
     const company = companySettings || this.getDefaultCompanySettings();
     
-    const qrCode = verificationUrl ? await this.generateQrCode(verificationUrl) : '';
+    // Use template settings or defaults
+    const primaryColor = documentTemplate?.primaryColor || '#7c3aed';
+    const secondaryColor = documentTemplate?.secondaryColor || '#333333';
+    const accentColor = documentTemplate?.accentColor || '#666666';
+    const fontFamily = documentTemplate?.fontFamily || 'Segoe UI, sans-serif';
+    const fontSize = documentTemplate?.fontSize || 12;
+    const showQrCode = documentTemplate?.showQrCode ?? true;
+    const headerText = documentTemplate?.headerText || '';
+    const footerText = documentTemplate?.footerText || '';
+    const marginTop = documentTemplate?.pageMarginTop || 20;
+    const marginBottom = documentTemplate?.pageMarginBottom || 20;
+    const marginLeft = documentTemplate?.pageMarginLeft || 20;
+    const marginRight = documentTemplate?.pageMarginRight || 20;
+    const templateStyle = documentTemplate?.templateStyle || 'classic';
+    
+    const qrCode = (verificationUrl && showQrCode) ? await this.generateQrCode(verificationUrl) : '';
 
     // Build company address line
     const companyAddressLines = [];
@@ -1079,6 +1094,15 @@ export class PdfGeneratorService {
     if (company.zipCode) companyAddressLines.push(company.zipCode);
     if (company.country) companyAddressLines.push(company.country);
     const companyAddress = companyAddressLines.join('<br>');
+
+    // Use different templates based on style
+    if (templateStyle === 'modern') {
+      return this.generateModernEstimatePdf(data, company, companyAddress, primaryColor, secondaryColor, accentColor, fontFamily, fontSize, marginTop, marginBottom, marginLeft, marginRight, qrCode, headerText, footerText);
+    } else if (templateStyle === 'minimalist') {
+      return this.generateMinimalistEstimatePdf(data, company, companyAddress, primaryColor, secondaryColor, accentColor, fontFamily, fontSize, marginTop, marginBottom, marginLeft, marginRight, qrCode, headerText, footerText);
+    } else if (templateStyle === 'professional') {
+      return this.generateProfessionalEstimatePdf(data, company, companyAddress, primaryColor, secondaryColor, accentColor, fontFamily, fontSize, marginTop, marginBottom, marginLeft, marginRight, qrCode, headerText, footerText);
+    }
 
     const html = `
 <!DOCTYPE html>
@@ -1391,6 +1415,347 @@ export class PdfGeneratorService {
 </html>
     `;
 
+    return this.generatePdfFromHtml(html);
+  }
+
+  /**
+   * Generate Modern Style Estimate PDF - Clean gradient header with bold accents
+   */
+  private async generateModernEstimatePdf(
+    data: EstimateData, company: CompanySettings, companyAddress: string,
+    primaryColor: string, secondaryColor: string, accentColor: string,
+    fontFamily: string, fontSize: number,
+    marginTop: number, marginBottom: number, marginLeft: number, marginRight: number,
+    qrCode: string, headerText: string, footerText: string
+  ): Promise<Buffer> {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Estimate ${data.estimateNumber}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: ${fontFamily}; font-size: ${fontSize}px; color: ${secondaryColor}; line-height: 1.6; background: #fff; }
+    .container { max-width: 800px; margin: 0 auto; padding: ${marginTop}px ${marginRight}px ${marginBottom}px ${marginLeft}px; }
+    .header-banner { background: linear-gradient(135deg, ${primaryColor} 0%, ${this.adjustColor(primaryColor, -30)} 100%); color: white; padding: 30px; margin: -${marginTop}px -${marginRight}px 30px -${marginLeft}px; }
+    .header-content { display: flex; justify-content: space-between; align-items: center; }
+    .company-name { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
+    .company-details { font-size: 11px; opacity: 0.9; margin-top: 8px; }
+    .estimate-badge { background: rgba(255,255,255,0.2); padding: 15px 25px; border-radius: 8px; text-align: right; }
+    .estimate-title { font-size: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; }
+    .estimate-number { font-size: 14px; margin-top: 5px; opacity: 0.9; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
+    .info-box { background: #f8fafc; padding: 20px; border-radius: 8px; border-left: 4px solid ${primaryColor}; }
+    .info-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: ${accentColor}; letter-spacing: 1px; margin-bottom: 8px; }
+    .info-value { font-size: 14px; font-weight: 600; color: #1e293b; }
+    .info-details { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .items-table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
+    .items-table th { background: ${primaryColor}; color: white; padding: 12px 10px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .items-table th:first-child { border-radius: 6px 0 0 0; }
+    .items-table th:last-child { border-radius: 0 6px 0 0; text-align: right; }
+    .items-table td { padding: 14px 10px; border-bottom: 1px solid #e2e8f0; font-size: 12px; }
+    .items-table tr:nth-child(even) { background: #f8fafc; }
+    .items-table td.number { text-align: right; }
+    .item-name { font-weight: 600; color: #1e293b; }
+    .item-desc { font-size: 10px; color: #64748b; margin-top: 2px; }
+    .totals-wrapper { display: flex; justify-content: flex-end; }
+    .totals { width: 320px; background: #f8fafc; border-radius: 8px; overflow: hidden; }
+    .total-row { display: flex; justify-content: space-between; padding: 10px 16px; font-size: 12px; }
+    .total-row.grand { background: ${primaryColor}; color: white; font-size: 16px; font-weight: 700; }
+    .footer-section { margin-top: 30px; padding-top: 20px; border-top: 2px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; }
+    .notes { flex: 1; }
+    .notes-title { font-size: 11px; font-weight: 700; color: ${primaryColor}; margin-bottom: 6px; }
+    .notes-text { font-size: 10px; color: #64748b; }
+    .qr-section { text-align: center; }
+    .qr-section img { width: 80px; height: 80px; }
+    .qr-label { font-size: 8px; color: #94a3b8; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-banner">
+      ${headerText ? `<div style="font-size: 10px; margin-bottom: 15px; opacity: 0.8;">${headerText}</div>` : ''}
+      <div class="header-content">
+        <div>
+          <div class="company-name">${company.name}</div>
+          <div class="company-details">
+            ${company.email ? `${company.email}` : ''} ${company.phone ? `| ${company.phone}` : ''}
+            ${company.website ? `<br>${company.website}` : ''}
+          </div>
+        </div>
+        <div class="estimate-badge">
+          <div class="estimate-title">Estimate</div>
+          <div class="estimate-number">#${data.estimateNumber}</div>
+        </div>
+      </div>
+    </div>
+    <div class="info-grid">
+      <div class="info-box">
+        <div class="info-label">Prepared For</div>
+        <div class="info-value">${data.client.name}</div>
+        <div class="info-details">
+          ${data.client.company ? `${data.client.company}<br>` : ''}
+          ${data.client.email || ''} ${data.client.phone ? `| ${data.client.phone}` : ''}
+          ${data.client.billingAddress ? `<br>${data.client.billingAddress}` : ''}
+        </div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">Estimate Details</div>
+        <div class="info-value">Date: ${this.formatDate(data.estimateDate)}</div>
+        <div class="info-details">
+          Valid Until: ${this.formatDate(data.expiryDate)}<br>
+          ${data.reference ? `Reference: ${data.reference}` : ''}
+        </div>
+      </div>
+    </div>
+    <table class="items-table">
+      <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+      <tbody>
+        ${data.items.map(item => `
+          <tr>
+            <td><div class="item-name">${item.itemName}</div>${item.description ? `<div class="item-desc">${item.description}</div>` : ''}</td>
+            <td class="number">${item.quantity}</td>
+            <td class="number">${this.formatCurrency(item.rate, data.currency)}</td>
+            <td class="number">${this.formatCurrency(item.amount, data.currency)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    <div class="totals-wrapper">
+      <div class="totals">
+        <div class="total-row"><span>Subtotal</span><span>${this.formatCurrency(data.subtotal, data.currency)}</span></div>
+        ${parseFloat(data.discount) > 0 ? `<div class="total-row"><span>Discount</span><span>-${this.formatCurrency(data.discount, data.currency)}</span></div>` : ''}
+        ${parseFloat(data.taxAmount) > 0 ? `<div class="total-row"><span>Tax</span><span>${this.formatCurrency(data.taxAmount, data.currency)}</span></div>` : ''}
+        <div class="total-row grand"><span>Total</span><span>${this.formatCurrency(data.total, data.currency)}</span></div>
+      </div>
+    </div>
+    <div class="footer-section">
+      <div class="notes">
+        ${data.terms ? `<div class="notes-title">Terms & Conditions</div><div class="notes-text">${data.terms}</div>` : ''}
+        ${data.notes ? `<div class="notes-title" style="margin-top:10px;">Notes</div><div class="notes-text">${data.notes}</div>` : ''}
+        <div style="margin-top:15px; font-size:9px; color:#94a3b8;">This estimate is valid until ${this.formatDate(data.expiryDate)}${footerText ? ` | ${footerText}` : ''}</div>
+      </div>
+      ${qrCode ? `<div class="qr-section"><img src="${qrCode}" alt="QR"><div class="qr-label">Scan to verify</div></div>` : ''}
+    </div>
+  </div>
+</body>
+</html>`;
+    return this.generatePdfFromHtml(html);
+  }
+
+  /**
+   * Generate Minimalist Style Estimate PDF - Clean and simple
+   */
+  private async generateMinimalistEstimatePdf(
+    data: EstimateData, company: CompanySettings, companyAddress: string,
+    primaryColor: string, secondaryColor: string, accentColor: string,
+    fontFamily: string, fontSize: number,
+    marginTop: number, marginBottom: number, marginLeft: number, marginRight: number,
+    qrCode: string, headerText: string, footerText: string
+  ): Promise<Buffer> {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Estimate ${data.estimateNumber}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: ${fontFamily}; font-size: ${fontSize}px; color: #333; line-height: 1.8; background: #fff; }
+    .container { max-width: 700px; margin: 0 auto; padding: ${marginTop + 20}px ${marginRight}px ${marginBottom}px ${marginLeft}px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 50px; }
+    .company-name { font-size: 24px; font-weight: 300; letter-spacing: 2px; color: #111; }
+    .estimate-info { text-align: right; }
+    .estimate-title { font-size: 12px; letter-spacing: 3px; color: #888; text-transform: uppercase; margin-bottom: 5px; }
+    .estimate-number { font-size: 18px; font-weight: 600; color: #111; }
+    .estimate-date { font-size: 11px; color: #888; margin-top: 5px; }
+    .divider { height: 1px; background: #e0e0e0; margin: 30px 0; }
+    .parties { display: flex; justify-content: space-between; margin-bottom: 40px; }
+    .party { max-width: 45%; }
+    .party-label { font-size: 10px; letter-spacing: 2px; color: #888; text-transform: uppercase; margin-bottom: 10px; }
+    .party-name { font-size: 14px; font-weight: 600; color: #111; }
+    .party-details { font-size: 11px; color: #666; line-height: 1.8; }
+    .items-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+    .items-table th { text-align: left; font-size: 10px; letter-spacing: 1px; color: #888; text-transform: uppercase; padding: 12px 0; border-bottom: 1px solid #e0e0e0; }
+    .items-table th:last-child { text-align: right; }
+    .items-table td { padding: 15px 0; border-bottom: 1px solid #f0f0f0; font-size: 12px; color: #333; }
+    .items-table td:last-child { text-align: right; font-weight: 500; }
+    .item-name { font-weight: 500; }
+    .item-desc { font-size: 10px; color: #888; }
+    .totals { text-align: right; margin-bottom: 40px; }
+    .total-line { display: inline-flex; justify-content: space-between; width: 200px; padding: 8px 0; font-size: 12px; }
+    .total-line.grand { font-size: 18px; font-weight: 600; color: #111; border-top: 2px solid #111; padding-top: 15px; margin-top: 10px; }
+    .footer { font-size: 10px; color: #888; text-align: center; margin-top: 50px; padding-top: 20px; border-top: 1px solid #e0e0e0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="company-name">${company.name}</div>
+      <div class="estimate-info">
+        <div class="estimate-title">Estimate</div>
+        <div class="estimate-number">${data.estimateNumber}</div>
+        <div class="estimate-date">${this.formatDate(data.estimateDate)}</div>
+      </div>
+    </div>
+    <div class="parties">
+      <div class="party">
+        <div class="party-label">From</div>
+        <div class="party-name">${company.name}</div>
+        <div class="party-details">${companyAddress.replace(/<br>/g, '<br>')}<br>${company.email || ''}</div>
+      </div>
+      <div class="party">
+        <div class="party-label">To</div>
+        <div class="party-name">${data.client.name}</div>
+        <div class="party-details">${data.client.company || ''}<br>${data.client.email || ''}</div>
+      </div>
+    </div>
+    <table class="items-table">
+      <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+      <tbody>
+        ${data.items.map(item => `
+          <tr>
+            <td><div class="item-name">${item.itemName}</div>${item.description ? `<div class="item-desc">${item.description}</div>` : ''}</td>
+            <td>${item.quantity}</td>
+            <td>${this.formatCurrency(item.rate, data.currency)}</td>
+            <td>${this.formatCurrency(item.amount, data.currency)}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+    <div class="totals">
+      <div class="total-line"><span>Subtotal</span><span>${this.formatCurrency(data.subtotal, data.currency)}</span></div>
+      ${parseFloat(data.discount) > 0 ? `<div class="total-line"><span>Discount</span><span>-${this.formatCurrency(data.discount, data.currency)}</span></div>` : ''}
+      ${parseFloat(data.taxAmount) > 0 ? `<div class="total-line"><span>Tax</span><span>${this.formatCurrency(data.taxAmount, data.currency)}</span></div>` : ''}
+      <div class="total-line grand"><span>Total</span><span>${this.formatCurrency(data.total, data.currency)}</span></div>
+    </div>
+    <div class="footer">
+      ${data.terms ? `Terms: ${data.terms}<br>` : ''}
+      Valid Until: ${this.formatDate(data.expiryDate)} ${footerText ? `<br>${footerText}` : ''}
+    </div>
+  </div>
+</body>
+</html>`;
+    return this.generatePdfFromHtml(html);
+  }
+
+  /**
+   * Generate Professional Style Estimate PDF - Corporate look with sidebar
+   */
+  private async generateProfessionalEstimatePdf(
+    data: EstimateData, company: CompanySettings, companyAddress: string,
+    primaryColor: string, secondaryColor: string, accentColor: string,
+    fontFamily: string, fontSize: number,
+    marginTop: number, marginBottom: number, marginLeft: number, marginRight: number,
+    qrCode: string, headerText: string, footerText: string
+  ): Promise<Buffer> {
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Estimate ${data.estimateNumber}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: ${fontFamily}; font-size: ${fontSize}px; color: #1f2937; line-height: 1.6; background: #fff; }
+    .page { display: flex; min-height: 100vh; }
+    .sidebar { width: 200px; background: ${primaryColor}; color: white; padding: 30px 20px; }
+    .sidebar-logo { font-size: 20px; font-weight: 700; margin-bottom: 30px; }
+    .sidebar-section { margin-bottom: 25px; }
+    .sidebar-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; margin-bottom: 8px; }
+    .sidebar-value { font-size: 11px; line-height: 1.6; }
+    .main { flex: 1; padding: ${marginTop}px ${marginRight}px ${marginBottom}px 30px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 35px; padding-bottom: 20px; border-bottom: 3px solid ${primaryColor}; }
+    .estimate-title { font-size: 36px; font-weight: 800; color: ${primaryColor}; letter-spacing: -1px; }
+    .estimate-meta { text-align: right; }
+    .estimate-number { font-size: 14px; font-weight: 600; color: #111; }
+    .estimate-date { font-size: 11px; color: #6b7280; margin-top: 4px; }
+    .client-section { background: #f9fafb; padding: 20px; border-radius: 8px; margin-bottom: 25px; }
+    .client-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 8px; }
+    .client-name { font-size: 16px; font-weight: 700; color: #111; }
+    .client-details { font-size: 11px; color: #6b7280; margin-top: 5px; }
+    .items-table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
+    .items-table th { background: #f3f4f6; padding: 12px 10px; text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #374151; }
+    .items-table th:last-child { text-align: right; }
+    .items-table td { padding: 14px 10px; border-bottom: 1px solid #e5e7eb; font-size: 11px; }
+    .items-table td:last-child { text-align: right; font-weight: 600; }
+    .item-name { font-weight: 600; color: #111; }
+    .item-desc { font-size: 10px; color: #6b7280; }
+    .totals-wrapper { display: flex; justify-content: flex-end; }
+    .totals { width: 280px; }
+    .total-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 11px; border-bottom: 1px solid #f3f4f6; }
+    .total-row.grand { background: ${primaryColor}; color: white; padding: 12px 15px; font-size: 14px; font-weight: 700; margin-top: 10px; border-radius: 6px; }
+    .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: flex-end; }
+    .terms { font-size: 10px; color: #6b7280; max-width: 60%; }
+    .terms-title { font-weight: 700; color: #374151; margin-bottom: 4px; }
+    .qr-area img { width: 70px; height: 70px; }
+    .qr-label { font-size: 8px; color: #9ca3af; text-align: center; margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="sidebar">
+      <div class="sidebar-logo">${company.name}</div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Contact</div>
+        <div class="sidebar-value">${company.email || ''}<br>${company.phone || ''}</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Address</div>
+        <div class="sidebar-value">${companyAddress.replace(/<br>/g, '<br>')}</div>
+      </div>
+      ${company.taxId ? `<div class="sidebar-section"><div class="sidebar-label">Tax ID</div><div class="sidebar-value">${company.taxId}</div></div>` : ''}
+      ${qrCode ? `<div class="sidebar-section" style="margin-top:auto;"><img src="${qrCode}" style="width:80px;height:80px;"><div style="font-size:8px;opacity:0.7;margin-top:4px;">Scan to verify</div></div>` : ''}
+    </div>
+    <div class="main">
+      <div class="header">
+        <div class="estimate-title">ESTIMATE</div>
+        <div class="estimate-meta">
+          <div class="estimate-number">#${data.estimateNumber}</div>
+          <div class="estimate-date">Date: ${this.formatDate(data.estimateDate)}<br>Valid Until: ${this.formatDate(data.expiryDate)}</div>
+        </div>
+      </div>
+      <div class="client-section">
+        <div class="client-label">Prepared For</div>
+        <div class="client-name">${data.client.name}</div>
+        <div class="client-details">
+          ${data.client.company || ''} ${data.client.email ? `| ${data.client.email}` : ''}
+          ${data.client.billingAddress ? `<br>${data.client.billingAddress}` : ''}
+        </div>
+      </div>
+      <table class="items-table">
+        <thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+        <tbody>
+          ${data.items.map(item => `
+            <tr>
+              <td><div class="item-name">${item.itemName}</div>${item.description ? `<div class="item-desc">${item.description}</div>` : ''}</td>
+              <td>${item.quantity}</td>
+              <td>${this.formatCurrency(item.rate, data.currency)}</td>
+              <td>${this.formatCurrency(item.amount, data.currency)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="totals-wrapper">
+        <div class="totals">
+          <div class="total-row"><span>Subtotal</span><span>${this.formatCurrency(data.subtotal, data.currency)}</span></div>
+          ${parseFloat(data.discount) > 0 ? `<div class="total-row"><span>Discount</span><span>-${this.formatCurrency(data.discount, data.currency)}</span></div>` : ''}
+          ${parseFloat(data.taxAmount) > 0 ? `<div class="total-row"><span>Tax</span><span>${this.formatCurrency(data.taxAmount, data.currency)}</span></div>` : ''}
+          <div class="total-row grand"><span>Total</span><span>${this.formatCurrency(data.total, data.currency)}</span></div>
+        </div>
+      </div>
+      <div class="footer">
+        <div class="terms">
+          ${data.terms ? `<div class="terms-title">Terms & Conditions</div>${data.terms}` : ''}
+          ${data.notes ? `<div class="terms-title" style="margin-top:10px;">Notes</div>${data.notes}` : ''}
+          <div style="margin-top:10px;">This estimate is valid until ${this.formatDate(data.expiryDate)}${footerText ? ` | ${footerText}` : ''}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
     return this.generatePdfFromHtml(html);
   }
 
