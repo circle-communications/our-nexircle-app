@@ -4,14 +4,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Plus, Trash2, Calculator } from "lucide-react";
 import { Link, useLocation, useParams } from "wouter";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { getCurrencySymbol } from "@/lib/currency";
-import type { Client, Item, InsertInvoice } from "@shared/schema";
+import type { Client, Item, InsertInvoice, TaxConfiguration } from "@shared/schema";
 
 interface LineItem {
   id: string;
@@ -40,11 +41,21 @@ export default function InvoiceForm() {
     queryKey: ["/api/items"],
   });
 
+  const { data: taxConfigurations = [] } = useQuery<TaxConfiguration[]>({
+    queryKey: ["/api/tax-configurations"],
+  });
+
+  const { data: defaultTaxConfig } = useQuery<TaxConfiguration | null>({
+    queryKey: ["/api/tax-configurations/default"],
+  });
+
   const { data: existingInvoice, isLoading: isLoadingInvoice } = useQuery<any>({
     queryKey: ["/api/invoices", invoiceId],
     enabled: isEditMode,
   });
 
+  const [selectedTaxConfigId, setSelectedTaxConfigId] = useState<string>("");
+  
   const [lineItems, setLineItems] = useState<LineItem[]>([
     { id: "1", itemId: "", itemName: "", description: "", quantity: 1, rate: 0, discount: 0, taxRate: 0, amount: 0 },
   ]);
@@ -98,10 +109,27 @@ export default function InvoiceForm() {
     }
   }, [existingInvoice, isEditMode]);
 
+  // Set default tax configuration when it loads
+  useEffect(() => {
+    if (defaultTaxConfig && !isEditMode && !selectedTaxConfigId) {
+      setSelectedTaxConfigId(defaultTaxConfig.id);
+      // Apply default tax rate to the initial line item
+      const defaultRate = parseFloat(defaultTaxConfig.rate);
+      setLineItems(prev => prev.map(item => ({
+        ...item,
+        taxRate: item.taxRate === 0 ? defaultRate : item.taxRate
+      })));
+    }
+  }, [defaultTaxConfig, isEditMode, selectedTaxConfigId]);
+
+  // Get the current selected tax configuration
+  const selectedTaxConfig = taxConfigurations.find(tc => tc.id === selectedTaxConfigId);
+  const currentTaxRate = selectedTaxConfig ? parseFloat(selectedTaxConfig.rate) : 0;
+
   const addLineItem = () => {
     setLineItems([
       ...lineItems,
-      { id: Date.now().toString(), itemId: "", itemName: "", description: "", quantity: 1, rate: 0, discount: 0, taxRate: 0, amount: 0 },
+      { id: Date.now().toString(), itemId: "", itemName: "", description: "", quantity: 1, rate: 0, discount: 0, taxRate: currentTaxRate, amount: 0 },
     ]);
   };
 
@@ -123,7 +151,9 @@ export default function InvoiceForm() {
               updated.itemName = selectedItem.name;
               updated.description = selectedItem.description || "";
               updated.rate = parseFloat(selectedItem.unitCost);
-              updated.taxRate = parseFloat(selectedItem.taxRate || "0");
+              // Use item's tax rate if it has one, otherwise use the selected tax config rate
+              const itemTaxRate = parseFloat(selectedItem.taxRate || "0");
+              updated.taxRate = itemTaxRate > 0 ? itemTaxRate : currentTaxRate;
             }
           }
           
@@ -139,6 +169,27 @@ export default function InvoiceForm() {
         return item;
       })
     );
+  };
+
+  // Apply selected tax rate to all line items
+  const applyTaxRateToAll = () => {
+    setLineItems(prev => prev.map(item => ({
+      ...item,
+      taxRate: currentTaxRate
+    })));
+  };
+
+  // Handle tax configuration change
+  const handleTaxConfigChange = (configId: string) => {
+    setSelectedTaxConfigId(configId);
+    const config = taxConfigurations.find(tc => tc.id === configId);
+    if (config) {
+      const newRate = parseFloat(config.rate);
+      setLineItems(prev => prev.map(item => ({
+        ...item,
+        taxRate: newRate
+      })));
+    }
   };
 
   const subtotal = lineItems.reduce((sum, item) => {
@@ -353,8 +404,63 @@ export default function InvoiceForm() {
                     />
                   </div>
                 </div>
-                <div className="text-sm text-muted-foreground">
-                  Currency: {(companySettings as any)?.currency || "USD"} (Change in Settings → Company)
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="taxConfig">Tax Configuration</Label>
+                    <div className="flex gap-2">
+                      <Select
+                        value={selectedTaxConfigId || "none"}
+                        onValueChange={(value) => {
+                          if (value === "none") {
+                            setSelectedTaxConfigId("");
+                          } else {
+                            handleTaxConfigChange(value);
+                          }
+                        }}
+                      >
+                        <SelectTrigger data-testid="select-tax-config">
+                          <SelectValue placeholder="Select tax configuration" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No tax / Manual entry</SelectItem>
+                          {taxConfigurations.filter(tc => tc.isActive).map((config) => (
+                            <SelectItem key={config.id} value={config.id}>
+                              {config.name} ({config.rate}%)
+                              {config.isDefault && " (Default)"}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {selectedTaxConfig && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={applyTaxRateToAll}
+                          className="whitespace-nowrap"
+                          data-testid="button-apply-tax-all"
+                        >
+                          <Calculator className="w-4 h-4 mr-1" />
+                          Apply to All
+                        </Button>
+                      )}
+                    </div>
+                    {selectedTaxConfig && (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="secondary" className="text-xs">
+                          {selectedTaxConfig.region.replace("_", " ").toUpperCase()}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {selectedTaxConfig.taxCode}: {selectedTaxConfig.rate}%
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-end">
+                    <div className="text-sm text-muted-foreground">
+                      Currency: {(companySettings as any)?.currency || "USD"} (Change in Settings)
+                    </div>
+                  </div>
                 </div>
               </CardContent>
             </Card>
