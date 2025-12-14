@@ -18,7 +18,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { NotificationSettings } from "@/components/NotificationSettings";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CompanySettings, Integration, DocumentTemplate } from "@shared/schema";
+import type { CompanySettings, Integration, DocumentTemplate, TaxConfiguration, TaxFilingReminder } from "@shared/schema";
+import { Calculator, Calendar, FileCheck } from "lucide-react";
 
 interface PaymentReminderRule {
   id: string;
@@ -1264,6 +1265,731 @@ function TemplatesManagement() {
   );
 }
 
+const TAX_REGION_LABELS: Record<string, string> = {
+  india_gst: "India GST",
+  eu_vat: "EU VAT",
+  us_sales_tax: "US Sales Tax",
+  uk_vat: "UK VAT",
+  australia_gst: "Australia GST",
+  canada_gst_hst: "Canada GST/HST",
+  custom: "Custom"
+};
+
+function TaxComplianceSettings() {
+  const { toast } = useToast();
+  const [configDialogOpen, setConfigDialogOpen] = useState(false);
+  const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
+  const [editingConfig, setEditingConfig] = useState<TaxConfiguration | null>(null);
+  const [editingReminder, setEditingReminder] = useState<TaxFilingReminder | null>(null);
+
+  const [configFormData, setConfigFormData] = useState({
+    name: "",
+    taxRegion: "custom" as TaxConfiguration["taxRegion"],
+    taxType: "",
+    taxRate: "",
+    taxNumber: "",
+    compoundTax: false,
+    applyToShipping: false,
+    isDefault: false,
+  });
+
+  const [reminderFormData, setReminderFormData] = useState({
+    reminderName: "",
+    taxType: "",
+    filingFrequency: "monthly" as TaxFilingReminder["filingFrequency"],
+    nextDueDate: "",
+    reminderDaysBefore: "7",
+    sendEmail: true,
+    sendNotification: true,
+    notes: "",
+  });
+
+  const { data: taxConfigs = [], isLoading: configsLoading } = useQuery<TaxConfiguration[]>({
+    queryKey: ["/api/tax-configurations"],
+  });
+
+  const { data: reminders = [], isLoading: remindersLoading } = useQuery<TaxFilingReminder[]>({
+    queryKey: ["/api/tax-filing-reminders"],
+  });
+
+  const createConfigMutation = useMutation({
+    mutationFn: async (data: Partial<TaxConfiguration>) => {
+      return await apiRequest("POST", "/api/tax-configurations", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-configurations"] });
+      toast({ description: "Tax configuration created successfully" });
+      setConfigDialogOpen(false);
+      resetConfigForm();
+    },
+    onError: () => {
+      toast({ description: "Failed to create tax configuration", variant: "destructive" });
+    },
+  });
+
+  const updateConfigMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<TaxConfiguration> }) => {
+      return await apiRequest("PATCH", `/api/tax-configurations/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-configurations"] });
+      toast({ description: "Tax configuration updated successfully" });
+      setConfigDialogOpen(false);
+      resetConfigForm();
+    },
+    onError: () => {
+      toast({ description: "Failed to update tax configuration", variant: "destructive" });
+    },
+  });
+
+  const deleteConfigMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/tax-configurations/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-configurations"] });
+      toast({ description: "Tax configuration deleted" });
+    },
+    onError: () => {
+      toast({ description: "Failed to delete tax configuration", variant: "destructive" });
+    },
+  });
+
+  const setDefaultConfigMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("POST", `/api/tax-configurations/${id}/set-default`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-configurations"] });
+      toast({ description: "Default tax configuration updated" });
+    },
+    onError: () => {
+      toast({ description: "Failed to set default configuration", variant: "destructive" });
+    },
+  });
+
+  const createReminderMutation = useMutation({
+    mutationFn: async (data: Partial<TaxFilingReminder>) => {
+      return await apiRequest("POST", "/api/tax-filing-reminders", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-filing-reminders"] });
+      toast({ description: "Filing reminder created successfully" });
+      setReminderDialogOpen(false);
+      resetReminderForm();
+    },
+    onError: () => {
+      toast({ description: "Failed to create filing reminder", variant: "destructive" });
+    },
+  });
+
+  const updateReminderMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<TaxFilingReminder> }) => {
+      return await apiRequest("PATCH", `/api/tax-filing-reminders/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-filing-reminders"] });
+      toast({ description: "Filing reminder updated successfully" });
+      setReminderDialogOpen(false);
+      resetReminderForm();
+    },
+    onError: () => {
+      toast({ description: "Failed to update filing reminder", variant: "destructive" });
+    },
+  });
+
+  const deleteReminderMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/tax-filing-reminders/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-filing-reminders"] });
+      toast({ description: "Filing reminder deleted" });
+    },
+    onError: () => {
+      toast({ description: "Failed to delete filing reminder", variant: "destructive" });
+    },
+  });
+
+  const completeReminderMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("POST", `/api/tax-filing-reminders/${id}/complete`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tax-filing-reminders"] });
+      toast({ description: "Filing marked as complete, next due date updated" });
+    },
+    onError: () => {
+      toast({ description: "Failed to complete filing", variant: "destructive" });
+    },
+  });
+
+  const resetConfigForm = () => {
+    setEditingConfig(null);
+    setConfigFormData({
+      name: "",
+      taxRegion: "custom",
+      taxType: "",
+      taxRate: "",
+      taxNumber: "",
+      compoundTax: false,
+      applyToShipping: false,
+      isDefault: false,
+    });
+  };
+
+  const resetReminderForm = () => {
+    setEditingReminder(null);
+    setReminderFormData({
+      reminderName: "",
+      taxType: "",
+      filingFrequency: "monthly",
+      nextDueDate: "",
+      reminderDaysBefore: "7",
+      sendEmail: true,
+      sendNotification: true,
+      notes: "",
+    });
+  };
+
+  const handleEditConfig = (config: TaxConfiguration) => {
+    setEditingConfig(config);
+    setConfigFormData({
+      name: config.name,
+      taxRegion: config.taxRegion,
+      taxType: config.taxType || "",
+      taxRate: config.taxRate,
+      taxNumber: config.taxNumber || "",
+      compoundTax: config.compoundTax || false,
+      applyToShipping: config.applyToShipping || false,
+      isDefault: config.isDefault || false,
+    });
+    setConfigDialogOpen(true);
+  };
+
+  const handleEditReminder = (reminder: TaxFilingReminder) => {
+    setEditingReminder(reminder);
+    setReminderFormData({
+      reminderName: reminder.reminderName,
+      taxType: reminder.taxType,
+      filingFrequency: reminder.filingFrequency,
+      nextDueDate: new Date(reminder.nextDueDate).toISOString().split("T")[0],
+      reminderDaysBefore: String(reminder.reminderDaysBefore),
+      sendEmail: reminder.sendEmail || false,
+      sendNotification: reminder.sendNotification || false,
+      notes: reminder.notes || "",
+    });
+    setReminderDialogOpen(true);
+  };
+
+  const handleConfigSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = {
+      ...configFormData,
+      taxRate: configFormData.taxRate,
+    };
+    if (editingConfig) {
+      updateConfigMutation.mutate({ id: editingConfig.id, data: payload });
+    } else {
+      createConfigMutation.mutate(payload);
+    }
+  };
+
+  const handleReminderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = {
+      ...reminderFormData,
+      reminderDaysBefore: parseInt(reminderFormData.reminderDaysBefore),
+      nextDueDate: new Date(reminderFormData.nextDueDate),
+    };
+    if (editingReminder) {
+      updateReminderMutation.mutate({ id: editingReminder.id, data: payload });
+    } else {
+      createReminderMutation.mutate(payload);
+    }
+  };
+
+  const getFrequencyLabel = (freq: string) => {
+    const labels: Record<string, string> = {
+      monthly: "Monthly",
+      quarterly: "Quarterly",
+      annually: "Annually",
+    };
+    return labels[freq] || freq;
+  };
+
+  const isOverdue = (dueDate: string | Date) => {
+    return new Date(dueDate) < new Date();
+  };
+
+  const getDaysUntilDue = (dueDate: string | Date) => {
+    const now = new Date();
+    const due = new Date(dueDate);
+    const diffTime = due.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Calculator className="w-5 h-5" />
+                Tax Configurations
+              </CardTitle>
+              <CardDescription>
+                Set up regional tax rates for automatic calculation on invoices
+              </CardDescription>
+            </div>
+            <Dialog open={configDialogOpen} onOpenChange={(open) => {
+              setConfigDialogOpen(open);
+              if (!open) resetConfigForm();
+            }}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-add-tax-config">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Tax Configuration
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{editingConfig ? "Edit Tax Configuration" : "Add Tax Configuration"}</DialogTitle>
+                  <DialogDescription>
+                    Configure tax rates for a specific region or tax type
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleConfigSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="configName">Configuration Name *</Label>
+                    <Input
+                      id="configName"
+                      value={configFormData.name}
+                      onChange={(e) => setConfigFormData({ ...configFormData, name: e.target.value })}
+                      placeholder="e.g., Standard GST 18%"
+                      required
+                      data-testid="input-config-name"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="taxRegion">Tax Region *</Label>
+                      <Select
+                        value={configFormData.taxRegion}
+                        onValueChange={(val) => setConfigFormData({ ...configFormData, taxRegion: val as TaxConfiguration["taxRegion"] })}
+                      >
+                        <SelectTrigger data-testid="select-tax-region">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(TAX_REGION_LABELS).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="taxType">Tax Type</Label>
+                      <Input
+                        id="taxType"
+                        value={configFormData.taxType}
+                        onChange={(e) => setConfigFormData({ ...configFormData, taxType: e.target.value })}
+                        placeholder="e.g., CGST, SGST, VAT"
+                        data-testid="input-tax-type"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="taxRate">Tax Rate (%) *</Label>
+                      <Input
+                        id="taxRate"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        value={configFormData.taxRate}
+                        onChange={(e) => setConfigFormData({ ...configFormData, taxRate: e.target.value })}
+                        placeholder="18.00"
+                        required
+                        data-testid="input-tax-rate"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="taxNumber">Tax Registration Number</Label>
+                      <Input
+                        id="taxNumber"
+                        value={configFormData.taxNumber}
+                        onChange={(e) => setConfigFormData({ ...configFormData, taxNumber: e.target.value })}
+                        placeholder="e.g., GSTIN, VAT No."
+                        data-testid="input-tax-number"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="compoundTax">Compound Tax (tax on tax)</Label>
+                      <Switch
+                        id="compoundTax"
+                        checked={configFormData.compoundTax}
+                        onCheckedChange={(checked) => setConfigFormData({ ...configFormData, compoundTax: checked })}
+                        data-testid="switch-compound-tax"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="applyToShipping">Apply to Shipping</Label>
+                      <Switch
+                        id="applyToShipping"
+                        checked={configFormData.applyToShipping}
+                        onCheckedChange={(checked) => setConfigFormData({ ...configFormData, applyToShipping: checked })}
+                        data-testid="switch-apply-shipping"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="isDefault">Set as Default</Label>
+                      <Switch
+                        id="isDefault"
+                        checked={configFormData.isDefault}
+                        onCheckedChange={(checked) => setConfigFormData({ ...configFormData, isDefault: checked })}
+                        data-testid="switch-is-default"
+                      />
+                    </div>
+                  </div>
+
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setConfigDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={createConfigMutation.isPending || updateConfigMutation.isPending}
+                      data-testid="button-save-config"
+                    >
+                      {(createConfigMutation.isPending || updateConfigMutation.isPending) && (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      )}
+                      {editingConfig ? "Update" : "Create"}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {configsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : taxConfigs.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">
+              No tax configurations yet. Add one to enable automatic tax calculation.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {taxConfigs.map((config) => (
+                <div
+                  key={config.id}
+                  className="flex items-center justify-between p-4 border rounded-lg"
+                  data-testid={`tax-config-${config.id}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary font-semibold">
+                      {config.taxRate}%
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium">{config.name}</p>
+                        {config.isDefault && (
+                          <Badge variant="default" className="text-xs">Default</Badge>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {TAX_REGION_LABELS[config.taxRegion]} {config.taxType && `• ${config.taxType}`}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!config.isDefault && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setDefaultConfigMutation.mutate(config.id)}
+                        disabled={setDefaultConfigMutation.isPending}
+                        data-testid={`button-set-default-${config.id}`}
+                      >
+                        Set Default
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleEditConfig(config)}
+                      data-testid={`button-edit-config-${config.id}`}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (confirm("Delete this tax configuration?")) {
+                          deleteConfigMutation.mutate(config.id);
+                        }
+                      }}
+                      disabled={deleteConfigMutation.isPending}
+                      data-testid={`button-delete-config-${config.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="w-5 h-5" />
+                Tax Filing Reminders
+              </CardTitle>
+              <CardDescription>
+                Get notified before tax filing deadlines
+              </CardDescription>
+            </div>
+            <Dialog open={reminderDialogOpen} onOpenChange={(open) => {
+              setReminderDialogOpen(open);
+              if (!open) resetReminderForm();
+            }}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-add-reminder">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Filing Reminder
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{editingReminder ? "Edit Filing Reminder" : "Add Filing Reminder"}</DialogTitle>
+                  <DialogDescription>
+                    Set up a reminder for upcoming tax filing deadlines
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleReminderSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="reminderName">Reminder Name *</Label>
+                    <Input
+                      id="reminderName"
+                      value={reminderFormData.reminderName}
+                      onChange={(e) => setReminderFormData({ ...reminderFormData, reminderName: e.target.value })}
+                      placeholder="e.g., Q4 GST Filing"
+                      required
+                      data-testid="input-reminder-name"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="reminderTaxType">Tax Type *</Label>
+                      <Input
+                        id="reminderTaxType"
+                        value={reminderFormData.taxType}
+                        onChange={(e) => setReminderFormData({ ...reminderFormData, taxType: e.target.value })}
+                        placeholder="e.g., GST, VAT, Sales Tax"
+                        required
+                        data-testid="input-reminder-tax-type"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="filingFrequency">Filing Frequency *</Label>
+                      <Select
+                        value={reminderFormData.filingFrequency}
+                        onValueChange={(val) => setReminderFormData({ ...reminderFormData, filingFrequency: val as TaxFilingReminder["filingFrequency"] })}
+                      >
+                        <SelectTrigger data-testid="select-filing-frequency">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                          <SelectItem value="quarterly">Quarterly</SelectItem>
+                          <SelectItem value="annually">Annually</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="nextDueDate">Next Due Date *</Label>
+                      <Input
+                        id="nextDueDate"
+                        type="date"
+                        value={reminderFormData.nextDueDate}
+                        onChange={(e) => setReminderFormData({ ...reminderFormData, nextDueDate: e.target.value })}
+                        required
+                        data-testid="input-next-due-date"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reminderDaysBefore">Remind Days Before</Label>
+                      <Input
+                        id="reminderDaysBefore"
+                        type="number"
+                        min="1"
+                        max="90"
+                        value={reminderFormData.reminderDaysBefore}
+                        onChange={(e) => setReminderFormData({ ...reminderFormData, reminderDaysBefore: e.target.value })}
+                        data-testid="input-days-before"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="sendEmail">Send Email Reminder</Label>
+                      <Switch
+                        id="sendEmail"
+                        checked={reminderFormData.sendEmail}
+                        onCheckedChange={(checked) => setReminderFormData({ ...reminderFormData, sendEmail: checked })}
+                        data-testid="switch-send-email"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="sendNotification">Send Push Notification</Label>
+                      <Switch
+                        id="sendNotification"
+                        checked={reminderFormData.sendNotification}
+                        onCheckedChange={(checked) => setReminderFormData({ ...reminderFormData, sendNotification: checked })}
+                        data-testid="switch-send-notification"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="reminderNotes">Notes</Label>
+                    <Textarea
+                      id="reminderNotes"
+                      value={reminderFormData.notes}
+                      onChange={(e) => setReminderFormData({ ...reminderFormData, notes: e.target.value })}
+                      placeholder="Additional notes or instructions"
+                      rows={2}
+                      data-testid="input-reminder-notes"
+                    />
+                  </div>
+
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setReminderDialogOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={createReminderMutation.isPending || updateReminderMutation.isPending}
+                      data-testid="button-save-reminder"
+                    >
+                      {(createReminderMutation.isPending || updateReminderMutation.isPending) && (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      )}
+                      {editingReminder ? "Update" : "Create"}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {remindersLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : reminders.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">
+              No filing reminders yet. Add one to stay on top of tax deadlines.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {reminders.map((reminder) => {
+                const daysUntil = getDaysUntilDue(reminder.nextDueDate);
+                const overdue = isOverdue(reminder.nextDueDate);
+                return (
+                  <div
+                    key={reminder.id}
+                    className={`flex items-center justify-between p-4 border rounded-lg ${overdue ? "border-destructive/50 bg-destructive/5" : ""}`}
+                    data-testid={`filing-reminder-${reminder.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`flex items-center justify-center w-10 h-10 rounded-full ${overdue ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
+                        <FileCheck className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium">{reminder.reminderName}</p>
+                          {overdue ? (
+                            <Badge variant="destructive" className="text-xs">Overdue</Badge>
+                          ) : daysUntil <= 7 ? (
+                            <Badge variant="secondary" className="text-xs">Due Soon</Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {reminder.taxType} • {getFrequencyLabel(reminder.filingFrequency)} •
+                          Due: {new Date(reminder.nextDueDate).toLocaleDateString()}
+                          {!overdue && ` (${daysUntil} days)`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => completeReminderMutation.mutate(reminder.id)}
+                        disabled={completeReminderMutation.isPending}
+                        data-testid={`button-complete-${reminder.id}`}
+                      >
+                        <CheckCircle2 className="w-4 h-4 mr-1" />
+                        Complete
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEditReminder(reminder)}
+                        data-testid={`button-edit-reminder-${reminder.id}`}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (confirm("Delete this filing reminder?")) {
+                            deleteReminderMutation.mutate(reminder.id);
+                          }
+                        }}
+                        disabled={deleteReminderMutation.isPending}
+                        data-testid={`button-delete-reminder-${reminder.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function Settings() {
   const { toast } = useToast();
   const { user, refetch: refetchUser } = useAuth();
@@ -1732,6 +2458,10 @@ export default function Settings() {
             <TabsTrigger value="payment-reminders" data-testid="tab-payment-reminders">
               <Clock className="w-4 h-4 mr-2" />
               Payment Reminders
+            </TabsTrigger>
+            <TabsTrigger value="tax-compliance" data-testid="tab-tax-compliance">
+              <FileText className="w-4 h-4 mr-2" />
+              Tax Compliance
             </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
@@ -2690,6 +3420,10 @@ export default function Settings() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="tax-compliance" className="space-y-6">
+          <TaxComplianceSettings />
         </TabsContent>
       </Tabs>
 

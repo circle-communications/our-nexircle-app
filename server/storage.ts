@@ -482,6 +482,26 @@ export interface IStorage {
   deleteScheduledEmail(ctx: RLSContext, id: string): Promise<boolean>;
   getPendingScheduledEmails(): Promise<schema.ScheduledEmail[]>;
   cancelScheduledEmail(ctx: RLSContext, id: string): Promise<schema.ScheduledEmail | undefined>;
+
+  // Regional Tax Compliance
+  getAllTaxConfigurations(ctx: RLSContext): Promise<schema.TaxConfiguration[]>;
+  getTaxConfiguration(ctx: RLSContext, id: string): Promise<schema.TaxConfiguration | undefined>;
+  getTaxConfigurationsByRegion(ctx: RLSContext, region: string): Promise<schema.TaxConfiguration[]>;
+  getDefaultTaxConfiguration(ctx: RLSContext): Promise<schema.TaxConfiguration | undefined>;
+  createTaxConfiguration(ctx: RLSContext, config: schema.InsertTaxConfiguration): Promise<schema.TaxConfiguration>;
+  updateTaxConfiguration(ctx: RLSContext, id: string, config: Partial<schema.InsertTaxConfiguration>): Promise<schema.TaxConfiguration | undefined>;
+  deleteTaxConfiguration(ctx: RLSContext, id: string): Promise<boolean>;
+  setDefaultTaxConfiguration(ctx: RLSContext, id: string): Promise<schema.TaxConfiguration | undefined>;
+
+  // Tax Filing Reminders
+  getAllTaxFilingReminders(ctx: RLSContext): Promise<schema.TaxFilingReminder[]>;
+  getTaxFilingReminder(ctx: RLSContext, id: string): Promise<schema.TaxFilingReminder | undefined>;
+  getTaxFilingRemindersByStatus(ctx: RLSContext, status: string): Promise<schema.TaxFilingReminder[]>;
+  getUpcomingTaxFilingReminders(ctx: RLSContext, days?: number): Promise<schema.TaxFilingReminder[]>;
+  createTaxFilingReminder(ctx: RLSContext, reminder: schema.InsertTaxFilingReminder): Promise<schema.TaxFilingReminder>;
+  updateTaxFilingReminder(ctx: RLSContext, id: string, reminder: Partial<schema.InsertTaxFilingReminder>): Promise<schema.TaxFilingReminder | undefined>;
+  deleteTaxFilingReminder(ctx: RLSContext, id: string): Promise<boolean>;
+  markTaxFilingReminderCompleted(ctx: RLSContext, id: string): Promise<schema.TaxFilingReminder | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4772,6 +4792,221 @@ export class DatabaseStorage implements IStorage {
         eq(schema.scheduledEmails.id, id),
         eq(schema.scheduledEmails.tenantId, tenantId),
         eq(schema.scheduledEmails.status, "pending")
+      ))
+      .returning();
+    return result[0];
+  }
+
+  // ========== REGIONAL TAX COMPLIANCE ==========
+
+  async getAllTaxConfigurations(ctx: RLSContext): Promise<schema.TaxConfiguration[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.taxConfigurations)
+      .where(eq(schema.taxConfigurations.tenantId, tenantId))
+      .orderBy(desc(schema.taxConfigurations.createdAt));
+  }
+
+  async getTaxConfiguration(ctx: RLSContext, id: string): Promise<schema.TaxConfiguration | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.taxConfigurations)
+      .where(and(
+        eq(schema.taxConfigurations.id, id),
+        eq(schema.taxConfigurations.tenantId, tenantId)
+      ));
+    return result[0];
+  }
+
+  async getTaxConfigurationsByRegion(ctx: RLSContext, region: string): Promise<schema.TaxConfiguration[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.taxConfigurations)
+      .where(and(
+        eq(schema.taxConfigurations.tenantId, tenantId),
+        eq(schema.taxConfigurations.region, region as any)
+      ))
+      .orderBy(desc(schema.taxConfigurations.createdAt));
+  }
+
+  async getDefaultTaxConfiguration(ctx: RLSContext): Promise<schema.TaxConfiguration | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.taxConfigurations)
+      .where(and(
+        eq(schema.taxConfigurations.tenantId, tenantId),
+        eq(schema.taxConfigurations.isDefault, true)
+      ));
+    return result[0];
+  }
+
+  async createTaxConfiguration(ctx: RLSContext, config: schema.InsertTaxConfiguration): Promise<schema.TaxConfiguration> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.taxConfigurations)
+      .values({ ...config, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async updateTaxConfiguration(ctx: RLSContext, id: string, config: Partial<schema.InsertTaxConfiguration>): Promise<schema.TaxConfiguration | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.taxConfigurations)
+      .set({ ...config, updatedAt: new Date() })
+      .where(and(
+        eq(schema.taxConfigurations.id, id),
+        eq(schema.taxConfigurations.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteTaxConfiguration(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.taxConfigurations)
+      .where(and(
+        eq(schema.taxConfigurations.id, id),
+        eq(schema.taxConfigurations.tenantId, tenantId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async setDefaultTaxConfiguration(ctx: RLSContext, id: string): Promise<schema.TaxConfiguration | undefined> {
+    const tenantId = requireTenant(ctx);
+    // First, unset all defaults
+    await db.update(schema.taxConfigurations)
+      .set({ isDefault: false })
+      .where(eq(schema.taxConfigurations.tenantId, tenantId));
+    // Then set the new default
+    const result = await db.update(schema.taxConfigurations)
+      .set({ isDefault: true, updatedAt: new Date() })
+      .where(and(
+        eq(schema.taxConfigurations.id, id),
+        eq(schema.taxConfigurations.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  // ========== TAX FILING REMINDERS ==========
+
+  async getAllTaxFilingReminders(ctx: RLSContext): Promise<schema.TaxFilingReminder[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.taxFilingReminders)
+      .where(eq(schema.taxFilingReminders.tenantId, tenantId))
+      .orderBy(asc(schema.taxFilingReminders.dueDate));
+  }
+
+  async getTaxFilingReminder(ctx: RLSContext, id: string): Promise<schema.TaxFilingReminder | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.taxFilingReminders)
+      .where(and(
+        eq(schema.taxFilingReminders.id, id),
+        eq(schema.taxFilingReminders.tenantId, tenantId)
+      ));
+    return result[0];
+  }
+
+  async getTaxFilingRemindersByStatus(ctx: RLSContext, status: string): Promise<schema.TaxFilingReminder[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.taxFilingReminders)
+      .where(and(
+        eq(schema.taxFilingReminders.tenantId, tenantId),
+        eq(schema.taxFilingReminders.status, status as any)
+      ))
+      .orderBy(asc(schema.taxFilingReminders.dueDate));
+  }
+
+  async getUpcomingTaxFilingReminders(ctx: RLSContext, days: number = 30): Promise<schema.TaxFilingReminder[]> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + days);
+    return await db.select()
+      .from(schema.taxFilingReminders)
+      .where(and(
+        eq(schema.taxFilingReminders.tenantId, tenantId),
+        gte(schema.taxFilingReminders.dueDate, now),
+        lte(schema.taxFilingReminders.dueDate, futureDate),
+        eq(schema.taxFilingReminders.status, "pending")
+      ))
+      .orderBy(asc(schema.taxFilingReminders.dueDate));
+  }
+
+  async createTaxFilingReminder(ctx: RLSContext, reminder: schema.InsertTaxFilingReminder): Promise<schema.TaxFilingReminder> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.taxFilingReminders)
+      .values({ ...reminder, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async updateTaxFilingReminder(ctx: RLSContext, id: string, reminder: Partial<schema.InsertTaxFilingReminder>): Promise<schema.TaxFilingReminder | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.taxFilingReminders)
+      .set({ ...reminder, updatedAt: new Date() })
+      .where(and(
+        eq(schema.taxFilingReminders.id, id),
+        eq(schema.taxFilingReminders.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteTaxFilingReminder(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.taxFilingReminders)
+      .where(and(
+        eq(schema.taxFilingReminders.id, id),
+        eq(schema.taxFilingReminders.tenantId, tenantId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async markTaxFilingReminderCompleted(ctx: RLSContext, id: string): Promise<schema.TaxFilingReminder | undefined> {
+    const tenantId = requireTenant(ctx);
+    
+    // First get the current reminder to find its frequency and current due date
+    const existing = await db.select().from(schema.taxFilingReminders)
+      .where(and(
+        eq(schema.taxFilingReminders.id, id),
+        eq(schema.taxFilingReminders.tenantId, tenantId)
+      ));
+    
+    if (!existing[0]) return undefined;
+    
+    const reminder = existing[0];
+    const currentDueDate = new Date(reminder.nextDueDate);
+    let nextDueDate = new Date(currentDueDate);
+    
+    // Calculate next due date based on frequency
+    switch (reminder.filingFrequency) {
+      case "monthly":
+        nextDueDate.setMonth(nextDueDate.getMonth() + 1);
+        break;
+      case "quarterly":
+        nextDueDate.setMonth(nextDueDate.getMonth() + 3);
+        break;
+      case "annually":
+        nextDueDate.setFullYear(nextDueDate.getFullYear() + 1);
+        break;
+    }
+    
+    // Update with new due date and reset status to pending
+    const result = await db.update(schema.taxFilingReminders)
+      .set({ 
+        nextDueDate: nextDueDate,
+        lastFiledDate: new Date(),
+        status: "pending",
+        updatedAt: new Date() 
+      })
+      .where(and(
+        eq(schema.taxFilingReminders.id, id),
+        eq(schema.taxFilingReminders.tenantId, tenantId)
       ))
       .returning();
     return result[0];

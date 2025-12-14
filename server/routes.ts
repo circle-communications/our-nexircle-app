@@ -6679,6 +6679,237 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== REGIONAL TAX COMPLIANCE ROUTES ==========
+
+  // Tax Configurations CRUD
+  app.get("/api/tax-configurations", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const configs = await storage.getAllTaxConfigurations(ctx);
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching tax configurations:", error);
+      res.status(500).json({ error: "Failed to fetch tax configurations" });
+    }
+  });
+
+  app.get("/api/tax-configurations/default", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const config = await storage.getDefaultTaxConfiguration(ctx);
+      res.json(config || null);
+    } catch (error) {
+      console.error("Error fetching default tax configuration:", error);
+      res.status(500).json({ error: "Failed to fetch default tax configuration" });
+    }
+  });
+
+  app.get("/api/tax-configurations/region/:region", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { region } = req.params;
+      const configs = await storage.getTaxConfigurationsByRegion(ctx, region);
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching tax configurations by region:", error);
+      res.status(500).json({ error: "Failed to fetch tax configurations by region" });
+    }
+  });
+
+  app.get("/api/tax-configurations/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const config = await storage.getTaxConfiguration(ctx, id);
+      if (!config) {
+        return res.status(404).json({ error: "Tax configuration not found" });
+      }
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching tax configuration:", error);
+      res.status(500).json({ error: "Failed to fetch tax configuration" });
+    }
+  });
+
+  app.post("/api/tax-configurations", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const data = schema.insertTaxConfigurationSchema.parse(req.body);
+      const config = await storage.createTaxConfiguration(ctx, data);
+      res.status(201).json(config);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      console.error("Error creating tax configuration:", error);
+      res.status(500).json({ error: "Failed to create tax configuration" });
+    }
+  });
+
+  app.patch("/api/tax-configurations/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const data = schema.insertTaxConfigurationSchema.partial().parse(req.body);
+      const config = await storage.updateTaxConfiguration(ctx, id, data);
+      if (!config) {
+        return res.status(404).json({ error: "Tax configuration not found" });
+      }
+      res.json(config);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      console.error("Error updating tax configuration:", error);
+      res.status(500).json({ error: "Failed to update tax configuration" });
+    }
+  });
+
+  app.post("/api/tax-configurations/:id/set-default", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const config = await storage.setDefaultTaxConfiguration(ctx, id);
+      if (!config) {
+        return res.status(404).json({ error: "Tax configuration not found" });
+      }
+      res.json(config);
+    } catch (error) {
+      console.error("Error setting default tax configuration:", error);
+      res.status(500).json({ error: "Failed to set default tax configuration" });
+    }
+  });
+
+  app.delete("/api/tax-configurations/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const deleted = await storage.deleteTaxConfiguration(ctx, id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Tax configuration not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting tax configuration:", error);
+      res.status(500).json({ error: "Failed to delete tax configuration" });
+    }
+  });
+
+  // Tax Filing Reminders CRUD
+  app.get("/api/tax-filing-reminders", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const reminders = await storage.getAllTaxFilingReminders(ctx);
+      res.json(reminders);
+    } catch (error) {
+      console.error("Error fetching tax filing reminders:", error);
+      res.status(500).json({ error: "Failed to fetch tax filing reminders" });
+    }
+  });
+
+  app.get("/api/tax-filing-reminders/upcoming", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const reminders = await storage.getUpcomingTaxFilingReminders(ctx, days);
+      res.json(reminders);
+    } catch (error) {
+      console.error("Error fetching upcoming tax filing reminders:", error);
+      res.status(500).json({ error: "Failed to fetch upcoming reminders" });
+    }
+  });
+
+  app.get("/api/tax-filing-reminders/status/:status", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { status } = req.params;
+      const reminders = await storage.getTaxFilingRemindersByStatus(ctx, status);
+      res.json(reminders);
+    } catch (error) {
+      console.error("Error fetching tax filing reminders by status:", error);
+      res.status(500).json({ error: "Failed to fetch reminders by status" });
+    }
+  });
+
+  app.get("/api/tax-filing-reminders/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const reminder = await storage.getTaxFilingReminder(ctx, id);
+      if (!reminder) {
+        return res.status(404).json({ error: "Tax filing reminder not found" });
+      }
+      res.json(reminder);
+    } catch (error) {
+      console.error("Error fetching tax filing reminder:", error);
+      res.status(500).json({ error: "Failed to fetch tax filing reminder" });
+    }
+  });
+
+  app.post("/api/tax-filing-reminders", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const data = schema.insertTaxFilingReminderSchema.parse(req.body);
+      const reminder = await storage.createTaxFilingReminder(ctx, data);
+      res.status(201).json(reminder);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      console.error("Error creating tax filing reminder:", error);
+      res.status(500).json({ error: "Failed to create tax filing reminder" });
+    }
+  });
+
+  app.patch("/api/tax-filing-reminders/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const data = schema.insertTaxFilingReminderSchema.partial().parse(req.body);
+      const reminder = await storage.updateTaxFilingReminder(ctx, id, data);
+      if (!reminder) {
+        return res.status(404).json({ error: "Tax filing reminder not found" });
+      }
+      res.json(reminder);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid data", details: error.errors });
+      }
+      console.error("Error updating tax filing reminder:", error);
+      res.status(500).json({ error: "Failed to update tax filing reminder" });
+    }
+  });
+
+  app.post("/api/tax-filing-reminders/:id/complete", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const reminder = await storage.markTaxFilingReminderCompleted(ctx, id);
+      if (!reminder) {
+        return res.status(404).json({ error: "Tax filing reminder not found" });
+      }
+      res.json(reminder);
+    } catch (error) {
+      console.error("Error completing tax filing reminder:", error);
+      res.status(500).json({ error: "Failed to complete reminder" });
+    }
+  });
+
+  app.delete("/api/tax-filing-reminders/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const deleted = await storage.deleteTaxFilingReminder(ctx, id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Tax filing reminder not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting tax filing reminder:", error);
+      res.status(500).json({ error: "Failed to delete tax filing reminder" });
+    }
+  });
+
   // ========== SUPER ADMIN CONTROL PANEL ROUTES ==========
   
   // Validation schemas for super admin routes
