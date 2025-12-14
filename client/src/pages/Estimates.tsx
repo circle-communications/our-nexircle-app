@@ -154,6 +154,60 @@ export default function Estimates() {
     },
   });
 
+  const bulkSendMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/estimates/bulk-send", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: data.message || `Sent ${data.successCount} estimate(s)`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send estimates",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkStatusUpdateMutation = useMutation({
+    mutationFn: async ({ ids, status }: { ids: string[]; status: string }) => {
+      const response = await apiRequest("POST", "/api/estimates/bulk-status-update", { ids, status });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/estimates"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: data.message || `Updated ${data.updatedCount} estimate(s)`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update estimate status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const estimateStatusOptions = [
+    { label: "Draft", value: "draft" },
+    { label: "Sent", value: "sent" },
+    { label: "Accepted", value: "accepted" },
+    { label: "Rejected", value: "rejected" },
+    { label: "Expired", value: "expired" },
+  ];
+
   const columns: ColumnDef<EstimateRow>[] = [
     {
       key: "estimateNumber",
@@ -391,6 +445,9 @@ export default function Estimates() {
         onSelectionChange={setSelectedRows}
         getRowId={(row) => row.id}
         onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
+        onBulkSend={(ids) => bulkSendMutation.mutate(ids)}
+        onBulkStatusUpdate={(ids, status) => bulkStatusUpdateMutation.mutate({ ids, status })}
+        bulkStatusOptions={estimateStatusOptions}
         quickFilters={quickFilters}
         rowActions={rowActions}
         filters={filters}

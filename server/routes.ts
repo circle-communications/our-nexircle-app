@@ -46,11 +46,11 @@ declare global {
   }
 }
 
-async function getEnabledEmailIntegrations() {
+async function getEnabledEmailIntegrations(ctx: import('./rls-context').RLSContext) {
   const providers = ["sendgrid", "resend"];
   const integrations = [];
   for (const provider of providers) {
-    const integration = await storage.getIntegrationByProvider(provider);
+    const integration = await storage.getIntegrationByProvider(ctx, provider);
     if (integration && integration.isEnabled && integration.config) {
       integrations.push(integration);
     }
@@ -1609,7 +1609,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const client = await storage.getClient(ctx, invoice.clientId);
         if (client && client.email) {
-          const emailIntegrations = await getEnabledEmailIntegrations();
+          const emailIntegrations = await getEnabledEmailIntegrations(ctx);
           const enrichedInvoice = { ...invoice, clientName: client.name };
           const template = generateInvoiceEmailTemplate(enrichedInvoice, client, "created");
           
@@ -1619,7 +1619,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const emailProvider = createEmailProvider(emailIntegration.provider, emailIntegration.config);
               const result = await emailProvider.sendTemplate(client.email, template);
               
-              await storage.logIntegrationEvent({
+              await storage.logIntegrationEvent(ctx, {
                 integrationId: emailIntegration.id,
                 eventType: result.success ? "email_sent" : "email_failed",
                 entityType: "invoice",
@@ -1636,7 +1636,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             } catch (providerError) {
               const errorMessage = providerError instanceof Error ? providerError.message : "Unknown error";
               console.error(`Failed with ${emailIntegration.provider}:`, errorMessage);
-              await storage.logIntegrationEvent({
+              await storage.logIntegrationEvent(ctx, {
                 integrationId: emailIntegration.id,
                 eventType: "email_failed",
                 entityType: "invoice",
@@ -1864,7 +1864,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         const client = await storage.getClient(ctx, estimate.clientId);
         if (client && client.email) {
-          const emailIntegrations = await getEnabledEmailIntegrations();
+          const emailIntegrations = await getEnabledEmailIntegrations(ctx);
           const enrichedEstimate = { ...estimate, clientName: client.name };
           const template = generateEstimateEmailTemplate(enrichedEstimate, client);
           
@@ -1874,7 +1874,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               const emailProvider = createEmailProvider(emailIntegration.provider, emailIntegration.config);
               const result = await emailProvider.sendTemplate(client.email, template);
               
-              await storage.logIntegrationEvent({
+              await storage.logIntegrationEvent(ctx, {
                 integrationId: emailIntegration.id,
                 eventType: result.success ? "email_sent" : "email_failed",
                 entityType: "estimate",
@@ -1891,7 +1891,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             } catch (providerError) {
               const errorMessage = providerError instanceof Error ? providerError.message : "Unknown error";
               console.error(`Failed with ${emailIntegration.provider}:`, errorMessage);
-              await storage.logIntegrationEvent({
+              await storage.logIntegrationEvent(ctx, {
                 integrationId: emailIntegration.id,
                 eventType: "email_failed",
                 entityType: "estimate",
@@ -2615,6 +2615,399 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ deletedCount });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete expenses" });
+    }
+  });
+
+  // ===== BULK SEND ENDPOINTS =====
+
+  // Bulk Send Invoices via Email
+  app.post("/api/invoices/bulk-send", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { ids } = req.body;
+      
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+
+      // Check for configured email integrations
+      const integrations = await getEnabledEmailIntegrations(ctx);
+      if (integrations.length === 0) {
+        return res.status(400).json({ 
+          error: "No email provider configured. Please set up SendGrid or Resend in Settings > Integrations." 
+        });
+      }
+
+      // Get company settings for branding
+      const companySettings = await storage.getCompanySettings(ctx);
+      if (!companySettings) {
+        return res.status(400).json({ error: "Company settings not configured" });
+      }
+
+      const results: { id: string; success: boolean; error?: string }[] = [];
+      
+      for (const invoiceId of ids) {
+        try {
+          // Get invoice with client info and items
+          const invoiceData = await storage.getInvoiceWithItems(ctx, invoiceId);
+          if (!invoiceData) {
+            results.push({ id: invoiceId, success: false, error: "Invoice not found" });
+            continue;
+          }
+
+          const { invoice, items: invoiceItems, client } = invoiceData;
+          if (!client || !client.email) {
+            results.push({ id: invoiceId, success: false, error: "Client email not found" });
+            continue;
+          }
+
+          // Generate PDF
+          const pdfData: InvoiceData = {
+            invoice: {
+              ...invoice,
+              invoiceDate: new Date(invoice.invoiceDate),
+              dueDate: new Date(invoice.dueDate),
+            },
+            items: invoiceItems,
+            client,
+            company: companySettings,
+          };
+          
+          const pdfBuffer = await pdfGenerator.generateInvoicePdf(pdfData, companySettings);
+
+          // Send email
+          const integration = integrations[0];
+          const emailProvider = createEmailProvider(
+            integration.provider as 'sendgrid' | 'resend',
+            JSON.parse(integration.config || '{}')
+          );
+
+          const emailHtml = generateInvoiceEmailTemplate({
+            clientName: client.name,
+            invoiceNumber: invoice.invoiceNumber,
+            total: invoice.total,
+            dueDate: new Date(invoice.dueDate).toLocaleDateString(),
+            currency: invoice.currency,
+            companyName: companySettings.companyName || 'Our Company',
+          });
+
+          await emailProvider.sendEmail({
+            to: client.email,
+            subject: `Invoice ${invoice.invoiceNumber} from ${companySettings.companyName || 'Our Company'}`,
+            html: emailHtml,
+            attachments: [{
+              filename: `Invoice-${invoice.invoiceNumber}.pdf`,
+              content: pdfBuffer,
+            }],
+          });
+
+          // Update invoice status to sent if it was draft
+          if (invoice.status === 'draft') {
+            await storage.updateInvoice(ctx, invoiceId, { status: 'sent' });
+          }
+
+          results.push({ id: invoiceId, success: true });
+        } catch (err) {
+          console.error(`Failed to send invoice ${invoiceId}:`, err);
+          results.push({ id: invoiceId, success: false, error: "Failed to send email" });
+        }
+      }
+
+      const successCount = results.filter(r => r.success).length;
+      const failedCount = results.filter(r => !r.success).length;
+
+      res.json({ 
+        message: `Sent ${successCount} invoice(s), ${failedCount} failed`,
+        successCount,
+        failedCount,
+        results 
+      });
+    } catch (error) {
+      console.error("Bulk send invoices error:", error);
+      res.status(500).json({ error: "Failed to send invoices" });
+    }
+  });
+
+  // Bulk Send Estimates via Email
+  app.post("/api/estimates/bulk-send", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { ids } = req.body;
+      
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+
+      const integrations = await getEnabledEmailIntegrations(ctx);
+      if (integrations.length === 0) {
+        return res.status(400).json({ 
+          error: "No email provider configured. Please set up SendGrid or Resend in Settings > Integrations." 
+        });
+      }
+
+      const companySettings = await storage.getCompanySettings(ctx);
+      if (!companySettings) {
+        return res.status(400).json({ error: "Company settings not configured" });
+      }
+
+      const results: { id: string; success: boolean; error?: string }[] = [];
+      
+      for (const estimateId of ids) {
+        try {
+          // Get estimate with client info and items
+          const estimateData = await storage.getEstimateWithItems(ctx, estimateId);
+          if (!estimateData) {
+            results.push({ id: estimateId, success: false, error: "Estimate not found" });
+            continue;
+          }
+
+          const { estimate, items: estimateItems, client } = estimateData;
+          if (!client || !client.email) {
+            results.push({ id: estimateId, success: false, error: "Client email not found" });
+            continue;
+          }
+
+          // Generate PDF
+          const pdfData: EstimateData = {
+            estimate: {
+              ...estimate,
+              estimateDate: new Date(estimate.estimateDate),
+              validUntil: new Date(estimate.validUntil),
+            },
+            items: estimateItems,
+            client,
+            company: companySettings,
+          };
+          
+          const pdfBuffer = await pdfGenerator.generateEstimatePdf(pdfData, companySettings);
+
+          const integration = integrations[0];
+          const emailProvider = createEmailProvider(
+            integration.provider as 'sendgrid' | 'resend',
+            JSON.parse(integration.config || '{}')
+          );
+
+          const emailHtml = generateEstimateEmailTemplate({
+            clientName: client.name,
+            estimateNumber: estimate.estimateNumber,
+            total: estimate.total,
+            validUntil: new Date(estimate.validUntil).toLocaleDateString(),
+            currency: estimate.currency,
+            companyName: companySettings.companyName || 'Our Company',
+          });
+
+          await emailProvider.sendEmail({
+            to: client.email,
+            subject: `Estimate ${estimate.estimateNumber} from ${companySettings.companyName || 'Our Company'}`,
+            html: emailHtml,
+            attachments: [{
+              filename: `Estimate-${estimate.estimateNumber}.pdf`,
+              content: pdfBuffer,
+            }],
+          });
+
+          // Update estimate status to sent if it was draft
+          if (estimate.status === 'draft') {
+            await storage.updateEstimate(ctx, estimateId, { status: 'sent' });
+          }
+
+          results.push({ id: estimateId, success: true });
+        } catch (err) {
+          console.error(`Failed to send estimate ${estimateId}:`, err);
+          results.push({ id: estimateId, success: false, error: "Failed to send email" });
+        }
+      }
+
+      const successCount = results.filter(r => r.success).length;
+      const failedCount = results.filter(r => !r.success).length;
+
+      res.json({ 
+        message: `Sent ${successCount} estimate(s), ${failedCount} failed`,
+        successCount,
+        failedCount,
+        results 
+      });
+    } catch (error) {
+      console.error("Bulk send estimates error:", error);
+      res.status(500).json({ error: "Failed to send estimates" });
+    }
+  });
+
+  // Bulk Send Payment Receipts via Email
+  app.post("/api/payments/bulk-send", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { ids } = req.body;
+      
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+
+      const integrations = await getEnabledEmailIntegrations(ctx);
+      if (integrations.length === 0) {
+        return res.status(400).json({ 
+          error: "No email provider configured. Please set up SendGrid or Resend in Settings > Integrations." 
+        });
+      }
+
+      const companySettings = await storage.getCompanySettings(ctx);
+      if (!companySettings) {
+        return res.status(400).json({ error: "Company settings not configured" });
+      }
+
+      const results: { id: string; success: boolean; error?: string }[] = [];
+      
+      for (const paymentId of ids) {
+        try {
+          const payment = await storage.getPayment(ctx, paymentId);
+          if (!payment) {
+            results.push({ id: paymentId, success: false, error: "Payment not found" });
+            continue;
+          }
+
+          const invoice = await storage.getInvoice(ctx, payment.invoiceId);
+          if (!invoice) {
+            results.push({ id: paymentId, success: false, error: "Associated invoice not found" });
+            continue;
+          }
+
+          const client = await storage.getClient(ctx, invoice.clientId);
+          if (!client || !client.email) {
+            results.push({ id: paymentId, success: false, error: "Client email not found" });
+            continue;
+          }
+
+          // Generate PDF receipt
+          const receiptData: PaymentReceiptData = {
+            payment: {
+              ...payment,
+              paymentDate: new Date(payment.paymentDate),
+            },
+            invoice: {
+              ...invoice,
+              invoiceDate: new Date(invoice.invoiceDate),
+              dueDate: new Date(invoice.dueDate),
+            },
+            client,
+            company: companySettings,
+          };
+          
+          const pdfBuffer = await pdfGenerator.generatePaymentReceiptPdf(receiptData, companySettings);
+
+          const integration = integrations[0];
+          const emailProvider = createEmailProvider(
+            integration.provider as 'sendgrid' | 'resend',
+            JSON.parse(integration.config || '{}')
+          );
+
+          await emailProvider.sendEmail({
+            to: client.email,
+            subject: `Payment Receipt for Invoice ${invoice.invoiceNumber} from ${companySettings.companyName || 'Our Company'}`,
+            html: `
+              <h2>Payment Receipt</h2>
+              <p>Dear ${client.name},</p>
+              <p>Thank you for your payment of ${payment.currency || '$'}${parseFloat(payment.amount).toFixed(2)} for Invoice ${invoice.invoiceNumber}.</p>
+              <p>Please find the payment receipt attached.</p>
+              <p>Thank you for your business!</p>
+              <p>Best regards,<br>${companySettings.companyName || 'Our Company'}</p>
+            `,
+            attachments: [{
+              filename: `Receipt-${invoice.invoiceNumber}-${paymentId.slice(0, 8)}.pdf`,
+              content: pdfBuffer,
+            }],
+          });
+
+          results.push({ id: paymentId, success: true });
+        } catch (err) {
+          console.error(`Failed to send payment receipt ${paymentId}:`, err);
+          results.push({ id: paymentId, success: false, error: "Failed to send email" });
+        }
+      }
+
+      const successCount = results.filter(r => r.success).length;
+      const failedCount = results.filter(r => !r.success).length;
+
+      res.json({ 
+        message: `Sent ${successCount} receipt(s), ${failedCount} failed`,
+        successCount,
+        failedCount,
+        results 
+      });
+    } catch (error) {
+      console.error("Bulk send payment receipts error:", error);
+      res.status(500).json({ error: "Failed to send payment receipts" });
+    }
+  });
+
+  // ===== BULK STATUS UPDATE ENDPOINTS =====
+
+  // Bulk Update Invoice Status
+  app.post("/api/invoices/bulk-status-update", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { ids, status } = req.body;
+      
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+
+      const validStatuses = ['draft', 'sent', 'viewed', 'partially_paid', 'paid', 'overdue', 'cancelled'];
+      if (!status || !validStatuses.includes(status)) {
+        return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+      }
+
+      let updatedCount = 0;
+      for (const id of ids) {
+        try {
+          await storage.updateInvoice(ctx, id, { status });
+          updatedCount++;
+        } catch (err) {
+          console.error(`Failed to update invoice ${id}:`, err);
+        }
+      }
+
+      res.json({ 
+        message: `Updated ${updatedCount} invoice(s) to status "${status}"`,
+        updatedCount 
+      });
+    } catch (error) {
+      console.error("Bulk status update invoices error:", error);
+      res.status(500).json({ error: "Failed to update invoices" });
+    }
+  });
+
+  // Bulk Update Estimate Status
+  app.post("/api/estimates/bulk-status-update", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { ids, status } = req.body;
+      
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "Invalid request: ids must be a non-empty array" });
+      }
+
+      const validStatuses = ['draft', 'sent', 'viewed', 'accepted', 'rejected', 'expired', 'converted'];
+      if (!status || !validStatuses.includes(status)) {
+        return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+      }
+
+      let updatedCount = 0;
+      for (const id of ids) {
+        try {
+          await storage.updateEstimate(ctx, id, { status });
+          updatedCount++;
+        } catch (err) {
+          console.error(`Failed to update estimate ${id}:`, err);
+        }
+      }
+
+      res.json({ 
+        message: `Updated ${updatedCount} estimate(s) to status "${status}"`,
+        updatedCount 
+      });
+    } catch (error) {
+      console.error("Bulk status update estimates error:", error);
+      res.status(500).json({ error: "Failed to update estimates" });
     }
   });
 
@@ -4359,18 +4752,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/integrations", async (req, res) => {
+  app.get("/api/integrations", requireAuth, async (req, res) => {
     try {
-      const integrations = await storage.getAllIntegrations();
+      const ctx = createRLSContext(req.user);
+      const integrations = await storage.getAllIntegrations(ctx);
       res.json(integrations);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch integrations" });
     }
   });
 
-  app.get("/api/integrations/:id", async (req, res) => {
+  app.get("/api/integrations/:id", requireAuth, async (req, res) => {
     try {
-      const integration = await storage.getIntegration(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const integration = await storage.getIntegration(ctx, req.params.id);
       if (!integration) {
         return res.status(404).json({ error: "Integration not found" });
       }
@@ -4380,18 +4775,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/integrations", async (req, res) => {
+  app.post("/api/integrations", requireAuth, async (req, res) => {
     try {
-      const integration = await storage.createIntegration(req.body);
+      const ctx = createRLSContext(req.user);
+      const integration = await storage.createIntegration(ctx, req.body);
       res.status(201).json(integration);
     } catch (error) {
       res.status(500).json({ error: "Failed to create integration" });
     }
   });
 
-  app.put("/api/integrations/:id", async (req, res) => {
+  app.put("/api/integrations/:id", requireAuth, async (req, res) => {
     try {
-      const integration = await storage.updateIntegration(req.params.id, req.body);
+      const ctx = createRLSContext(req.user);
+      const integration = await storage.updateIntegration(ctx, req.params.id, req.body);
       if (!integration) {
         return res.status(404).json({ error: "Integration not found" });
       }
@@ -4401,9 +4798,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/integrations/:id", async (req, res) => {
+  app.delete("/api/integrations/:id", requireAuth, async (req, res) => {
     try {
-      const success = await storage.deleteIntegration(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteIntegration(ctx, req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Integration not found" });
       }
@@ -4413,9 +4811,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/integrations/:id/events", async (req, res) => {
+  app.get("/api/integrations/:id/events", requireAuth, async (req, res) => {
     try {
-      const events = await storage.getIntegrationEvents(req.params.id);
+      const ctx = createRLSContext(req.user);
+      const events = await storage.getIntegrationEvents(ctx, req.params.id);
       res.json(events);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch integration events" });
@@ -6161,6 +6560,122 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error marking time entries as billed:", error);
       res.status(500).json({ error: "Failed to mark time entries as billed" });
+    }
+  });
+
+  // ========== SCHEDULED EMAILS (BATCH EMAIL DELIVERY) ==========
+
+  const insertScheduledEmailSchema = z.object({
+    emailType: z.enum(["invoice", "estimate", "payment_receipt", "reminder"]),
+    documentIds: z.array(z.string()).min(1, "At least one document is required"),
+    scheduledAt: z.string().or(z.date()),
+    subject: z.string().optional(),
+    customMessage: z.string().optional(),
+    recipientEmails: z.array(z.string().email()).optional(),
+  });
+
+  // Get all scheduled emails for the tenant
+  app.get("/api/scheduled-emails", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const emails = await storage.getScheduledEmails(ctx);
+      res.json(emails);
+    } catch (error) {
+      console.error("Error fetching scheduled emails:", error);
+      res.status(500).json({ error: "Failed to fetch scheduled emails" });
+    }
+  });
+
+  // Get a specific scheduled email
+  app.get("/api/scheduled-emails/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const email = await storage.getScheduledEmail(ctx, id);
+      
+      if (!email) {
+        return res.status(404).json({ error: "Scheduled email not found" });
+      }
+      
+      res.json(email);
+    } catch (error) {
+      console.error("Error fetching scheduled email:", error);
+      res.status(500).json({ error: "Failed to fetch scheduled email" });
+    }
+  });
+
+  // Create a new scheduled email batch
+  app.post("/api/scheduled-emails", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      
+      const validationResult = insertScheduledEmailSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const data = validationResult.data;
+      const scheduledAt = new Date(data.scheduledAt);
+
+      if (scheduledAt <= new Date()) {
+        return res.status(400).json({ error: "Scheduled time must be in the future" });
+      }
+
+      const email = await storage.createScheduledEmail(ctx, {
+        emailType: data.emailType,
+        documentIds: data.documentIds,
+        scheduledAt,
+        subject: data.subject,
+        customMessage: data.customMessage,
+        recipientEmails: data.recipientEmails,
+        createdBy: req.user.userId,
+      });
+
+      res.status(201).json(email);
+    } catch (error) {
+      console.error("Error creating scheduled email:", error);
+      res.status(500).json({ error: "Failed to create scheduled email" });
+    }
+  });
+
+  // Cancel a scheduled email
+  app.post("/api/scheduled-emails/:id/cancel", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+
+      const email = await storage.cancelScheduledEmail(ctx, id);
+      
+      if (!email) {
+        return res.status(404).json({ error: "Scheduled email not found or already processed" });
+      }
+
+      res.json(email);
+    } catch (error) {
+      console.error("Error cancelling scheduled email:", error);
+      res.status(500).json({ error: "Failed to cancel scheduled email" });
+    }
+  });
+
+  // Delete a scheduled email
+  app.delete("/api/scheduled-emails/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+
+      const deleted = await storage.deleteScheduledEmail(ctx, id);
+      
+      if (!deleted) {
+        return res.status(404).json({ error: "Scheduled email not found" });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting scheduled email:", error);
+      res.status(500).json({ error: "Failed to delete scheduled email" });
     }
   });
 

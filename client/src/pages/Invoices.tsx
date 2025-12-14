@@ -154,6 +154,61 @@ export default function Invoices() {
     },
   });
 
+  const bulkSendMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const response = await apiRequest("POST", "/api/invoices/bulk-send", { ids });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: data.message || `Sent ${data.successCount} invoice(s)`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send invoices",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const bulkStatusUpdateMutation = useMutation({
+    mutationFn: async ({ ids, status }: { ids: string[]; status: string }) => {
+      const response = await apiRequest("POST", "/api/invoices/bulk-status-update", { ids, status });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      setSelectedRows(new Set());
+      toast({
+        title: "Success",
+        description: data.message || `Updated ${data.updatedCount} invoice(s)`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update invoice status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const invoiceStatusOptions = [
+    { label: "Draft", value: "draft" },
+    { label: "Sent", value: "sent" },
+    { label: "Paid", value: "paid" },
+    { label: "Partially Paid", value: "partially_paid" },
+    { label: "Overdue", value: "overdue" },
+    { label: "Cancelled", value: "cancelled" },
+  ];
+
   const columns: ColumnDef<InvoiceRow>[] = [
     {
       key: "invoiceNumber",
@@ -392,6 +447,9 @@ export default function Invoices() {
         onSelectionChange={setSelectedRows}
         getRowId={(row) => row.id}
         onBulkDelete={(ids) => bulkDeleteMutation.mutate(ids)}
+        onBulkSend={(ids) => bulkSendMutation.mutate(ids)}
+        onBulkStatusUpdate={(ids, status) => bulkStatusUpdateMutation.mutate({ ids, status })}
+        bulkStatusOptions={invoiceStatusOptions}
         quickFilters={quickFilters}
         rowActions={rowActions}
         filters={filters}

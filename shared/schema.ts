@@ -2168,3 +2168,209 @@ export interface BulkImportResult<T> {
   errors: Array<{ row: number; error: string; data?: Partial<T> }>;
   createdRecords: T[];
 }
+
+// ===== SCHEDULED BATCH EMAIL DELIVERY =====
+
+export const scheduledEmailStatusEnum = pgEnum("scheduled_email_status", [
+  "pending",
+  "processing",
+  "sent",
+  "failed",
+  "cancelled"
+]);
+
+export const scheduledEmailTypeEnum = pgEnum("scheduled_email_type", [
+  "invoice",
+  "estimate",
+  "payment_receipt",
+  "reminder"
+]);
+
+export const scheduledEmails = pgTable("scheduled_emails", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  emailType: scheduledEmailTypeEnum("email_type").notNull(),
+  documentIds: text("document_ids").array().notNull(), // Array of invoice/estimate IDs
+  scheduledAt: timestamp("scheduled_at").notNull(),
+  status: scheduledEmailStatusEnum("status").default("pending").notNull(),
+  subject: text("subject"),
+  customMessage: text("custom_message"),
+  recipientEmails: text("recipient_emails").array(), // Optional override of client emails
+  sentCount: integer("sent_count").default(0),
+  failedCount: integer("failed_count").default(0),
+  errorDetails: text("error_details"), // JSON with detailed error info
+  processedAt: timestamp("processed_at"),
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("scheduled_emails_tenant_id_idx").on(table.tenantId),
+  statusIdx: index("scheduled_emails_status_idx").on(table.status),
+  scheduledAtIdx: index("scheduled_emails_scheduled_at_idx").on(table.scheduledAt),
+}));
+
+export const insertScheduledEmailSchema = createInsertSchema(scheduledEmails).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+  processedAt: true,
+}).extend({
+  scheduledAt: z.coerce.date(),
+});
+
+export type InsertScheduledEmail = z.infer<typeof insertScheduledEmailSchema>;
+export type ScheduledEmail = typeof scheduledEmails.$inferSelect;
+
+// ===== REGIONAL TAX COMPLIANCE =====
+
+export const taxRegionEnum = pgEnum("tax_region", [
+  "india_gst",
+  "eu_vat",
+  "us_sales_tax",
+  "uk_vat",
+  "australia_gst",
+  "canada_gst_hst",
+  "custom"
+]);
+
+export const taxConfigurations = pgTable("tax_configurations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(), // e.g., "Standard GST", "VAT 20%"
+  region: taxRegionEnum("region").notNull(),
+  taxCode: text("tax_code"), // e.g., "GST", "VAT", "HST"
+  rate: decimal("rate", { precision: 5, scale: 2 }).notNull(), // Tax rate percentage
+  isCompound: boolean("is_compound").default(false), // For compound taxes
+  description: text("description"),
+  // Regional specific fields (JSON)
+  regionSettings: text("region_settings"), // JSON with region-specific config
+  isDefault: boolean("is_default").default(false),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("tax_configurations_tenant_id_idx").on(table.tenantId),
+  regionIdx: index("tax_configurations_region_idx").on(table.region),
+}));
+
+export const insertTaxConfigurationSchema = createInsertSchema(taxConfigurations).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTaxConfiguration = z.infer<typeof insertTaxConfigurationSchema>;
+export type TaxConfiguration = typeof taxConfigurations.$inferSelect;
+
+// Tax Filing Reminders
+export const taxFilingReminderStatusEnum = pgEnum("tax_filing_reminder_status", [
+  "pending",
+  "sent",
+  "acknowledged",
+  "completed"
+]);
+
+export const taxFilingReminders = pgTable("tax_filing_reminders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  taxConfigId: varchar("tax_config_id").references(() => taxConfigurations.id, { onDelete: "cascade" }),
+  filingPeriod: text("filing_period").notNull(), // e.g., "Q1 2024", "March 2024"
+  dueDate: timestamp("due_date").notNull(),
+  reminderDate: timestamp("reminder_date").notNull(),
+  status: taxFilingReminderStatusEnum("status").default("pending").notNull(),
+  estimatedAmount: decimal("estimated_amount", { precision: 12, scale: 2 }),
+  notes: text("notes"),
+  sendEmail: boolean("send_email").default(true),
+  sentAt: timestamp("sent_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("tax_filing_reminders_tenant_id_idx").on(table.tenantId),
+  dueDateIdx: index("tax_filing_reminders_due_date_idx").on(table.dueDate),
+  statusIdx: index("tax_filing_reminders_status_idx").on(table.status),
+}));
+
+export const insertTaxFilingReminderSchema = createInsertSchema(taxFilingReminders).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+  sentAt: true,
+  completedAt: true,
+}).extend({
+  dueDate: z.coerce.date(),
+  reminderDate: z.coerce.date(),
+});
+
+export type InsertTaxFilingReminder = z.infer<typeof insertTaxFilingReminderSchema>;
+export type TaxFilingReminder = typeof taxFilingReminders.$inferSelect;
+
+// ===== ANOMALY DETECTION =====
+
+export const auditResourceTypeEnum = pgEnum("audit_resource_type", [
+  "invoice",
+  "estimate",
+  "payment",
+  "expense",
+  "client",
+  "item",
+  "user",
+  "settings",
+  "recurring_invoice",
+  "delivery_note",
+  "tax_configuration"
+]);
+
+// Anomaly Alerts
+export const anomalySeverityEnum = pgEnum("anomaly_severity", [
+  "low",
+  "medium",
+  "high",
+  "critical"
+]);
+
+export const anomalyTypeEnum = pgEnum("anomaly_type", [
+  "unusual_amount",
+  "unusual_frequency",
+  "suspicious_login",
+  "bulk_deletion",
+  "after_hours_activity",
+  "unusual_export",
+  "duplicate_entry",
+  "rapid_changes"
+]);
+
+export const anomalyAlerts = pgTable("anomaly_alerts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  anomalyType: anomalyTypeEnum("anomaly_type").notNull(),
+  severity: anomalySeverityEnum("severity").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  relatedResourceType: auditResourceTypeEnum("related_resource_type"),
+  relatedResourceId: varchar("related_resource_id"),
+  detectionDetails: text("detection_details"), // JSON with detection parameters
+  isResolved: boolean("is_resolved").default(false),
+  resolvedBy: varchar("resolved_by").references(() => users.id, { onDelete: "set null" }),
+  resolvedAt: timestamp("resolved_at"),
+  resolutionNotes: text("resolution_notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("anomaly_alerts_tenant_id_idx").on(table.tenantId),
+  severityIdx: index("anomaly_alerts_severity_idx").on(table.severity),
+  isResolvedIdx: index("anomaly_alerts_is_resolved_idx").on(table.isResolved),
+  createdAtIdx: index("anomaly_alerts_created_at_idx").on(table.createdAt),
+}));
+
+export const insertAnomalyAlertSchema = createInsertSchema(anomalyAlerts).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export type InsertAnomalyAlert = z.infer<typeof insertAnomalyAlertSchema>;
+export type AnomalyAlert = typeof anomalyAlerts.$inferSelect;

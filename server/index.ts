@@ -6,6 +6,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { setupPassport } from "./passport";
 import { trialMonitor } from "./services/trial-monitor";
+import { scheduledEmailProcessor } from "./services/scheduledEmailProcessor";
 
 const app = express();
 
@@ -97,6 +98,10 @@ app.use((req, res, next) => {
   // Start background job for trial period monitoring
   trialMonitor.start();
   log("✅ Trial monitoring service started");
+
+  // Start scheduled email processor
+  scheduledEmailProcessor.start();
+  log("✅ Scheduled email processor started");
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
   // Other ports are firewalled. Default to 5000 if not specified.

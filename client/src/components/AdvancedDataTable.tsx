@@ -30,7 +30,15 @@ import {
   Trash2,
   Download,
   RefreshCw,
+  Send,
+  ChevronDown,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -113,6 +121,9 @@ export interface AdvancedDataTableProps<T = any> {
   getRowId?: (row: T) => string;
   onBulkDelete?: (selectedIds: string[]) => void;
   onBulkExport?: (selectedIds: string[]) => void;
+  onBulkSend?: (selectedIds: string[]) => void;
+  onBulkStatusUpdate?: (selectedIds: string[], status: string) => void;
+  bulkStatusOptions?: { label: string; value: string }[];
   
   // Quick filters and row actions
   quickFilters?: QuickFilter[];
@@ -150,6 +161,9 @@ export function AdvancedDataTable<T = any>({
   getRowId = (row: T) => (row as any).id,
   onBulkDelete,
   onBulkExport,
+  onBulkSend,
+  onBulkStatusUpdate,
+  bulkStatusOptions = [],
   
   quickFilters = [],
   rowActions = [],
@@ -214,6 +228,24 @@ export function AdvancedDataTable<T = any>({
   const handleBulkExport = () => {
     if (localSelectedRows.size === 0) return;
     onBulkExport?.(Array.from(localSelectedRows));
+  };
+
+  const handleBulkSend = () => {
+    if (localSelectedRows.size === 0) return;
+    if (window.confirm(`Send ${localSelectedRows.size} item(s) via email?`)) {
+      onBulkSend?.(Array.from(localSelectedRows));
+      setLocalSelectedRows(new Set());
+      onSelectionChange?.(new Set());
+    }
+  };
+
+  const handleBulkStatusUpdate = (status: string) => {
+    if (localSelectedRows.size === 0) return;
+    if (window.confirm(`Update ${localSelectedRows.size} item(s) to status "${status}"?`)) {
+      onBulkStatusUpdate?.(Array.from(localSelectedRows), status);
+      setLocalSelectedRows(new Set());
+      onSelectionChange?.(new Set());
+    }
   };
 
   const isAllSelected = data.length > 0 && data.every(row => localSelectedRows.has(getRowId(row)));
@@ -481,7 +513,39 @@ export function AdvancedDataTable<T = any>({
                 {localSelectedRows.size} item{localSelectedRows.size !== 1 ? 's' : ''} selected
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              {onBulkSend && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleBulkSend}
+                  data-testid="button-bulk-send"
+                >
+                  <Send className="h-4 w-4 mr-2" />
+                  Send Selected
+                </Button>
+              )}
+              {onBulkStatusUpdate && bulkStatusOptions.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" data-testid="button-bulk-status">
+                      Update Status
+                      <ChevronDown className="h-4 w-4 ml-2" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {bulkStatusOptions.map((option) => (
+                      <DropdownMenuItem
+                        key={option.value}
+                        onClick={() => handleBulkStatusUpdate(option.value)}
+                        data-testid={`menu-bulk-status-${option.value}`}
+                      >
+                        {option.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {onBulkExport && (
                 <Button
                   variant="outline"

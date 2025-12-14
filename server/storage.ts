@@ -223,15 +223,15 @@ export interface IStorage {
   getRevenueByClient(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
   getExpensesByCategory(ctx: RLSContext): Promise<Array<{ category: string; totalAmount: string }>>;
 
-  getAllIntegrations(): Promise<Integration[]>;
-  getIntegration(id: string): Promise<Integration | undefined>;
-  getIntegrationByProvider(provider: string): Promise<Integration | undefined>;
-  createIntegration(integration: InsertIntegration): Promise<Integration>;
-  updateIntegration(id: string, integration: Partial<InsertIntegration>): Promise<Integration | undefined>;
-  deleteIntegration(id: string): Promise<boolean>;
+  getAllIntegrations(ctx: RLSContext): Promise<Integration[]>;
+  getIntegration(ctx: RLSContext, id: string): Promise<Integration | undefined>;
+  getIntegrationByProvider(ctx: RLSContext, provider: string): Promise<Integration | undefined>;
+  createIntegration(ctx: RLSContext, integration: InsertIntegration): Promise<Integration>;
+  updateIntegration(ctx: RLSContext, id: string, integration: Partial<InsertIntegration>): Promise<Integration | undefined>;
+  deleteIntegration(ctx: RLSContext, id: string): Promise<boolean>;
   
-  logIntegrationEvent(event: InsertIntegrationEvent): Promise<IntegrationEvent>;
-  getIntegrationEvents(integrationId: string): Promise<IntegrationEvent[]>;
+  logIntegrationEvent(ctx: RLSContext, event: InsertIntegrationEvent): Promise<IntegrationEvent>;
+  getIntegrationEvents(ctx: RLSContext, integrationId: string): Promise<IntegrationEvent[]>;
 
   // Advanced List Management - Paginated Queries
   getInvoicesPaginated(ctx: RLSContext, query: PaginationQuery): Promise<PaginatedResponse<Invoice>>;
@@ -473,6 +473,15 @@ export interface IStorage {
   createSubscriptionPlan(plan: schema.InsertSubscriptionPlan): Promise<schema.SubscriptionPlan>;
   updateSubscriptionPlan(id: string, plan: Partial<schema.InsertSubscriptionPlan>): Promise<schema.SubscriptionPlan | undefined>;
   deleteSubscriptionPlan(id: string): Promise<boolean>;
+
+  // Scheduled Emails (Batch Email Delivery)
+  createScheduledEmail(ctx: RLSContext, email: schema.InsertScheduledEmail): Promise<schema.ScheduledEmail>;
+  getScheduledEmails(ctx: RLSContext): Promise<schema.ScheduledEmail[]>;
+  getScheduledEmail(ctx: RLSContext, id: string): Promise<schema.ScheduledEmail | undefined>;
+  updateScheduledEmail(ctx: RLSContext, id: string, data: Partial<schema.InsertScheduledEmail>): Promise<schema.ScheduledEmail | undefined>;
+  deleteScheduledEmail(ctx: RLSContext, id: string): Promise<boolean>;
+  getPendingScheduledEmails(): Promise<schema.ScheduledEmail[]>;
+  cancelScheduledEmail(ctx: RLSContext, id: string): Promise<schema.ScheduledEmail | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2086,16 +2095,26 @@ export class DatabaseStorage implements IStorage {
       .sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount));
   }
 
-  async getAllIntegrations(): Promise<Integration[]> {
-    const integrations = await db.select().from(schema.integrations).orderBy(schema.integrations.provider);
+  async getAllIntegrations(ctx: RLSContext): Promise<Integration[]> {
+    const tenantId = requireTenant(ctx);
+    const integrations = await db.select()
+      .from(schema.integrations)
+      .where(eq(schema.integrations.tenantId, tenantId))
+      .orderBy(schema.integrations.provider);
     return integrations.map(integration => ({
       ...integration,
       config: integration.config ? JSON.parse(integration.config) : null
     }));
   }
 
-  async getIntegration(id: string): Promise<Integration | undefined> {
-    const result = await db.select().from(schema.integrations).where(eq(schema.integrations.id, id));
+  async getIntegration(ctx: RLSContext, id: string): Promise<Integration | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.integrations)
+      .where(and(
+        eq(schema.integrations.id, id),
+        eq(schema.integrations.tenantId, tenantId)
+      ));
     if (!result[0]) return undefined;
     return {
       ...result[0],
@@ -2103,8 +2122,14 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getIntegrationByProvider(provider: string): Promise<Integration | undefined> {
-    const result = await db.select().from(schema.integrations).where(eq(schema.integrations.provider, provider as any));
+  async getIntegrationByProvider(ctx: RLSContext, provider: string): Promise<Integration | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.integrations)
+      .where(and(
+        eq(schema.integrations.provider, provider as any),
+        eq(schema.integrations.tenantId, tenantId)
+      ));
     if (!result[0]) return undefined;
     return {
       ...result[0],
@@ -2112,9 +2137,11 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async createIntegration(integration: InsertIntegration): Promise<Integration> {
+  async createIntegration(ctx: RLSContext, integration: InsertIntegration): Promise<Integration> {
+    const tenantId = requireTenant(ctx);
     const data = {
       ...integration,
+      tenantId,
       config: integration.config ? JSON.stringify(integration.config) : null
     };
     const result = await db.insert(schema.integrations).values(data).returning();
@@ -2124,7 +2151,8 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async updateIntegration(id: string, integration: Partial<InsertIntegration>): Promise<Integration | undefined> {
+  async updateIntegration(ctx: RLSContext, id: string, integration: Partial<InsertIntegration>): Promise<Integration | undefined> {
+    const tenantId = requireTenant(ctx);
     const data: any = {
       ...integration,
       updatedAt: new Date()
@@ -2135,7 +2163,10 @@ export class DatabaseStorage implements IStorage {
     const result = await db
       .update(schema.integrations)
       .set(data)
-      .where(eq(schema.integrations.id, id))
+      .where(and(
+        eq(schema.integrations.id, id),
+        eq(schema.integrations.tenantId, tenantId)
+      ))
       .returning();
     if (!result[0]) return undefined;
     return {
@@ -2144,25 +2175,37 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async deleteIntegration(id: string): Promise<boolean> {
-    const result = await db.delete(schema.integrations).where(eq(schema.integrations.id, id)).returning();
+  async deleteIntegration(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.integrations)
+      .where(and(
+        eq(schema.integrations.id, id),
+        eq(schema.integrations.tenantId, tenantId)
+      ))
+      .returning();
     return result.length > 0;
   }
 
-  async logIntegrationEvent(event: InsertIntegrationEvent): Promise<IntegrationEvent> {
+  async logIntegrationEvent(ctx: RLSContext, event: InsertIntegrationEvent): Promise<IntegrationEvent> {
+    const tenantId = requireTenant(ctx);
     const data = {
       ...event,
+      tenantId,
       payload: event.payload ? JSON.stringify(event.payload) : null
     };
     const result = await db.insert(schema.integrationEvents).values(data).returning();
     return result[0];
   }
 
-  async getIntegrationEvents(integrationId: string): Promise<IntegrationEvent[]> {
+  async getIntegrationEvents(ctx: RLSContext, integrationId: string): Promise<IntegrationEvent[]> {
+    const tenantId = requireTenant(ctx);
     const events = await db
       .select()
       .from(schema.integrationEvents)
-      .where(eq(schema.integrationEvents.integrationId, integrationId))
+      .where(and(
+        eq(schema.integrationEvents.integrationId, integrationId),
+        eq(schema.integrationEvents.tenantId, tenantId)
+      ))
       .orderBy(desc(schema.integrationEvents.createdAt))
       .limit(100);
     return events.map(event => ({
@@ -4655,6 +4698,83 @@ export class DatabaseStorage implements IStorage {
     }
 
     return notificationsCreated;
+  }
+
+  // ========== SCHEDULED EMAILS (BATCH EMAIL DELIVERY) ==========
+
+  async createScheduledEmail(ctx: RLSContext, email: schema.InsertScheduledEmail): Promise<schema.ScheduledEmail> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.scheduledEmails).values({
+      ...email,
+      tenantId,
+    }).returning();
+    return result[0];
+  }
+
+  async getScheduledEmails(ctx: RLSContext): Promise<schema.ScheduledEmail[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select()
+      .from(schema.scheduledEmails)
+      .where(eq(schema.scheduledEmails.tenantId, tenantId))
+      .orderBy(desc(schema.scheduledEmails.createdAt));
+  }
+
+  async getScheduledEmail(ctx: RLSContext, id: string): Promise<schema.ScheduledEmail | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select()
+      .from(schema.scheduledEmails)
+      .where(and(
+        eq(schema.scheduledEmails.id, id),
+        eq(schema.scheduledEmails.tenantId, tenantId)
+      ));
+    return result[0];
+  }
+
+  async updateScheduledEmail(ctx: RLSContext, id: string, data: Partial<schema.InsertScheduledEmail>): Promise<schema.ScheduledEmail | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.scheduledEmails)
+      .set(data)
+      .where(and(
+        eq(schema.scheduledEmails.id, id),
+        eq(schema.scheduledEmails.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteScheduledEmail(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.scheduledEmails)
+      .where(and(
+        eq(schema.scheduledEmails.id, id),
+        eq(schema.scheduledEmails.tenantId, tenantId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getPendingScheduledEmails(): Promise<schema.ScheduledEmail[]> {
+    const now = new Date();
+    return await db.select()
+      .from(schema.scheduledEmails)
+      .where(and(
+        eq(schema.scheduledEmails.status, "pending"),
+        lte(schema.scheduledEmails.scheduledAt, now)
+      ))
+      .orderBy(asc(schema.scheduledEmails.scheduledAt));
+  }
+
+  async cancelScheduledEmail(ctx: RLSContext, id: string): Promise<schema.ScheduledEmail | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.scheduledEmails)
+      .set({ status: "cancelled" })
+      .where(and(
+        eq(schema.scheduledEmails.id, id),
+        eq(schema.scheduledEmails.tenantId, tenantId),
+        eq(schema.scheduledEmails.status, "pending")
+      ))
+      .returning();
+    return result[0];
   }
 }
 
