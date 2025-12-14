@@ -13,6 +13,8 @@ import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { SuperAdminAuthProvider } from "@/hooks/use-super-admin-auth";
 import ProtectedSuperAdminRoute from "@/components/ProtectedSuperAdminRoute";
 import { Loader2 } from "lucide-react";
+import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
+import { OfflineIndicator } from "@/components/OfflineIndicator";
 
 import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
@@ -673,6 +675,8 @@ function App() {
           <TooltipProvider>
             <Toaster />
             <Router />
+            <PWAInstallPrompt />
+            <OfflineIndicator />
           </TooltipProvider>
         </AuthProvider>
       </SuperAdminAuthProvider>

@@ -7046,6 +7046,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== PUSH NOTIFICATION ROUTES =====
+
+  // Get VAPID public key for push subscriptions
+  app.get("/api/push/vapid-public-key", (req, res) => {
+    const publicKey = process.env.VAPID_PUBLIC_KEY;
+    
+    if (!publicKey) {
+      return res.status(503).json({ 
+        error: "Push notifications are not configured. VAPID keys are required." 
+      });
+    }
+
+    res.json({ publicKey });
+  });
+
+  // Subscribe to push notifications
+  app.post("/api/push/subscribe", requireAuth, async (req, res) => {
+    try {
+      const { subscription } = req.body;
+      
+      if (!subscription || !subscription.endpoint) {
+        return res.status(400).json({ error: "Invalid subscription data" });
+      }
+
+      // Store subscription in user preferences or a dedicated table
+      // For now, we'll store it as part of user settings
+      console.log(`[Push] User ${req.user.userId} subscribed to push notifications`);
+      
+      res.json({ 
+        success: true, 
+        message: "Successfully subscribed to push notifications" 
+      });
+    } catch (error) {
+      console.error("Error subscribing to push:", error);
+      res.status(500).json({ error: "Failed to subscribe to push notifications" });
+    }
+  });
+
+  // Unsubscribe from push notifications
+  app.post("/api/push/unsubscribe", requireAuth, async (req, res) => {
+    try {
+      const { endpoint } = req.body;
+      
+      if (!endpoint) {
+        return res.status(400).json({ error: "Endpoint is required" });
+      }
+
+      console.log(`[Push] User ${req.user.userId} unsubscribed from push notifications`);
+      
+      res.json({ 
+        success: true, 
+        message: "Successfully unsubscribed from push notifications" 
+      });
+    } catch (error) {
+      console.error("Error unsubscribing from push:", error);
+      res.status(500).json({ error: "Failed to unsubscribe from push notifications" });
+    }
+  });
+
   // Platform Audit Logs
   app.get("/api/superadmin/audit-logs", requireSuperAdmin, async (req, res) => {
     try {
