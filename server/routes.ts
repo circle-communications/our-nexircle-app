@@ -6910,6 +6910,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== TAX RETURN EXPORT API ==========
+
+  app.get("/api/reports/tax-export", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const year = req.query.year ? parseInt(req.query.year as string) : new Date().getFullYear();
+      const quarter = req.query.quarter ? parseInt(req.query.quarter as string) : undefined;
+      const format = (req.query.format as string) || "csv";
+      const region = req.query.region as string;
+
+      const startDate = quarter
+        ? new Date(year, (quarter - 1) * 3, 1)
+        : new Date(year, 0, 1);
+      const endDate = quarter
+        ? new Date(year, quarter * 3, 0, 23, 59, 59)
+        : new Date(year, 11, 31, 23, 59, 59);
+
+      const invoices = await storage.getAllInvoices(ctx);
+      const filteredInvoices = invoices.filter(inv => {
+        const invDate = new Date(inv.invoiceDate);
+        return invDate >= startDate && invDate <= endDate && inv.status !== "draft" && inv.status !== "cancelled";
+      });
+
+      const taxData: Array<{
+        invoiceNumber: string;
+        invoiceDate: string;
+        clientName: string;
+        subtotal: string;
+        taxAmount: string;
+        total: string;
+        taxRate: string;
+        region: string;
+      }> = [];
+
+      for (const inv of filteredInvoices) {
+        const client = await storage.getClient(ctx, inv.clientId);
+        const items = await storage.getInvoiceItems(ctx, inv.id);
+        
+        const avgTaxRate = items.length > 0 
+          ? items.reduce((sum, item) => sum + parseFloat(item.taxRate || "0"), 0) / items.length
+          : 0;
+
+        const invRegion = client?.country || "Unknown";
+        
+        if (region && invRegion.toLowerCase() !== region.toLowerCase()) continue;
+
+        taxData.push({
+          invoiceNumber: inv.invoiceNumber,
+          invoiceDate: new Date(inv.invoiceDate).toISOString().split("T")[0],
+          clientName: client?.name || "Unknown",
+          subtotal: inv.subtotal,
+          taxAmount: inv.taxAmount || "0",
+          total: inv.total,
+          taxRate: avgTaxRate.toFixed(2),
+          region: invRegion,
+        });
+      }
+
+      const summary = {
+        period: quarter ? `Q${quarter} ${year}` : `${year}`,
+        totalSales: taxData.reduce((sum, d) => sum + parseFloat(d.subtotal), 0).toFixed(2),
+        totalTax: taxData.reduce((sum, d) => sum + parseFloat(d.taxAmount), 0).toFixed(2),
+        totalInvoices: taxData.length,
+        averageTaxRate: taxData.length > 0
+          ? (taxData.reduce((sum, d) => sum + parseFloat(d.taxRate), 0) / taxData.length).toFixed(2)
+          : "0.00",
+      };
+
+      const columns: ExportColumn[] = [
+        { key: "invoiceNumber", header: "Invoice Number" },
+        { key: "invoiceDate", header: "Date" },
+        { key: "clientName", header: "Client" },
+        { key: "subtotal", header: "Subtotal" },
+        { key: "taxAmount", header: "Tax Amount" },
+        { key: "taxRate", header: "Tax Rate %" },
+        { key: "total", header: "Total" },
+        { key: "region", header: "Region" },
+      ];
+
+      const periodLabel = quarter ? `Q${quarter}_${year}` : `${year}`;
+      const filename = `tax_return_${periodLabel}`;
+
+      if (format === "excel") {
+        const buffer = await exportToExcel(taxData, columns, `Tax Return ${periodLabel}`);
+        res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        res.setHeader("Content-Disposition", `attachment; filename="${filename}.xlsx"`);
+        res.send(buffer);
+      } else {
+        const csv = exportToCSV(taxData, columns);
+        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Disposition", `attachment; filename="${filename}.csv"`);
+        res.send(csv);
+      }
+    } catch (error) {
+      console.error("Error exporting tax data:", error);
+      res.status(500).json({ error: "Failed to export tax data" });
+    }
+  });
+
+  app.get("/api/reports/tax-export/summary", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const year = req.query.year ? parseInt(req.query.year as string) : new Date().getFullYear();
+      const quarter = req.query.quarter ? parseInt(req.query.quarter as string) : undefined;
+
+      const startDate = quarter
+        ? new Date(year, (quarter - 1) * 3, 1)
+        : new Date(year, 0, 1);
+      const endDate = quarter
+        ? new Date(year, quarter * 3, 0, 23, 59, 59)
+        : new Date(year, 11, 31, 23, 59, 59);
+
+      const invoices = await storage.getAllInvoices(ctx);
+      const filteredInvoices = invoices.filter(inv => {
+        const invDate = new Date(inv.invoiceDate);
+        return invDate >= startDate && invDate <= endDate && inv.status !== "draft" && inv.status !== "cancelled";
+      });
+
+      const taxConfigs = await storage.getAllTaxConfigurations(ctx);
+      const byRegion: Record<string, { sales: number; tax: number; count: number }> = {};
+
+      for (const inv of filteredInvoices) {
+        const client = await storage.getClient(ctx, inv.clientId);
+        const region = client?.country || "Unknown";
+        
+        if (!byRegion[region]) {
+          byRegion[region] = { sales: 0, tax: 0, count: 0 };
+        }
+        byRegion[region].sales += parseFloat(inv.subtotal);
+        byRegion[region].tax += parseFloat(inv.taxAmount || "0");
+        byRegion[region].count += 1;
+      }
+
+      const summary = {
+        period: quarter ? `Q${quarter} ${year}` : `${year}`,
+        totalSales: filteredInvoices.reduce((sum, inv) => sum + parseFloat(inv.subtotal), 0).toFixed(2),
+        totalTax: filteredInvoices.reduce((sum, inv) => sum + parseFloat(inv.taxAmount || "0"), 0).toFixed(2),
+        totalInvoices: filteredInvoices.length,
+        byRegion: Object.entries(byRegion).map(([region, data]) => ({
+          region,
+          sales: data.sales.toFixed(2),
+          tax: data.tax.toFixed(2),
+          invoiceCount: data.count,
+        })),
+        taxConfigurations: taxConfigs.map(tc => ({
+          name: tc.name,
+          region: tc.region,
+          rate: tc.rate,
+          taxCode: tc.taxCode,
+        })),
+      };
+
+      res.json(summary);
+    } catch (error) {
+      console.error("Error getting tax export summary:", error);
+      res.status(500).json({ error: "Failed to get tax summary" });
+    }
+  });
+
   // ========== SUPER ADMIN CONTROL PANEL ROUTES ==========
   
   // Validation schemas for super admin routes

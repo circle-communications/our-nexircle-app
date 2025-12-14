@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import KPICard from "@/components/KPICard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp, Award, Zap, Heart } from "lucide-react";
+import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp, Award, Zap, Heart, AlertTriangle, Calendar } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import type { Invoice, DeliveryNote } from "@shared/schema";
+import type { Invoice, DeliveryNote, TaxFilingReminder } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import DashboardSettings, { defaultPreferences, type DashboardPreferences } from "@/components/DashboardSettings";
 import { getCurrencySymbol } from "@/lib/currency";
@@ -163,6 +164,11 @@ export default function Dashboard() {
     }>;
   }>({
     queryKey: ["/api/reports/analytics"],
+  });
+
+  // Fetch upcoming tax filing reminders
+  const { data: upcomingTaxReminders = [] } = useQuery<TaxFilingReminder[]>({
+    queryKey: ["/api/tax-filing-reminders/upcoming?days=30"],
   });
 
   // Get currency symbol from company settings
@@ -369,6 +375,65 @@ export default function Dashboard() {
             </Link>
           )}
         </div>
+      )}
+
+      {/* Tax Filing Deadlines Widget */}
+      {upcomingTaxReminders.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-orange-500" />
+              <CardTitle className="text-lg">Upcoming Tax Deadlines</CardTitle>
+            </div>
+            <Link href="/settings">
+              <Button variant="ghost" size="sm" data-testid="link-tax-settings">
+                View All
+              </Button>
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {upcomingTaxReminders.slice(0, 5).map((reminder) => {
+                const dueDate = new Date(reminder.dueDate);
+                const today = new Date();
+                const daysUntilDue = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+                const isUrgent = daysUntilDue <= 7;
+                const isOverdue = daysUntilDue < 0;
+                
+                return (
+                  <div 
+                    key={reminder.id} 
+                    className="flex items-center justify-between p-3 rounded-lg border"
+                    data-testid={`tax-reminder-${reminder.id}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Calendar className={`w-4 h-4 ${isOverdue ? 'text-destructive' : isUrgent ? 'text-orange-500' : 'text-muted-foreground'}`} />
+                      <div>
+                        <p className="font-medium">{reminder.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {reminder.region} - {reminder.taxType}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge 
+                        variant={isOverdue ? "destructive" : isUrgent ? "secondary" : "outline"}
+                        className={isUrgent && !isOverdue ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" : ""}
+                      >
+                        {isOverdue 
+                          ? `${Math.abs(daysUntilDue)} days overdue`
+                          : daysUntilDue === 0 
+                            ? 'Due today' 
+                            : `${daysUntilDue} days left`
+                        }
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Smart Insights and Activity Feed */}

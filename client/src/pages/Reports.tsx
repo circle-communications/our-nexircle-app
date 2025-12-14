@@ -261,6 +261,54 @@ export default function Reports() {
     }
   };
 
+  const handleTaxExport = async (exportFormat: 'csv' | 'xlsx') => {
+    setIsExporting(true);
+
+    try {
+      const params = new URLSearchParams();
+      params.set('year', taxYear.toString());
+      params.set('format', exportFormat);
+      if (taxQuarter) {
+        params.set('quarter', taxQuarter.toString());
+      }
+
+      const response = await fetch(`/api/reports/tax-export?${params.toString()}`, {
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      
+      const quarterStr = taxQuarter ? `_Q${taxQuarter}` : '';
+      link.download = `tax_report_${taxYear}${quarterStr}.${exportFormat}`;
+      
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toast({
+        title: "Export successful",
+        description: `Your tax data has been exported as ${exportFormat.toUpperCase()}.`,
+      });
+    } catch (error) {
+      console.error('Tax export error:', error);
+      toast({
+        title: "Export failed",
+        description: "There was an error exporting the tax data. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const clearDateRange = () => {
     setDurationPreset('allTime');
     setDateRange({ from: undefined, to: undefined });
@@ -898,7 +946,7 @@ export default function Reports() {
                   Automated tax calculations and quarterly reports
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Select value={taxQuarter?.toString() || "all"} onValueChange={(v) => setTaxQuarter(v === "all" ? undefined : parseInt(v))}>
                   <SelectTrigger className="w-32" data-testid="select-tax-quarter">
                     <SelectValue />
@@ -921,6 +969,32 @@ export default function Reports() {
                     ))}
                   </SelectContent>
                 </Select>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" data-testid="button-export-tax">
+                      <Download className="w-4 h-4 mr-2" />
+                      Export Tax Data
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Export Format</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem 
+                      onClick={() => handleTaxExport('csv')} 
+                      data-testid="menu-export-tax-csv"
+                    >
+                      <FileText className="w-4 h-4 mr-2" />
+                      CSV (.csv)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem 
+                      onClick={() => handleTaxExport('xlsx')} 
+                      data-testid="menu-export-tax-excel"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 mr-2" />
+                      Excel (.xlsx)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </CardHeader>
             <CardContent>
