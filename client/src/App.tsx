@@ -8,6 +8,7 @@ import AppSidebar from "@/components/AppSidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileNav from "@/components/MobileNav";
 import UserMenu from "@/components/UserMenu";
+import { NotificationBell } from "@/components/NotificationBell";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { SuperAdminAuthProvider } from "@/hooks/use-super-admin-auth";
 import ProtectedSuperAdminRoute from "@/components/ProtectedSuperAdminRoute";
@@ -127,6 +128,7 @@ function AuthenticatedLayoutContent({ children }: { children: React.ReactNode })
           <header className="sticky top-0 z-40 flex items-center justify-between gap-4 h-16 px-4 border-b bg-background">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <div className="flex items-center gap-2">
+              <NotificationBell />
               <ThemeToggle />
               <UserMenu />
             </div>
