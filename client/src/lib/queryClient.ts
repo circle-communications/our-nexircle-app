@@ -41,10 +41,43 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey, meta }) => {
-    // Handle query key: if it's a single string element, use it directly; otherwise join
-    const url = typeof queryKey[0] === 'string' && queryKey.length === 1 
-      ? queryKey[0] 
-      : queryKey.join("/");
+    // Handle query key: base URL is first element, object params (if any) become query string
+    let url = typeof queryKey[0] === 'string' ? queryKey[0] : String(queryKey[0]);
+    
+    // Check if there are additional segments
+    if (queryKey.length > 1) {
+      const additionalSegments: string[] = [];
+      let paramsObj: Record<string, string> | null = null;
+      
+      for (let i = 1; i < queryKey.length; i++) {
+        const segment = queryKey[i];
+        if (typeof segment === 'string') {
+          additionalSegments.push(segment);
+        } else if (typeof segment === 'object' && segment !== null) {
+          // Convert object to query params
+          paramsObj = segment as Record<string, string>;
+        }
+      }
+      
+      // Append string segments as path parts
+      if (additionalSegments.length > 0) {
+        url = url + '/' + additionalSegments.join('/');
+      }
+      
+      // Append object as query string
+      if (paramsObj) {
+        const searchParams = new URLSearchParams();
+        for (const [key, value] of Object.entries(paramsObj)) {
+          if (value !== undefined && value !== null) {
+            searchParams.append(key, String(value));
+          }
+        }
+        const queryString = searchParams.toString();
+        if (queryString) {
+          url = url + (url.includes('?') ? '&' : '?') + queryString;
+        }
+      }
+    }
     
     // CRITICAL: Skip tenant auth endpoints when on super admin routes
     // This prevents tenant auth from interfering with super admin authentication
