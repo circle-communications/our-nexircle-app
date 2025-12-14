@@ -52,6 +52,7 @@ import PublicTracking from "@/pages/PublicTracking";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
+import AuditTrail from "@/pages/AuditTrail";
 import ClientLedger from "@/pages/ClientLedger";
 import Projects from "@/pages/Projects";
 import ProjectForm from "@/pages/ProjectForm";
@@ -658,6 +659,14 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <Settings />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/audit-trail">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <AuditTrail />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

@@ -2370,6 +2370,9 @@ export const insertAnomalyAlertSchema = createInsertSchema(anomalyAlerts).omit({
   id: true,
   createdAt: true,
   resolvedAt: true,
+  resolvedBy: true,
+  resolutionNotes: true,
+  isResolved: true,
 });
 
 export type InsertAnomalyAlert = z.infer<typeof insertAnomalyAlertSchema>;

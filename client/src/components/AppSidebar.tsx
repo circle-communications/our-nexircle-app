@@ -23,6 +23,7 @@ import {
   ShoppingBag,
   Wallet,
   FolderOpen,
+  Shield,
 } from "lucide-react";
 import {
   Sidebar,
@@ -295,6 +296,16 @@ export default function AppSidebar() {
                   <Link href="/reports" data-testid="link-reports">
                     <TrendingUp className="w-5 h-5" />
                     <span>Reports</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+
+              {/* Audit Trail */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={isActiveRoute('/audit-trail')}>
+                  <Link href="/audit-trail" data-testid="link-audit-trail">
+                    <Shield className="w-5 h-5" />
+                    <span>Audit Trail</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

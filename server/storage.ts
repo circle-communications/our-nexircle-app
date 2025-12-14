@@ -5011,6 +5011,204 @@ export class DatabaseStorage implements IStorage {
       .returning();
     return result[0];
   }
+
+  // ========== TENANT AUDIT LOGS ==========
+  async getTenantAuditLogs(ctx: RLSContext, limit: number = 100): Promise<schema.TenantAuditLog[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.tenantAuditLogs)
+      .where(eq(schema.tenantAuditLogs.tenantId, tenantId))
+      .orderBy(desc(schema.tenantAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async createTenantAuditLog(ctx: RLSContext, log: Omit<schema.InsertTenantAuditLog, 'tenantId'>): Promise<schema.TenantAuditLog> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.tenantAuditLogs)
+      .values({ ...log, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async getTenantAuditLogsByAction(ctx: RLSContext, action: string, limit: number = 50): Promise<schema.TenantAuditLog[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.tenantAuditLogs)
+      .where(and(
+        eq(schema.tenantAuditLogs.tenantId, tenantId),
+        eq(schema.tenantAuditLogs.action, action as any)
+      ))
+      .orderBy(desc(schema.tenantAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  async getTenantAuditLogsByUser(ctx: RLSContext, userId: string, limit: number = 50): Promise<schema.TenantAuditLog[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.tenantAuditLogs)
+      .where(and(
+        eq(schema.tenantAuditLogs.tenantId, tenantId),
+        eq(schema.tenantAuditLogs.userId, userId)
+      ))
+      .orderBy(desc(schema.tenantAuditLogs.createdAt))
+      .limit(limit);
+  }
+
+  // ========== ANOMALY ALERTS ==========
+  async getAnomalyAlerts(ctx: RLSContext, limit: number = 100): Promise<schema.AnomalyAlert[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.anomalyAlerts)
+      .where(eq(schema.anomalyAlerts.tenantId, tenantId))
+      .orderBy(desc(schema.anomalyAlerts.createdAt))
+      .limit(limit);
+  }
+
+  async getUnresolvedAnomalyAlerts(ctx: RLSContext): Promise<schema.AnomalyAlert[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.anomalyAlerts)
+      .where(and(
+        eq(schema.anomalyAlerts.tenantId, tenantId),
+        eq(schema.anomalyAlerts.isResolved, false)
+      ))
+      .orderBy(desc(schema.anomalyAlerts.createdAt));
+  }
+
+  async createAnomalyAlert(ctx: RLSContext, alert: Omit<schema.InsertAnomalyAlert, 'tenantId'>): Promise<schema.AnomalyAlert> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.anomalyAlerts)
+      .values({ ...alert, tenantId })
+      .returning();
+    return result[0];
+  }
+
+  async resolveAnomalyAlert(ctx: RLSContext, id: string, resolvedBy: string, notes?: string): Promise<schema.AnomalyAlert | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.anomalyAlerts)
+      .set({
+        isResolved: true,
+        resolvedBy,
+        resolvedAt: new Date(),
+        resolutionNotes: notes,
+      })
+      .where(and(
+        eq(schema.anomalyAlerts.id, id),
+        eq(schema.anomalyAlerts.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async getAnomalyAlertsBySeverity(ctx: RLSContext, severity: string): Promise<schema.AnomalyAlert[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.anomalyAlerts)
+      .where(and(
+        eq(schema.anomalyAlerts.tenantId, tenantId),
+        eq(schema.anomalyAlerts.severity, severity as any)
+      ))
+      .orderBy(desc(schema.anomalyAlerts.createdAt));
+  }
+
+  // Anomaly Detection - Check for unusual patterns
+  async detectAnomalies(ctx: RLSContext): Promise<schema.AnomalyAlert[]> {
+    const tenantId = requireTenant(ctx);
+    const detectedAnomalies: schema.AnomalyAlert[] = [];
+    
+    // 1. Check for unusually large transactions (invoices > 3x average)
+    const invoices = await db.select().from(schema.invoices)
+      .where(eq(schema.invoices.tenantId, tenantId));
+    
+    if (invoices.length > 5) {
+      const avgTotal = invoices.reduce((sum, inv) => sum + parseFloat(inv.total || "0"), 0) / invoices.length;
+      const threshold = avgTotal * 3;
+      
+      const recentLargeInvoices = invoices.filter(inv => {
+        const total = parseFloat(inv.total || "0");
+        const createdAt = new Date(inv.createdAt);
+        const dayAgo = new Date();
+        dayAgo.setDate(dayAgo.getDate() - 1);
+        return total > threshold && createdAt > dayAgo;
+      });
+      
+      for (const invoice of recentLargeInvoices) {
+        const alert = await this.createAnomalyAlert(ctx, {
+          userId: null,
+          anomalyType: "unusual_amount",
+          severity: "high",
+          title: `Unusually Large Invoice: ${invoice.invoiceNumber}`,
+          description: `Invoice ${invoice.invoiceNumber} amount ($${invoice.total}) is more than 3x the average invoice amount ($${avgTotal.toFixed(2)})`,
+          relatedResourceType: "invoice",
+          relatedResourceId: invoice.id,
+          detectionDetails: JSON.stringify({ 
+            invoiceTotal: invoice.total, 
+            averageTotal: avgTotal.toFixed(2),
+            threshold: threshold.toFixed(2)
+          }),
+        });
+        detectedAnomalies.push(alert);
+      }
+    }
+
+    // 2. Check for rapid changes (many updates in short time)
+    const recentAuditLogs = await db.select().from(schema.tenantAuditLogs)
+      .where(and(
+        eq(schema.tenantAuditLogs.tenantId, tenantId),
+        eq(schema.tenantAuditLogs.action, "update")
+      ))
+      .orderBy(desc(schema.tenantAuditLogs.createdAt))
+      .limit(100);
+    
+    // Group by user and check for >20 updates in last hour
+    const hourAgo = new Date();
+    hourAgo.setHours(hourAgo.getHours() - 1);
+    const recentUpdates = recentAuditLogs.filter(log => new Date(log.createdAt) > hourAgo);
+    
+    const updatesByUser: Record<string, number> = {};
+    for (const log of recentUpdates) {
+      if (log.userId) {
+        updatesByUser[log.userId] = (updatesByUser[log.userId] || 0) + 1;
+      }
+    }
+    
+    for (const [userId, count] of Object.entries(updatesByUser)) {
+      if (count > 20) {
+        const alert = await this.createAnomalyAlert(ctx, {
+          userId,
+          anomalyType: "rapid_changes",
+          severity: "medium",
+          title: `Rapid Activity Detected`,
+          description: `User made ${count} updates in the last hour, which is unusually high.`,
+          relatedResourceType: null,
+          relatedResourceId: null,
+          detectionDetails: JSON.stringify({ updateCount: count, timeWindow: "1 hour" }),
+        });
+        detectedAnomalies.push(alert);
+      }
+    }
+
+    // 3. Check for bulk deletions
+    const recentDeleteLogs = await db.select().from(schema.tenantAuditLogs)
+      .where(and(
+        eq(schema.tenantAuditLogs.tenantId, tenantId),
+        eq(schema.tenantAuditLogs.action, "delete")
+      ))
+      .orderBy(desc(schema.tenantAuditLogs.createdAt))
+      .limit(50);
+    
+    const recentDeletes = recentDeleteLogs.filter(log => new Date(log.createdAt) > hourAgo);
+    
+    if (recentDeletes.length > 10) {
+      const alert = await this.createAnomalyAlert(ctx, {
+        userId: recentDeletes[0]?.userId || null,
+        anomalyType: "bulk_deletion",
+        severity: "critical",
+        title: `Bulk Deletion Detected`,
+        description: `${recentDeletes.length} items were deleted in the last hour. This may indicate accidental or malicious data removal.`,
+        relatedResourceType: null,
+        relatedResourceId: null,
+        detectionDetails: JSON.stringify({ deleteCount: recentDeletes.length, timeWindow: "1 hour" }),
+      });
+      detectedAnomalies.push(alert);
+    }
+    
+    return detectedAnomalies;
+  }
 }
 
 export const storage = new DatabaseStorage();

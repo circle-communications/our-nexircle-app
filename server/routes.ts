@@ -8039,6 +8039,143 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== TENANT AUDIT TRAIL & ANOMALY DETECTION =====
+  
+  // Get tenant audit logs
+  app.get("/api/audit-logs", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { limit, action, userId } = req.query;
+      
+      let logs;
+      if (action) {
+        logs = await storage.getTenantAuditLogsByAction(
+          ctx,
+          action as string,
+          limit ? parseInt(limit as string) : undefined
+        );
+      } else if (userId) {
+        logs = await storage.getTenantAuditLogsByUser(
+          ctx,
+          userId as string,
+          limit ? parseInt(limit as string) : undefined
+        );
+      } else {
+        logs = await storage.getTenantAuditLogs(
+          ctx,
+          limit ? parseInt(limit as string) : undefined
+        );
+      }
+      
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching tenant audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
+  });
+
+  // Get anomaly alerts
+  app.get("/api/anomaly-alerts", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { severity, unresolvedOnly } = req.query;
+      
+      let alerts;
+      if (unresolvedOnly === "true") {
+        alerts = await storage.getUnresolvedAnomalyAlerts(ctx);
+      } else if (severity) {
+        alerts = await storage.getAnomalyAlertsBySeverity(ctx, severity as string);
+      } else {
+        alerts = await storage.getAnomalyAlerts(ctx);
+      }
+      
+      res.json(alerts);
+    } catch (error) {
+      console.error("Error fetching anomaly alerts:", error);
+      res.status(500).json({ error: "Failed to fetch anomaly alerts" });
+    }
+  });
+
+  // Resolve an anomaly alert
+  app.patch("/api/anomaly-alerts/:id/resolve", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { id } = req.params;
+      const { notes } = req.body;
+      
+      const resolved = await storage.resolveAnomalyAlert(ctx, id, req.user.userId, notes);
+      
+      if (!resolved) {
+        return res.status(404).json({ error: "Anomaly alert not found" });
+      }
+      
+      res.json(resolved);
+    } catch (error) {
+      console.error("Error resolving anomaly alert:", error);
+      res.status(500).json({ error: "Failed to resolve anomaly alert" });
+    }
+  });
+
+  // Trigger anomaly detection scan
+  app.post("/api/anomaly-alerts/detect", requireTenantAdmin, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const detectedAnomalies = await storage.detectAnomalies(ctx);
+      
+      res.json({
+        detected: detectedAnomalies.length,
+        anomalies: detectedAnomalies
+      });
+    } catch (error) {
+      console.error("Error detecting anomalies:", error);
+      res.status(500).json({ error: "Failed to run anomaly detection" });
+    }
+  });
+
+  // Get audit trail summary stats
+  app.get("/api/audit-logs/stats", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      
+      const [auditLogs, anomalyAlerts] = await Promise.all([
+        storage.getTenantAuditLogs(ctx, 1000),
+        storage.getAnomalyAlerts(ctx)
+      ]);
+      
+      // Calculate stats
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const weekAgo = new Date();
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      
+      const todayLogs = auditLogs.filter(log => new Date(log.createdAt) >= today);
+      const weekLogs = auditLogs.filter(log => new Date(log.createdAt) >= weekAgo);
+      
+      const actionCounts: Record<string, number> = {};
+      for (const log of auditLogs) {
+        actionCounts[log.action] = (actionCounts[log.action] || 0) + 1;
+      }
+      
+      const unresolvedAnomalies = anomalyAlerts.filter(a => !a.isResolved);
+      const criticalAnomalies = unresolvedAnomalies.filter(a => a.severity === "critical");
+      const highAnomalies = unresolvedAnomalies.filter(a => a.severity === "high");
+      
+      res.json({
+        totalLogs: auditLogs.length,
+        todayLogs: todayLogs.length,
+        weekLogs: weekLogs.length,
+        actionCounts,
+        totalAnomalies: anomalyAlerts.length,
+        unresolvedAnomalies: unresolvedAnomalies.length,
+        criticalAnomalies: criticalAnomalies.length,
+        highAnomalies: highAnomalies.length,
+      });
+    } catch (error) {
+      console.error("Error fetching audit stats:", error);
+      res.status(500).json({ error: "Failed to fetch audit statistics" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
