@@ -171,8 +171,8 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
               <div className="flex items-center gap-2">
                 <Settings className="h-6 w-6 text-primary" />
                 <div>
-                  <h1 className="text-lg font-bold" data-testid="text-super-admin-title">Super Admin</h1>
-                  <p className="text-xs text-muted-foreground">Platform Control</p>
+                  <h1 className="text-lg font-bold" data-testid="text-super-admin-title">Nexircle Admin</h1>
+                  <p className="text-xs text-muted-foreground">Super Admin Panel</p>
                 </div>
               </div>
             </div>

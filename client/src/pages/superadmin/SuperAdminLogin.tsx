@@ -95,9 +95,9 @@ export default function SuperAdminLogin() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
             <Shield className="h-8 w-8 text-primary" data-testid="icon-shield" />
           </div>
-          <CardTitle className="text-2xl font-bold">Platform Super Admin</CardTitle>
+          <CardTitle className="text-2xl font-bold">Nexircle Super Admin</CardTitle>
           <CardDescription>
-            Sign in to access the platform administration dashboard
+            Sign in to access the Nexircle platform administration dashboard
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
