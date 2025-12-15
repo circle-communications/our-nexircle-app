@@ -59,10 +59,10 @@ import { useAuth } from "@/hooks/use-auth";
 export default function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const [salesOpen, setSalesOpen] = useState(true);
-  const [productsOpen, setProductsOpen] = useState(true);
-  const [paymentsOpen, setPaymentsOpen] = useState(true);
-  const [deliveryOpen, setDeliveryOpen] = useState(true);
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [productsOpen, setProductsOpen] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
 
   const handleLogout = async () => {
     await logout();
