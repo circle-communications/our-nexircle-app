@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -223,6 +223,66 @@ export default function Dashboard() {
         color: `hsl(var(--chart-${(index % 5) + 1}))`
       }))
     : [];
+
+  const recentActivities = useMemo(() => {
+    const activities: Array<{
+      id: string;
+      type: "invoice" | "payment" | "client" | "expense" | "delivery";
+      title: string;
+      description: string;
+      timestamp: string;
+      status?: "success" | "pending" | "warning";
+    }> = [];
+
+    invoices.forEach(inv => {
+      const statusMap: Record<string, "success" | "pending" | "warning"> = {
+        paid: "success",
+        sent: "pending",
+        viewed: "pending",
+        overdue: "warning",
+        partially_paid: "pending",
+        draft: "pending",
+      };
+      activities.push({
+        id: `inv-${inv.id}`,
+        type: "invoice",
+        title: `Invoice ${inv.invoiceNumber}`,
+        description: inv.status === "paid" 
+          ? `Payment received - ${currencySymbol}${parseFloat(inv.total).toLocaleString()}`
+          : inv.status === "overdue"
+          ? `Overdue - ${currencySymbol}${parseFloat(inv.amountDue || inv.total).toLocaleString()}`
+          : `${inv.status.charAt(0).toUpperCase() + inv.status.slice(1).replace('_', ' ')} - ${currencySymbol}${parseFloat(inv.total).toLocaleString()}`,
+        timestamp: inv.updatedAt || inv.createdAt,
+        status: statusMap[inv.status] || "pending",
+      });
+    });
+
+    deliveries.forEach(del => {
+      const statusMap: Record<string, "success" | "pending" | "warning"> = {
+        delivered: "success",
+        out_for_delivery: "pending",
+        dispatched: "pending",
+        pending: "warning",
+        cancelled: "warning",
+      };
+      activities.push({
+        id: `del-${del.id}`,
+        type: "delivery",
+        title: `Delivery ${del.deliveryNoteNumber}`,
+        description: del.status === "delivered" 
+          ? "Successfully delivered"
+          : del.status === "out_for_delivery"
+          ? "Out for delivery"
+          : del.status.charAt(0).toUpperCase() + del.status.slice(1).replace('_', ' '),
+        timestamp: del.updatedAt || del.createdAt,
+        status: statusMap[del.status] || "pending",
+      });
+    });
+
+    return activities
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 10);
+  }, [invoices, deliveries, currencySymbol]);
 
   const totalRevenue = parseFloat(invoiceStats.totalRevenue);
   const totalExpenses = parseFloat(expenseStats.totalAmount);
@@ -620,7 +680,7 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SmartInsights />
-        <ActivityFeed />
+        <ActivityFeed activities={recentActivities} />
       </div>
 
       <div className="space-y-6">
