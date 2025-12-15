@@ -130,6 +130,21 @@
   --gradient-danger-from: 0 72% 51%;
   --gradient-danger-to: 340 65% 55%;
 
+  /* Glassmorphism Variables - Light Mode */
+  --glass-bg: 0 0% 100% / 0.7;
+  --glass-border: 0 0% 100% / 0.3;
+  --glass-shadow: 220 20% 20% / 0.08;
+  --glass-blur: 12px;
+  
+  /* Gradient Mesh Colors */
+  --mesh-1: 221 83% 53% / 0.08;
+  --mesh-2: 250 60% 55% / 0.06;
+  --mesh-3: 160 60% 42% / 0.05;
+  
+  /* Sleek Card Gradient */
+  --card-gradient: linear-gradient(135deg, hsl(0 0% 100% / 0.9), hsl(220 14% 98% / 0.8));
+  --card-shine: linear-gradient(135deg, hsl(0 0% 100% / 0.4) 0%, transparent 50%, hsl(0 0% 100% / 0.1) 100%);
+
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
 
   /* Fallback for older browsers */
@@ -279,6 +294,21 @@
   --gradient-warning-to: 45 88% 58%;
   --gradient-danger-from: 0 72% 55%;
   --gradient-danger-to: 340 60% 60%;
+
+  /* Glassmorphism Variables - Dark Mode */
+  --glass-bg: 222 47% 11% / 0.6;
+  --glass-border: 0 0% 100% / 0.08;
+  --glass-shadow: 0 0% 0% / 0.4;
+  --glass-blur: 16px;
+  
+  /* Gradient Mesh Colors */
+  --mesh-1: 221 83% 58% / 0.12;
+  --mesh-2: 250 55% 62% / 0.08;
+  --mesh-3: 160 55% 52% / 0.06;
+  
+  /* Sleek Card Gradient */
+  --card-gradient: linear-gradient(135deg, hsl(222 40% 12% / 0.9), hsl(222 45% 8% / 0.8));
+  --card-shine: linear-gradient(135deg, hsl(0 0% 100% / 0.08) 0%, transparent 50%, hsl(0 0% 100% / 0.02) 100%);
 
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
   
@@ -661,5 +691,259 @@
 
   .table-row-hover:hover {
     background-color: hsl(var(--muted) / 0.5);
+  }
+
+  /* ============================================
+   * GLASSMORPHISM & GRADIENT EFFECTS
+   * ============================================ */
+
+  /* Base glass effect */
+  .glass {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    border: 1px solid hsl(var(--glass-border));
+    box-shadow: 0 8px 32px hsl(var(--glass-shadow));
+  }
+
+  /* Subtle glass for cards */
+  .glass-card {
+    background: var(--card-gradient);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid hsl(var(--glass-border));
+    box-shadow: 
+      0 4px 24px hsl(var(--glass-shadow)),
+      inset 0 1px 0 hsl(0 0% 100% / 0.1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .glass-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--card-shine);
+    pointer-events: none;
+    border-radius: inherit;
+  }
+
+  /* Frosted glass sidebar */
+  .glass-sidebar {
+    background: hsl(var(--glass-bg));
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-right: 1px solid hsl(var(--glass-border));
+  }
+
+  /* Gradient mesh background */
+  .gradient-mesh {
+    background: 
+      radial-gradient(at 0% 0%, hsl(var(--mesh-1)) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, hsl(var(--mesh-2)) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, hsl(var(--mesh-3)) 0px, transparent 50%),
+      radial-gradient(at 0% 100%, hsl(var(--mesh-1)) 0px, transparent 50%);
+  }
+
+  /* Animated gradient background */
+  @keyframes gradientShift {
+    0%, 100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+
+  .gradient-animated {
+    background: linear-gradient(
+      -45deg, 
+      hsl(var(--gradient-primary-from)), 
+      hsl(var(--gradient-primary-to)), 
+      hsl(var(--gradient-success-from)), 
+      hsl(var(--gradient-primary-from))
+    );
+    background-size: 400% 400%;
+    animation: gradientShift 15s ease infinite;
+  }
+
+  /* Sleek gradient border */
+  .gradient-border {
+    position: relative;
+    background: hsl(var(--card));
+    border-radius: inherit;
+  }
+
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      135deg,
+      hsl(var(--gradient-primary-from) / 0.5),
+      hsl(var(--gradient-primary-to) / 0.3),
+      transparent 60%
+    );
+    -webkit-mask: 
+      linear-gradient(#fff 0 0) content-box, 
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Premium header gradient */
+  .header-gradient {
+    background: linear-gradient(
+      to right,
+      hsl(var(--background)),
+      hsl(var(--background) / 0.95),
+      hsl(var(--background))
+    );
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* Glowing accent effect */
+  .glow-primary {
+    box-shadow: 
+      0 0 20px hsl(var(--primary) / 0.3),
+      0 0 40px hsl(var(--primary) / 0.1);
+  }
+
+  .glow-success {
+    box-shadow: 
+      0 0 20px hsl(var(--success) / 0.3),
+      0 0 40px hsl(var(--success) / 0.1);
+  }
+
+  /* Iridescent shimmer effect */
+  @keyframes iridescent {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  .shimmer-border {
+    position: relative;
+  }
+
+  .shimmer-border::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    background: linear-gradient(
+      90deg,
+      hsl(var(--gradient-primary-from) / 0.4),
+      hsl(var(--gradient-primary-to) / 0.4),
+      hsl(var(--gradient-success-from) / 0.4),
+      hsl(var(--gradient-primary-from) / 0.4)
+    );
+    background-size: 300% 100%;
+    animation: iridescent 8s linear infinite;
+    -webkit-mask: 
+      linear-gradient(#fff 0 0) content-box, 
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    padding: 1px;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Sleek KPI card with gradient accent */
+  .kpi-card {
+    position: relative;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    overflow: hidden;
+  }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(
+      90deg,
+      hsl(var(--gradient-primary-from)),
+      hsl(var(--gradient-primary-to))
+    );
+  }
+
+  /* Floating card effect with depth */
+  .float-card {
+    background: hsl(var(--card));
+    box-shadow: 
+      0 1px 2px hsl(var(--glass-shadow)),
+      0 4px 8px hsl(var(--glass-shadow)),
+      0 8px 16px hsl(var(--glass-shadow));
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+
+  .float-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 
+      0 2px 4px hsl(var(--glass-shadow)),
+      0 8px 16px hsl(var(--glass-shadow)),
+      0 16px 32px hsl(var(--glass-shadow));
+  }
+
+  /* Noise texture overlay for depth */
+  .noise-overlay {
+    position: relative;
+  }
+
+  .noise-overlay::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    opacity: 0.03;
+    pointer-events: none;
+    mix-blend-mode: overlay;
+    border-radius: inherit;
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--gradient-primary-from)),
+      hsl(var(--gradient-primary-to))
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Premium stat card */
+  .stat-card-premium {
+    position: relative;
+    background: 
+      linear-gradient(135deg, hsl(var(--card) / 0.9), hsl(var(--card))),
+      radial-gradient(ellipse at top left, hsl(var(--mesh-1)), transparent 50%);
+    border: 1px solid hsl(var(--border) / 0.5);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  /* Sidebar with glass effect */
+  .sidebar-glass {
+    background: hsl(var(--sidebar) / 0.85);
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    border-right: 1px solid hsl(var(--sidebar-border) / 0.5);
   }
 }
