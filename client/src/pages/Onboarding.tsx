@@ -8,8 +8,16 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, LogOut } from "lucide-react";
+import { Loader2, LogOut, User, ChevronDown } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Card,
   CardContent,
@@ -69,7 +77,7 @@ const countries = [
 export default function Onboarding() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const [step, setStep] = useState(1);
 
   const { data: companySettings, isLoading: isLoadingSettings } = useQuery<any>({
@@ -184,20 +192,45 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
-      <Card className="w-full max-w-2xl">
-        <CardHeader className="text-center relative">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleLogout}
-            className="absolute right-4 top-4 text-muted-foreground"
-            data-testid="button-logout"
-          >
-            <LogOut className="h-4 w-4 mr-1" />
-            Logout
-          </Button>
-          <div className="flex justify-center mb-4">
+    <div className="min-h-screen bg-background">
+      {/* Top Header with User Dropdown */}
+      <header className="fixed top-0 right-0 left-0 z-50 flex items-center justify-end p-4 bg-background/80 backdrop-blur-sm border-b">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              className="flex items-center gap-2"
+              data-testid="button-user-menu"
+            >
+              <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-primary-foreground">
+                <User className="w-4 h-4" />
+              </div>
+              <span className="text-sm font-medium" data-testid="text-username">
+                {user?.username || user?.name || 'User'}
+              </span>
+              <ChevronDown className="w-4 h-4 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={handleLogout}
+              className="text-destructive focus:text-destructive"
+              data-testid="button-logout"
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex items-center justify-center min-h-screen p-4 pt-20">
+        <Card className="w-full max-w-2xl">
+          <CardHeader className="text-center">
+            <div className="flex justify-center mb-4">
             <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
               <Building2 className="h-6 w-6 text-primary" />
             </div>
@@ -499,6 +532,7 @@ export default function Onboarding() {
           </Form>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }
