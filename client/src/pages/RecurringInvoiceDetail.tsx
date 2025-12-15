@@ -7,6 +7,7 @@ import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import StatusBadge from "@/components/StatusBadge";
 import { Loader2 } from "lucide-react";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface RecurringInvoiceWithItems {
   recurringInvoice: {
@@ -55,6 +56,12 @@ export default function RecurringInvoiceDetail() {
   const { data, isLoading } = useQuery<RecurringInvoiceWithItems>({
     queryKey: ["/api/recurring-invoices", params.id],
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   if (isLoading) {
     return (
@@ -211,10 +218,10 @@ export default function RecurringInvoiceDetail() {
                         )}
                       </td>
                       <td className="py-3 text-right">{parseFloat(item.quantity).toLocaleString()}</td>
-                      <td className="py-3 text-right">${parseFloat(item.rate).toLocaleString()}</td>
-                      <td className="py-3 text-right">${parseFloat(item.discount).toLocaleString()}</td>
+                      <td className="py-3 text-right">{currencySymbol}{parseFloat(item.rate).toLocaleString()}</td>
+                      <td className="py-3 text-right">{currencySymbol}{parseFloat(item.discount).toLocaleString()}</td>
                       <td className="py-3 text-right">{parseFloat(item.taxRate)}%</td>
-                      <td className="py-3 text-right font-medium">${parseFloat(item.amount).toLocaleString()}</td>
+                      <td className="py-3 text-right font-medium">{currencySymbol}{parseFloat(item.amount).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -226,34 +233,34 @@ export default function RecurringInvoiceDetail() {
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal:</span>
-                <span className="font-medium">${parseFloat(recurringInvoice.subtotal).toLocaleString()}</span>
+                <span className="font-medium">{currencySymbol}{parseFloat(recurringInvoice.subtotal).toLocaleString()}</span>
               </div>
               {parseFloat(recurringInvoice.discount) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Discount:</span>
-                  <span className="font-medium">-${parseFloat(recurringInvoice.discount).toLocaleString()}</span>
+                  <span className="font-medium">-{currencySymbol}{parseFloat(recurringInvoice.discount).toLocaleString()}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Tax:</span>
-                <span className="font-medium">${parseFloat(recurringInvoice.taxAmount).toLocaleString()}</span>
+                <span className="font-medium">{currencySymbol}{parseFloat(recurringInvoice.taxAmount).toLocaleString()}</span>
               </div>
               {parseFloat(recurringInvoice.shippingCost) > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Shipping:</span>
-                  <span className="font-medium">${parseFloat(recurringInvoice.shippingCost).toLocaleString()}</span>
+                  <span className="font-medium">{currencySymbol}{parseFloat(recurringInvoice.shippingCost).toLocaleString()}</span>
                 </div>
               )}
               {parseFloat(recurringInvoice.adjustment) !== 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Adjustment:</span>
-                  <span className="font-medium">${parseFloat(recurringInvoice.adjustment).toLocaleString()}</span>
+                  <span className="font-medium">{currencySymbol}{parseFloat(recurringInvoice.adjustment).toLocaleString()}</span>
                 </div>
               )}
               <Separator />
               <div className="flex justify-between text-lg font-bold">
                 <span>Total:</span>
-                <span>${parseFloat(recurringInvoice.total).toLocaleString()}</span>
+                <span>{currencySymbol}{parseFloat(recurringInvoice.total).toLocaleString()}</span>
               </div>
             </div>
           </div>

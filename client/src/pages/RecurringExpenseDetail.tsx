@@ -5,6 +5,7 @@ import { ArrowLeft, FileText, Edit, Repeat, Calendar, DollarSign } from "lucide-
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface RecurringExpense {
   id: string;
@@ -36,6 +37,12 @@ export default function RecurringExpenseDetail() {
   const { data: recurringExpense, isLoading } = useQuery<RecurringExpense>({
     queryKey: ["/api/recurring-expenses", params.id],
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   if (isLoading) {
     return (
@@ -101,7 +108,7 @@ export default function RecurringExpenseDetail() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <p className="text-sm text-muted-foreground">Amount</p>
-                <p className="text-2xl font-bold">${parseFloat(recurringExpense.amount).toLocaleString()}</p>
+                <p className="text-2xl font-bold">{currencySymbol}{parseFloat(recurringExpense.amount).toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Frequency</p>

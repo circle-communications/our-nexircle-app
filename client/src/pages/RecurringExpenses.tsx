@@ -9,6 +9,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface RecurringExpenseRow {
   id: string;
@@ -51,6 +52,12 @@ export default function RecurringExpenses() {
       return response.json();
     },
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -113,7 +120,7 @@ export default function RecurringExpenses() {
       key: "amount",
       label: "Amount",
       sortable: true,
-      render: (value) => `$${parseFloat(value).toLocaleString()}`,
+      render: (value) => `${currencySymbol}${parseFloat(value).toLocaleString()}`,
     },
     {
       key: "isActive",
