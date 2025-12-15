@@ -683,44 +683,46 @@ export default function Dashboard() {
         <ActivityFeed activities={recentActivities} />
       </div>
 
-      <div className="space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10">
-            <PieChartIcon className="w-4 h-4 text-primary" />
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10">
+              <PieChartIcon className="w-4 h-4 text-primary" />
+            </div>
+            <h2 className="text-lg font-semibold">Analytics</h2>
           </div>
-          <h2 className="text-xl font-semibold">Analytics</h2>
         </div>
         
         <Tabs defaultValue="revenue" className="w-full">
-          <div className="overflow-x-auto pb-2">
-            <TabsList className="inline-flex h-11 gap-1 p-1 min-w-max bg-muted/50">
-              <TabsTrigger value="revenue" className="gap-2 px-4" data-testid="tab-revenue-trends">
-                <TrendingUp className="w-4 h-4" />
+          <div className="overflow-x-auto">
+            <TabsList className="inline-flex h-9 gap-0.5 p-0.5 min-w-max glass rounded-lg">
+              <TabsTrigger value="revenue" className="gap-1.5 px-3 text-sm h-8" data-testid="tab-revenue-trends">
+                <TrendingUp className="w-3.5 h-3.5" />
                 Revenue
               </TabsTrigger>
-              <TabsTrigger value="payments" className="gap-2 px-4" data-testid="tab-payment-trends">
-                <CreditCard className="w-4 h-4" />
+              <TabsTrigger value="payments" className="gap-1.5 px-3 text-sm h-8" data-testid="tab-payment-trends">
+                <CreditCard className="w-3.5 h-3.5" />
                 Payments
               </TabsTrigger>
-              <TabsTrigger value="invoices" className="gap-2 px-4" data-testid="tab-invoice-status">
-                <FileText className="w-4 h-4" />
+              <TabsTrigger value="invoices" className="gap-1.5 px-3 text-sm h-8" data-testid="tab-invoice-status">
+                <FileText className="w-3.5 h-3.5" />
                 Invoices
               </TabsTrigger>
-              <TabsTrigger value="expenses" className="gap-2 px-4" data-testid="tab-expense-breakdown">
-                <Wallet className="w-4 h-4" />
+              <TabsTrigger value="expenses" className="gap-1.5 px-3 text-sm h-8" data-testid="tab-expense-breakdown">
+                <Wallet className="w-3.5 h-3.5" />
                 Expenses
               </TabsTrigger>
             </TabsList>
           </div>
           
-          <TabsContent value="revenue" className="mt-4">
-            <Card className="hover-lift">
-              <CardHeader>
-                <CardTitle>Revenue vs Expenses vs Profit</CardTitle>
-                <CardDescription>Last 12 months financial performance</CardDescription>
+          <TabsContent value="revenue" className="mt-3">
+            <Card variant="glass" className="hover-lift">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Revenue vs Expenses vs Profit</CardTitle>
+                <CardDescription className="text-xs">12-month financial performance</CardDescription>
               </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={380}>
+              <CardContent className="pt-0">
+                <ResponsiveContainer width="100%" height={280}>
                   <AreaChart data={revenueTrends}>
                     <defs>
                       <linearGradient id="revenueAreaGradient" x1="0" y1="0" x2="0" y2="1">
@@ -792,14 +794,14 @@ export default function Dashboard() {
             </Card>
           </TabsContent>
           
-          <TabsContent value="payments" className="mt-4">
-            <Card className="hover-lift">
-              <CardHeader>
-                <CardTitle>Payment Collection Trends</CardTitle>
-                <CardDescription>Monthly payment volume and count</CardDescription>
+          <TabsContent value="payments" className="mt-3">
+            <Card variant="glass" className="hover-lift">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Payment Collection Trends</CardTitle>
+                <CardDescription className="text-xs">Monthly payment volume and count</CardDescription>
               </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={380}>
+              <CardContent className="pt-0">
+                <ResponsiveContainer width="100%" height={280}>
                   <BarChart data={paymentTrends} barGap={8}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted/50" vertical={false} />
                     <XAxis 
@@ -847,16 +849,16 @@ export default function Dashboard() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="invoices" className="mt-4">
-            <Card className="hover-lift">
-              <CardHeader>
-                <CardTitle>Invoice Status Distribution</CardTitle>
-                <CardDescription>Current status breakdown of all invoices</CardDescription>
+          <TabsContent value="invoices" className="mt-3">
+            <Card variant="glass" className="hover-lift">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base">Invoice Status Distribution</CardTitle>
+                <CardDescription className="text-xs">Current status breakdown</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-0">
                 {invoiceStatusData.length > 0 ? (
-                  <div className="flex flex-col lg:flex-row items-center gap-8">
-                    <ResponsiveContainer width="100%" height={320}>
+                  <div className="flex flex-col lg:flex-row items-center gap-4">
+                    <ResponsiveContainer width="100%" height={240}>
                       <PieChart>
                         <Pie
                           data={invoiceStatusData}
