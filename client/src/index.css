@@ -2,124 +2,133 @@
 @tailwind components;
 @tailwind utilities;
 
-/* LIGHT MODE */
+/* LIGHT MODE - Professional Business Theme */
 :root {
-  --button-outline: rgba(0,0,0, .10);
-  --badge-outline: rgba(0,0,0, .05);
+  --button-outline: rgba(0,0,0, .08);
+  --badge-outline: rgba(0,0,0, .04);
 
   /* Automatic computation of border around primary / danger buttons */
-  --opaque-button-border-intensity: -8; /* In terms of percentages */
+  --opaque-button-border-intensity: -6; /* In terms of percentages */
 
   /* Backgrounds applied on top of other backgrounds when hovered/active */
-  --elevate-1: rgba(0,0,0, .03);
-  --elevate-2: rgba(0,0,0, .08);
+  --elevate-1: rgba(0,0,0, .025);
+  --elevate-2: rgba(0,0,0, .06);
 
-  --background: 0 0% 98%;
+  /* Clean white background for professional look */
+  --background: 210 20% 99%;
 
-  --foreground: 222 15% 12%;
+  --foreground: 220 25% 10%;
 
-  --border: 220 13% 88%;
+  --border: 220 14% 91%;
 
-  --card: 0 0% 96%;
+  /* Slightly elevated cards with subtle warmth */
+  --card: 0 0% 100%;
 
-  --card-foreground: 222 15% 12%;
+  --card-foreground: 220 25% 10%;
 
-  --card-border: 220 13% 91%;
+  --card-border: 220 14% 92%;
 
-  --sidebar: 220 12% 94%;
+  /* Professional slate sidebar */
+  --sidebar: 220 16% 96%;
 
-  --sidebar-foreground: 222 15% 12%;
+  --sidebar-foreground: 220 25% 10%;
 
-  --sidebar-border: 220 13% 89%;
+  --sidebar-border: 220 14% 91%;
 
-  --sidebar-primary: 217 91% 45%;
+  /* Deep professional blue - inspired by enterprise software */
+  --sidebar-primary: 221 83% 53%;
 
-  --sidebar-primary-foreground: 0 0% 98%;
+  --sidebar-primary-foreground: 0 0% 100%;
 
-  --sidebar-accent: 220 14% 88%;
+  --sidebar-accent: 220 14% 92%;
 
-  --sidebar-accent-foreground: 222 15% 12%;
+  --sidebar-accent-foreground: 220 25% 10%;
 
-  --sidebar-ring: 217 91% 45%;
+  --sidebar-ring: 221 83% 53%;
 
-  --popover: 0 0% 93%;
+  --popover: 0 0% 100%;
 
-  --popover-foreground: 222 15% 12%;
+  --popover-foreground: 220 25% 10%;
 
-  --popover-border: 220 13% 87%;
+  --popover-border: 220 14% 90%;
 
-  --primary: 217 91% 45%;
+  /* Professional blue primary - trustworthy and modern */
+  --primary: 221 83% 53%;
 
-  --primary-foreground: 0 0% 98%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 220 14% 88%;
+  --secondary: 220 14% 93%;
 
-  --secondary-foreground: 222 15% 12%;
+  --secondary-foreground: 220 25% 10%;
 
-  --muted: 220 16% 92%;
+  --muted: 220 14% 95%;
 
-  --muted-foreground: 222 12% 35%;
+  --muted-foreground: 220 10% 46%;
 
-  --accent: 220 18% 90%;
+  --accent: 220 14% 94%;
 
-  --accent-foreground: 222 15% 12%;
+  --accent-foreground: 220 25% 10%;
 
-  --destructive: 0 84% 42%;
+  --destructive: 0 72% 51%;
 
-  --destructive-foreground: 0 0% 98%;
+  --destructive-foreground: 0 0% 100%;
 
-  --input: 220 13% 75%;
-  --ring: 217 91% 45%;
-  --chart-1: 217 91% 45%;
-  --chart-2: 142 76% 36%;
-  --chart-3: 262 83% 58%;
-  --chart-4: 32 95% 44%;
-  --chart-5: 340 82% 52%;
+  --input: 220 14% 80%;
+  --ring: 221 83% 53%;
+  
+  /* Professional chart colors - muted and sophisticated */
+  --chart-1: 221 83% 53%;
+  --chart-2: 160 60% 45%;
+  --chart-3: 250 60% 55%;
+  --chart-4: 35 92% 50%;
+  --chart-5: 340 65% 55%;
 
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: Georgia, serif;
   --font-mono: "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace;
   --radius: .5rem; /* 8px */
-  --shadow-2xs: 0px 1px 2px 0px hsl(220 13% 20% / 0.05);
-  --shadow-xs: 0px 1px 3px 0px hsl(220 13% 20% / 0.10);
-  --shadow-sm: 0px 2px 4px -1px hsl(220 13% 20% / 0.06), 0px 1px 2px -1px hsl(220 13% 20% / 0.10);
-  --shadow: 0px 4px 6px -1px hsl(220 13% 20% / 0.08), 0px 2px 4px -2px hsl(220 13% 20% / 0.10);
-  --shadow-md: 0px 6px 12px -2px hsl(220 13% 20% / 0.10), 0px 3px 7px -3px hsl(220 13% 20% / 0.10);
-  --shadow-lg: 0px 10px 20px -4px hsl(220 13% 20% / 0.12), 0px 4px 10px -4px hsl(220 13% 20% / 0.10);
-  --shadow-xl: 0px 20px 30px -6px hsl(220 13% 20% / 0.14), 0px 8px 16px -6px hsl(220 13% 20% / 0.10);
-  --shadow-2xl: 0px 25px 50px -12px hsl(220 13% 20% / 0.25);
+  
+  /* Refined shadows for professional depth */
+  --shadow-2xs: 0px 1px 2px 0px hsl(220 20% 20% / 0.04);
+  --shadow-xs: 0px 1px 3px 0px hsl(220 20% 20% / 0.06), 0px 1px 2px 0px hsl(220 20% 20% / 0.04);
+  --shadow-sm: 0px 2px 4px -1px hsl(220 20% 20% / 0.05), 0px 1px 2px -1px hsl(220 20% 20% / 0.06);
+  --shadow: 0px 4px 6px -1px hsl(220 20% 20% / 0.07), 0px 2px 4px -2px hsl(220 20% 20% / 0.05);
+  --shadow-md: 0px 6px 12px -2px hsl(220 20% 20% / 0.08), 0px 3px 7px -3px hsl(220 20% 20% / 0.06);
+  --shadow-lg: 0px 10px 20px -4px hsl(220 20% 20% / 0.10), 0px 4px 10px -4px hsl(220 20% 20% / 0.06);
+  --shadow-xl: 0px 20px 30px -6px hsl(220 20% 20% / 0.12), 0px 8px 16px -6px hsl(220 20% 20% / 0.08);
+  --shadow-2xl: 0px 25px 50px -12px hsl(220 20% 20% / 0.20);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 
-  /* Status Colors for Invoices, Estimates, Deliveries */
-  --invoice-paid: 142 76% 36%;
-  --invoice-sent: 217 91% 45%;
-  --invoice-overdue: 0 84% 42%;
-  --invoice-draft: 222 12% 35%;
-  --invoice-partial: 32 95% 44%;
+  /* Status Colors - Professional and accessible */
+  --invoice-paid: 160 60% 42%;
+  --invoice-sent: 221 83% 53%;
+  --invoice-overdue: 0 72% 51%;
+  --invoice-draft: 220 10% 50%;
+  --invoice-partial: 35 92% 50%;
 
-  --estimate-accepted: 142 76% 36%;
-  --estimate-sent: 217 91% 45%;
-  --estimate-rejected: 0 84% 42%;
-  --estimate-draft: 222 12% 35%;
+  --estimate-accepted: 160 60% 42%;
+  --estimate-sent: 221 83% 53%;
+  --estimate-rejected: 0 72% 51%;
+  --estimate-draft: 220 10% 50%;
 
-  /* Success/Warning/Info Colors for enhanced badges and states */
-  --success: 142 76% 36%;
-  --success-foreground: 0 0% 98%;
-  --warning: 32 95% 44%;
-  --warning-foreground: 0 0% 98%;
-  --info: 217 91% 45%;
-  --info-foreground: 0 0% 98%;
+  /* Success/Warning/Info Colors */
+  --success: 160 60% 42%;
+  --success-foreground: 0 0% 100%;
+  --warning: 35 92% 50%;
+  --warning-foreground: 0 0% 100%;
+  --info: 221 83% 53%;
+  --info-foreground: 0 0% 100%;
 
-  /* Gradient Accent Colors */
-  --gradient-primary-from: 217 91% 45%;
-  --gradient-primary-to: 262 83% 58%;
-  --gradient-success-from: 142 76% 36%;
-  --gradient-success-to: 158 64% 52%;
-  --gradient-warning-from: 32 95% 44%;
-  --gradient-warning-to: 45 93% 47%;
-  --gradient-danger-from: 0 84% 42%;
-  --gradient-danger-to: 340 82% 52%;
+  /* Refined Gradient Colors */
+  --gradient-primary-from: 221 83% 53%;
+  --gradient-primary-to: 250 60% 55%;
+  --gradient-success-from: 160 60% 42%;
+  --gradient-success-to: 170 55% 50%;
+  --gradient-warning-from: 35 92% 50%;
+  --gradient-warning-to: 45 90% 55%;
+  --gradient-danger-from: 0 72% 51%;
+  --gradient-danger-to: 340 65% 55%;
 
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
 
@@ -152,116 +161,124 @@
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
 }
 
+/* DARK MODE - Professional Business Theme */
 .dark {
-  --button-outline: rgba(255,255,255, .10);
-  --badge-outline: rgba(255,255,255, .05);
+  --button-outline: rgba(255,255,255, .08);
+  --badge-outline: rgba(255,255,255, .04);
 
-  --opaque-button-border-intensity: 9;  /* In terms of percentages */
+  --opaque-button-border-intensity: 8;  /* In terms of percentages */
 
   /* Backgrounds applied on top of other backgrounds when hovered/active */
-  --elevate-1: rgba(255,255,255, .04);
-  --elevate-2: rgba(255,255,255, .09);
+  --elevate-1: rgba(255,255,255, .035);
+  --elevate-2: rgba(255,255,255, .07);
 
-  --background: 222 15% 8%;
+  /* Deep professional dark background */
+  --background: 222 47% 6%;
 
-  --foreground: 0 0% 95%;
+  --foreground: 210 20% 96%;
 
-  --border: 220 13% 18%;
+  --border: 220 20% 14%;
 
-  --card: 222 14% 10%;
+  /* Elevated card surfaces */
+  --card: 222 40% 8%;
 
-  --card-foreground: 0 0% 95%;
+  --card-foreground: 210 20% 96%;
 
-  --card-border: 220 13% 14%;
+  --card-border: 220 20% 12%;
 
-  --sidebar: 222 14% 12%;
+  /* Professional dark sidebar */
+  --sidebar: 222 45% 7%;
 
-  --sidebar-foreground: 0 0% 95%;
+  --sidebar-foreground: 210 20% 96%;
 
-  --sidebar-border: 220 13% 16%;
+  --sidebar-border: 220 20% 12%;
 
-  --sidebar-primary: 217 91% 45%;
+  --sidebar-primary: 221 83% 58%;
 
-  --sidebar-primary-foreground: 0 0% 98%;
+  --sidebar-primary-foreground: 0 0% 100%;
 
-  --sidebar-accent: 220 14% 16%;
+  --sidebar-accent: 220 20% 14%;
 
-  --sidebar-accent-foreground: 0 0% 95%;
+  --sidebar-accent-foreground: 210 20% 96%;
 
-  --sidebar-ring: 217 91% 55%;
+  --sidebar-ring: 221 83% 58%;
 
-  --popover: 222 14% 14%;
+  --popover: 222 40% 10%;
 
-  --popover-foreground: 0 0% 95%;
+  --popover-foreground: 210 20% 96%;
 
-  --popover-border: 220 13% 20%;
+  --popover-border: 220 20% 16%;
 
-  --primary: 217 91% 45%;
+  /* Vibrant blue primary for dark mode */
+  --primary: 221 83% 58%;
 
-  --primary-foreground: 0 0% 98%;
+  --primary-foreground: 0 0% 100%;
 
-  --secondary: 220 14% 18%;
+  --secondary: 220 20% 16%;
 
-  --secondary-foreground: 0 0% 95%;
+  --secondary-foreground: 210 20% 96%;
 
-  --muted: 220 16% 15%;
+  --muted: 220 20% 12%;
 
-  --muted-foreground: 0 0% 68%;
+  --muted-foreground: 220 10% 60%;
 
-  --accent: 220 18% 17%;
+  --accent: 220 20% 15%;
 
-  --accent-foreground: 0 0% 95%;
+  --accent-foreground: 210 20% 96%;
 
-  --destructive: 0 84% 42%;
+  --destructive: 0 72% 55%;
 
-  --destructive-foreground: 0 0% 98%;
+  --destructive-foreground: 0 0% 100%;
 
-  --input: 220 13% 32%;
-  --ring: 217 91% 55%;
-  --chart-1: 217 91% 55%;
-  --chart-2: 142 76% 48%;
-  --chart-3: 262 83% 68%;
-  --chart-4: 32 95% 56%;
-  --chart-5: 340 82% 62%;
+  --input: 220 20% 28%;
+  --ring: 221 83% 58%;
+  
+  /* Professional chart colors for dark mode */
+  --chart-1: 221 83% 58%;
+  --chart-2: 160 55% 52%;
+  --chart-3: 250 55% 62%;
+  --chart-4: 35 90% 55%;
+  --chart-5: 340 60% 60%;
 
-  --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.30);
-  --shadow-xs: 0px 1px 3px 0px hsl(0 0% 0% / 0.40);
-  --shadow-sm: 0px 2px 4px -1px hsl(0 0% 0% / 0.35), 0px 1px 2px -1px hsl(0 0% 0% / 0.40);
-  --shadow: 0px 4px 6px -1px hsl(0 0% 0% / 0.40), 0px 2px 4px -2px hsl(0 0% 0% / 0.40);
-  --shadow-md: 0px 6px 12px -2px hsl(0 0% 0% / 0.45), 0px 3px 7px -3px hsl(0 0% 0% / 0.40);
-  --shadow-lg: 0px 10px 20px -4px hsl(0 0% 0% / 0.50), 0px 4px 10px -4px hsl(0 0% 0% / 0.40);
-  --shadow-xl: 0px 20px 30px -6px hsl(0 0% 0% / 0.55), 0px 8px 16px -6px hsl(0 0% 0% / 0.40);
-  --shadow-2xl: 0px 25px 50px -12px hsl(0 0% 0% / 0.60);
+  /* Refined dark shadows */
+  --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.25);
+  --shadow-xs: 0px 1px 3px 0px hsl(0 0% 0% / 0.35);
+  --shadow-sm: 0px 2px 4px -1px hsl(0 0% 0% / 0.30), 0px 1px 2px -1px hsl(0 0% 0% / 0.35);
+  --shadow: 0px 4px 6px -1px hsl(0 0% 0% / 0.35), 0px 2px 4px -2px hsl(0 0% 0% / 0.30);
+  --shadow-md: 0px 6px 12px -2px hsl(0 0% 0% / 0.40), 0px 3px 7px -3px hsl(0 0% 0% / 0.35);
+  --shadow-lg: 0px 10px 20px -4px hsl(0 0% 0% / 0.45), 0px 4px 10px -4px hsl(0 0% 0% / 0.35);
+  --shadow-xl: 0px 20px 30px -6px hsl(0 0% 0% / 0.50), 0px 8px 16px -6px hsl(0 0% 0% / 0.35);
+  --shadow-2xl: 0px 25px 50px -12px hsl(0 0% 0% / 0.55);
 
-  /* Status Colors for Invoices, Estimates, Deliveries */
-  --invoice-paid: 142 76% 48%;
-  --invoice-sent: 217 91% 55%;
-  --invoice-overdue: 0 84% 50%;
-  --invoice-draft: 0 0% 68%;
-  --invoice-partial: 32 95% 56%;
+  /* Status Colors - Vibrant for dark mode */
+  --invoice-paid: 160 55% 52%;
+  --invoice-sent: 221 83% 58%;
+  --invoice-overdue: 0 72% 55%;
+  --invoice-draft: 220 10% 60%;
+  --invoice-partial: 35 90% 55%;
 
-  --estimate-accepted: 142 76% 48%;
-  --estimate-sent: 217 91% 55%;
-  --estimate-rejected: 0 84% 50%;
-  --estimate-draft: 0 0% 68%;
+  --estimate-accepted: 160 55% 52%;
+  --estimate-sent: 221 83% 58%;
+  --estimate-rejected: 0 72% 55%;
+  --estimate-draft: 220 10% 60%;
 
-  /* Success/Warning/Info Colors for enhanced badges and states */
-  --success: 142 76% 48%;
-  --success-foreground: 0 0% 98%;
-  --warning: 32 95% 56%;
-  --warning-foreground: 0 0% 98%;
-  --info: 217 91% 55%;
-  --info-foreground: 0 0% 98%;
+  /* Success/Warning/Info Colors */
+  --success: 160 55% 52%;
+  --success-foreground: 0 0% 100%;
+  --warning: 35 90% 55%;
+  --warning-foreground: 0 0% 100%;
+  --info: 221 83% 58%;
+  --info-foreground: 0 0% 100%;
 
-  /* Gradient Accent Colors */
-  --gradient-primary-from: 217 91% 55%;
-  --gradient-primary-to: 262 83% 68%;
-  --gradient-success-from: 142 76% 48%;
-  --gradient-success-to: 158 64% 62%;
-  --gradient-warning-from: 32 95% 56%;
-  --gradient-warning-to: 45 93% 57%;
-  --gradient-danger-from: 0 84% 50%;
-  --gradient-danger-to: 340 82% 62%;
+  /* Refined Gradient Colors */
+  --gradient-primary-from: 221 83% 58%;
+  --gradient-primary-to: 250 55% 62%;
+  --gradient-success-from: 160 55% 52%;
+  --gradient-success-to: 170 50% 58%;
+  --gradient-warning-from: 35 90% 55%;
+  --gradient-warning-to: 45 88% 58%;
+  --gradient-danger-from: 0 72% 55%;
+  --gradient-danger-to: 340 60% 60%;
 
   /* Automatically computed borders - intensity can be controlled by the user by the --opaque-button-border-intensity setting */
   
@@ -496,5 +513,153 @@
     50% {
       transform: scale(1.1);
     }
+  }
+
+  /* Professional subtle transitions */
+  .transition-professional {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .transition-smooth {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* Subtle lift effect for cards */
+  .hover-lift {
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), 
+                box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* Stagger animation for list items */
+  @keyframes staggerFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-stagger {
+    animation: staggerFadeIn 0.25s ease-out forwards;
+    opacity: 0;
+  }
+
+  .animate-stagger:nth-child(1) { animation-delay: 0.05s; }
+  .animate-stagger:nth-child(2) { animation-delay: 0.1s; }
+  .animate-stagger:nth-child(3) { animation-delay: 0.15s; }
+  .animate-stagger:nth-child(4) { animation-delay: 0.2s; }
+  .animate-stagger:nth-child(5) { animation-delay: 0.25s; }
+  .animate-stagger:nth-child(6) { animation-delay: 0.3s; }
+
+  /* Smooth focus ring */
+  .focus-ring {
+    transition: box-shadow 0.15s ease-out, border-color 0.15s ease-out;
+  }
+
+  .focus-ring:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2);
+    border-color: hsl(var(--ring));
+  }
+
+  /* Subtle pulse for notifications */
+  @keyframes subtlePulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.7;
+    }
+  }
+
+  .animate-subtle-pulse {
+    animation: subtlePulse 2s ease-in-out infinite;
+  }
+
+  /* Smooth slide animations */
+  @keyframes slideInRight {
+    from {
+      opacity: 0;
+      transform: translateX(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes slideInLeft {
+    from {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .animate-slide-in-right {
+    animation: slideInRight 0.25s ease-out;
+  }
+
+  .animate-slide-in-left {
+    animation: slideInLeft 0.25s ease-out;
+  }
+
+  /* Professional button press effect */
+  .button-press:active {
+    transform: scale(0.98);
+  }
+
+  /* Smooth expand/collapse */
+  @keyframes expandHeight {
+    from {
+      opacity: 0;
+      max-height: 0;
+    }
+    to {
+      opacity: 1;
+      max-height: 500px;
+    }
+  }
+
+  .animate-expand {
+    animation: expandHeight 0.25s ease-out;
+    overflow: hidden;
+  }
+
+  /* Professional status indicator */
+  .status-indicator {
+    position: relative;
+  }
+
+  .status-indicator::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    top: 50%;
+    right: -14px;
+    transform: translateY(-50%);
+    background: hsl(var(--success));
+  }
+
+  /* Smooth table row hover */
+  .table-row-hover {
+    transition: background-color 0.15s ease;
+  }
+
+  .table-row-hover:hover {
+    background-color: hsl(var(--muted) / 0.5);
   }
 }

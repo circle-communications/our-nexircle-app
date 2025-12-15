@@ -73,14 +73,14 @@ export default function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="p-6 border-b border-sidebar-border">
+      <SidebarHeader className="p-5 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-purple-600 text-primary-foreground shadow-lg">
-            <FileText className="w-6 h-6" />
+          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-md transition-transform duration-200 hover:scale-105">
+            <FileText className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">Nexircle</h2>
-            <p className="text-xs text-muted-foreground">Pro Plan</p>
+            <h2 className="text-lg font-semibold tracking-tight">Nexircle</h2>
+            <p className="text-xs text-muted-foreground font-medium">Business Suite</p>
           </div>
         </div>
       </SidebarHeader>
@@ -330,10 +330,10 @@ export default function AppSidebar() {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   size="lg"
-                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                  className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground transition-all duration-200"
                   data-testid="button-user-menu"
                 >
-                  <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary text-primary-foreground">
+                  <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-sm">
                     <User className="w-4 h-4" />
                   </div>
                   <div className="flex flex-col flex-1 text-left text-sm leading-tight">
@@ -344,7 +344,7 @@ export default function AppSidebar() {
                       {user?.email || ''}
                     </span>
                   </div>
-                  <ChevronUp className="ml-auto w-4 h-4" />
+                  <ChevronUp className="ml-auto w-4 h-4 transition-transform duration-200" />
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
