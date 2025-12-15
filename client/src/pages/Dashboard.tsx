@@ -486,13 +486,13 @@ export default function Dashboard() {
           {preferences.quickActions.createInvoice && (
             <Link href="/invoices/new">
               <Card className="hover-lift cursor-pointer group h-full">
-                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/25 transition-transform duration-300 group-hover:scale-110">
-                    <Plus className="w-6 h-6" />
+                <CardContent className="flex flex-col items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 text-center">
+                  <div className="flex items-center justify-center w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/25 transition-transform duration-300 group-hover:scale-110">
+                    <Plus className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">New Invoice</h3>
-                    <p className="text-xs text-muted-foreground">Create invoice</p>
+                    <h3 className="text-sm sm:text-base font-semibold">New Invoice</h3>
+                    <p className="text-xs text-muted-foreground hidden sm:block">Create invoice</p>
                   </div>
                 </CardContent>
               </Card>
@@ -502,13 +502,13 @@ export default function Dashboard() {
           {preferences.quickActions.createDelivery && (
             <Link href="/delivery-notes/new">
               <Card className="hover-lift cursor-pointer group h-full">
-                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-lg shadow-purple-500/25 transition-transform duration-300 group-hover:scale-110">
-                    <Truck className="w-6 h-6" />
+                <CardContent className="flex flex-col items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 text-center">
+                  <div className="flex items-center justify-center w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-lg shadow-purple-500/25 transition-transform duration-300 group-hover:scale-110">
+                    <Truck className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">New Delivery</h3>
-                    <p className="text-xs text-muted-foreground">Create delivery note</p>
+                    <h3 className="text-sm sm:text-base font-semibold">New Delivery</h3>
+                    <p className="text-xs text-muted-foreground hidden sm:block">Create delivery note</p>
                   </div>
                 </CardContent>
               </Card>
@@ -518,13 +518,13 @@ export default function Dashboard() {
           {preferences.quickActions.addClient && (
             <Link href="/clients/new">
               <Card className="hover-lift cursor-pointer group h-full">
-                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/25 transition-transform duration-300 group-hover:scale-110">
-                    <Users className="w-6 h-6" />
+                <CardContent className="flex flex-col items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 text-center">
+                  <div className="flex items-center justify-center w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/25 transition-transform duration-300 group-hover:scale-110">
+                    <Users className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">Add Client</h3>
-                    <p className="text-xs text-muted-foreground">New customer</p>
+                    <h3 className="text-sm sm:text-base font-semibold">Add Client</h3>
+                    <p className="text-xs text-muted-foreground hidden sm:block">New customer</p>
                   </div>
                 </CardContent>
               </Card>
@@ -534,13 +534,13 @@ export default function Dashboard() {
           {preferences.quickActions.addItem && (
             <Link href="/items/new">
               <Card className="hover-lift cursor-pointer group h-full">
-                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/25 transition-transform duration-300 group-hover:scale-110">
-                    <Package className="w-6 h-6" />
+                <CardContent className="flex flex-col items-center justify-center gap-2 sm:gap-3 p-4 sm:p-6 text-center">
+                  <div className="flex items-center justify-center w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/25 transition-transform duration-300 group-hover:scale-110">
+                    <Package className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">Add Item</h3>
-                    <p className="text-xs text-muted-foreground">Product or service</p>
+                    <h3 className="text-sm sm:text-base font-semibold">Add Item</h3>
+                    <p className="text-xs text-muted-foreground hidden sm:block">Product or service</p>
                   </div>
                 </CardContent>
               </Card>

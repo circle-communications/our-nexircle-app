@@ -48,17 +48,17 @@ export default function EnhancedKPICard({
       className="hover-lift overflow-visible group"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between gap-4">
+      <CardContent className="p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-2 sm:gap-4">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-3 mb-3">
-              <div className={`flex items-center justify-center w-11 h-11 rounded-xl ${iconBgColor} transition-transform duration-300 group-hover:scale-110`}>
-                <Icon className={`w-5 h-5 ${iconColor}`} />
+            <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
+              <div className={`flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl ${iconBgColor} transition-transform duration-300 group-hover:scale-110`}>
+                <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${iconColor}`} />
               </div>
-              <p className="text-sm font-medium text-muted-foreground truncate">{title}</p>
+              <p className="text-xs sm:text-sm font-medium text-muted-foreground truncate">{title}</p>
             </div>
             
-            <div className="text-3xl font-bold tracking-tight mb-2" data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+            <div className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight mb-1 sm:mb-2" data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}>
               <AnimatedCounter
                 value={value}
                 prefix={prefix}
@@ -69,22 +69,22 @@ export default function EnhancedKPICard({
             </div>
 
             {trend && (
-              <div className={`flex items-center gap-1.5 text-sm font-medium ${hasPositiveTrend ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+              <div className={`flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-medium ${hasPositiveTrend ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
                 {hasPositiveTrend ? (
-                  <ArrowUpRight className="w-4 h-4" />
+                  <ArrowUpRight className="w-3 h-3 sm:w-4 sm:h-4" />
                 ) : (
-                  <ArrowDownRight className="w-4 h-4" />
+                  <ArrowDownRight className="w-3 h-3 sm:w-4 sm:h-4" />
                 )}
                 <span>{Math.abs(trend.value).toFixed(1)}%</span>
                 {trend.label && (
-                  <span className="text-muted-foreground font-normal">{trend.label}</span>
+                  <span className="text-muted-foreground font-normal hidden sm:inline">{trend.label}</span>
                 )}
               </div>
             )}
           </div>
 
           {sparklineData && sparklineData.length > 1 && (
-            <div className="w-28 h-16 -mr-2">
+            <div className="w-16 h-12 sm:w-28 sm:h-16 -mr-1 sm:-mr-2 hidden xs:block">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData}>
                   <defs>
