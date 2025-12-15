@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react";
 import type { Client, Invoice } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { getCurrencySymbol } from "@/lib/currency";
 import { useState } from "react";
 
 export default function ClientDetail() {
@@ -26,6 +27,12 @@ export default function ClientDetail() {
     queryKey: ["/api/invoices"],
     select: (data) => data.filter((inv: Invoice) => inv.clientId === params.id),
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const enablePortalMutation = useMutation({
     mutationFn: async () => {
@@ -166,7 +173,7 @@ export default function ClientDetail() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-total-revenue">
-              ${totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {currencySymbol}{totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </CardContent>
         </Card>
@@ -178,7 +185,7 @@ export default function ClientDetail() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-destructive" data-testid="text-outstanding">
-              ${outstandingAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {currencySymbol}{outstandingAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </CardContent>
         </Card>
@@ -438,7 +445,7 @@ export default function ClientDetail() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-semibold">${parseFloat(invoice.total).toLocaleString()}</p>
+                      <p className="font-semibold">{currencySymbol}{parseFloat(invoice.total).toLocaleString()}</p>
                       <p className="text-sm text-muted-foreground capitalize">{invoice.status}</p>
                     </div>
                   </div>

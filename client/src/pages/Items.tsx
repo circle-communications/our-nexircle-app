@@ -9,6 +9,7 @@ import { BulkImportDialog } from "@/components/BulkImportDialog";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { itemStatsMapper } from "@/lib/statsMappers";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface ItemRow {
   id: string;
@@ -57,6 +58,12 @@ export default function Items() {
       return response.json();
     },
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -174,6 +181,7 @@ export default function Items() {
         showAnalytics={true}
         analyticsEndpoint="/api/items/stats"
         analyticsMapper={itemStatsMapper}
+        analyticsCurrencySymbol={currencySymbol}
         exportEndpoint="/api/items/export"
         useAdvancedExport={true}
         exportDateFieldLabel="Created Date"

@@ -1,6 +1,6 @@
 import { StatsIcons } from "@/components/AnalyticsDialog";
 
-export const invoiceStatsMapper = (data: any) => {
+export const invoiceStatsMapper = (data: any, currencySymbol: string = "$") => {
   return [
     {
       title: "Total Invoices",
@@ -28,14 +28,14 @@ export const invoiceStatsMapper = (data: any) => {
     },
     {
       title: "Total Revenue",
-      value: `$${parseFloat(data.totalRevenue || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalRevenue || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "From paid invoices"
     }
   ];
 };
 
-export const estimateStatsMapper = (data: any) => {
+export const estimateStatsMapper = (data: any, currencySymbol: string = "$") => {
   return [
     {
       title: "Total Estimates",
@@ -75,14 +75,14 @@ export const estimateStatsMapper = (data: any) => {
     },
     {
       title: "Total Value",
-      value: `$${parseFloat(data.totalValue || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalValue || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "Combined estimate value"
     }
   ];
 };
 
-export const paymentStatsMapper = (data: any) => {
+export const paymentStatsMapper = (data: any, currencySymbol: string = "$") => {
   const stats = [
     {
       title: "Total Payments",
@@ -92,7 +92,7 @@ export const paymentStatsMapper = (data: any) => {
     },
     {
       title: "Total Amount",
-      value: `$${parseFloat(data.totalAmount || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalAmount || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "Total payments received"
     }
@@ -103,7 +103,7 @@ export const paymentStatsMapper = (data: any) => {
     Object.entries(data.byMethod).forEach(([method, info]: [string, any]) => {
       stats.push({
         title: `${method.charAt(0).toUpperCase() + method.slice(1)}`,
-        value: `$${parseFloat(info.amount || "0").toFixed(2)}`,
+        value: `${currencySymbol}${parseFloat(info.amount || "0").toFixed(2)}`,
         icon: StatsIcons.DollarSign,
         subtitle: `${info.count} payment${info.count !== 1 ? 's' : ''}`
       });
@@ -113,7 +113,7 @@ export const paymentStatsMapper = (data: any) => {
   return stats;
 };
 
-export const expenseStatsMapper = (data: any) => {
+export const expenseStatsMapper = (data: any, currencySymbol: string = "$") => {
   return [
     {
       title: "Total Expenses",
@@ -123,14 +123,14 @@ export const expenseStatsMapper = (data: any) => {
     },
     {
       title: "Total Amount",
-      value: `$${parseFloat(data.totalAmount || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalAmount || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "Total expenses"
     }
   ];
 };
 
-export const recurringInvoiceStatsMapper = (data: any) => {
+export const recurringInvoiceStatsMapper = (data: any, currencySymbol: string = "$") => {
   const stats = [
     {
       title: "Total Templates",
@@ -152,7 +152,7 @@ export const recurringInvoiceStatsMapper = (data: any) => {
     },
     {
       title: "Template Value",
-      value: `$${parseFloat(data.totalValue || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalValue || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "Combined template value"
     }
@@ -208,7 +208,7 @@ export const deliveryNoteStatsMapper = (data: any) => {
   ];
 };
 
-export const clientStatsMapper = (data: any) => {
+export const clientStatsMapper = (data: any, currencySymbol: string = "$") => {
   return [
     {
       title: "Total Clients",
@@ -224,20 +224,20 @@ export const clientStatsMapper = (data: any) => {
     },
     {
       title: "Total Revenue",
-      value: `$${parseFloat(data.totalRevenue || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalRevenue || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "From all clients"
     },
     {
       title: "Average Revenue",
-      value: `$${parseFloat(data.averageRevenue || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.averageRevenue || "0").toFixed(2)}`,
       icon: StatsIcons.TrendingUp,
       subtitle: "Per active client"
     }
   ];
 };
 
-export const itemStatsMapper = (data: any) => {
+export const itemStatsMapper = (data: any, currencySymbol: string = "$") => {
   const stats = [
     {
       title: "Total Items",
@@ -247,13 +247,13 @@ export const itemStatsMapper = (data: any) => {
     },
     {
       title: "Total Value",
-      value: `$${parseFloat(data.totalValue || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.totalValue || "0").toFixed(2)}`,
       icon: StatsIcons.DollarSign,
       subtitle: "Combined item value"
     },
     {
       title: "Average Price",
-      value: `$${parseFloat(data.averagePrice || "0").toFixed(2)}`,
+      value: `${currencySymbol}${parseFloat(data.averagePrice || "0").toFixed(2)}`,
       icon: StatsIcons.TrendingUp,
       subtitle: "Per item"
     }

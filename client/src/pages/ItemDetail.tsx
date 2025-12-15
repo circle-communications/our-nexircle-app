@@ -7,6 +7,7 @@ import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import type { Item } from "@shared/schema";
+import { getCurrencySymbol } from "@/lib/currency";
 
 export default function ItemDetail() {
   const params = useParams();
@@ -14,6 +15,12 @@ export default function ItemDetail() {
   const { data: item, isLoading } = useQuery<Item>({
     queryKey: ["/api/items", params.id],
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   if (isLoading) {
     return (
@@ -74,7 +81,7 @@ export default function ItemDetail() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold" data-testid="text-unit-price">
-              ${parseFloat(item.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              {currencySymbol}{parseFloat(item.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </CardContent>
         </Card>
@@ -162,7 +169,7 @@ export default function ItemDetail() {
               <div className="flex-1">
                 <p className="text-sm text-muted-foreground">Unit Cost</p>
                 <p className="font-medium text-lg" data-testid="text-unit-cost">
-                  ${parseFloat(item.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {currencySymbol}{parseFloat(item.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
               </div>
             </div>
@@ -182,7 +189,7 @@ export default function ItemDetail() {
               <div className="flex-1">
                 <p className="text-sm text-muted-foreground">Price with Tax</p>
                 <p className="font-bold text-lg" data-testid="text-price-with-tax">
-                  ${(parseFloat(item.unitCost) * (1 + parseFloat(item.taxRate || "0") / 100)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {currencySymbol}{(parseFloat(item.unitCost) * (1 + parseFloat(item.taxRate || "0") / 100)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </p>
               </div>
             </div>

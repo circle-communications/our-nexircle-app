@@ -396,6 +396,7 @@ export default function Invoices() {
         showAnalytics={true}
         analyticsEndpoint="/api/invoices/stats"
         analyticsMapper={invoiceStatsMapper}
+        analyticsCurrencySymbol={currencySymbol}
         exportEndpoint="/api/invoices/export"
         useAdvancedExport={true}
         exportDateFieldLabel="Invoice Date"

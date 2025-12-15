@@ -14,7 +14,8 @@ interface ModuleHeaderProps {
   onCreateClick?: () => void;
   showAnalytics?: boolean;
   analyticsEndpoint?: string;
-  analyticsMapper?: (data: any) => any[];
+  analyticsMapper?: (data: any, currencySymbol?: string) => any[];
+  analyticsCurrencySymbol?: string;
   exportEndpoint?: string;
   exportFilters?: string;
   onImportClick?: () => void;
@@ -32,6 +33,7 @@ export default function ModuleHeader({
   showAnalytics = false,
   analyticsEndpoint,
   analyticsMapper,
+  analyticsCurrencySymbol,
   exportEndpoint,
   exportFilters,
   onImportClick,
@@ -100,6 +102,7 @@ export default function ModuleHeader({
             moduleName={title}
             apiEndpoint={analyticsEndpoint}
             statsMapper={analyticsMapper}
+            currencySymbol={analyticsCurrencySymbol}
             buttonVariant="outline"
             buttonSize="default"
           />

@@ -11,6 +11,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction, createStatusC
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { recurringInvoiceStatsMapper } from "@/lib/statsMappers";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface RecurringInvoiceRow {
   id: string;
@@ -78,6 +79,12 @@ export default function RecurringInvoices() {
       return response.json();
     },
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -281,6 +288,7 @@ export default function RecurringInvoices() {
         showAnalytics={true}
         analyticsEndpoint="/api/recurring-invoices/stats"
         analyticsMapper={recurringInvoiceStatsMapper}
+        analyticsCurrencySymbol={currencySymbol}
         exportEndpoint="/api/recurring-invoices/export"
         useAdvancedExport={true}
         exportDateFieldLabel="Next Invoice Date"

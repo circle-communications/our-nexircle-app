@@ -38,7 +38,8 @@ interface StatCard {
 interface AnalyticsDialogProps {
   moduleName: string;
   apiEndpoint: string;
-  statsMapper: (data: any) => StatCard[];
+  statsMapper: (data: any, currencySymbol?: string) => StatCard[];
+  currencySymbol?: string;
   buttonVariant?: "default" | "outline" | "ghost";
   buttonSize?: "default" | "sm" | "lg" | "icon";
 }
@@ -47,6 +48,7 @@ export default function AnalyticsDialog({
   moduleName,
   apiEndpoint,
   statsMapper,
+  currencySymbol = "$",
   buttonVariant = "outline",
   buttonSize = "default",
 }: AnalyticsDialogProps) {
@@ -57,7 +59,7 @@ export default function AnalyticsDialog({
     enabled: open,
   });
 
-  const stats = data ? statsMapper(data) : [];
+  const stats = data ? statsMapper(data, currencySymbol) : [];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

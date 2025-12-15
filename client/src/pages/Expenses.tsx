@@ -10,6 +10,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/comp
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { expenseStatsMapper } from "@/lib/statsMappers";
+import { getCurrencySymbol } from "@/lib/currency";
 import { Button } from "@/components/ui/button";
 
 interface ExpenseRow {
@@ -68,6 +69,12 @@ export default function Expenses() {
       return response.json();
     },
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -262,6 +269,7 @@ export default function Expenses() {
         showAnalytics={true}
         analyticsEndpoint="/api/expenses/stats"
         analyticsMapper={expenseStatsMapper}
+        analyticsCurrencySymbol={currencySymbol}
         exportEndpoint="/api/expenses/export"
         useAdvancedExport={true}
         exportDateFieldLabel="Expense Date"

@@ -9,6 +9,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/comp
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { paymentStatsMapper } from "@/lib/statsMappers";
+import { getCurrencySymbol } from "@/lib/currency";
 import { CreditCard, DollarSign, Eye, Edit, Trash2 } from "lucide-react";
 
 interface PaymentRow {
@@ -68,6 +69,12 @@ export default function Payments() {
       return response.json();
     },
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -253,6 +260,7 @@ export default function Payments() {
         showAnalytics={true}
         analyticsEndpoint="/api/payments/stats"
         analyticsMapper={paymentStatsMapper}
+        analyticsCurrencySymbol={currencySymbol}
         exportEndpoint="/api/payments/export"
         useAdvancedExport={true}
         exportDateFieldLabel="Payment Date"

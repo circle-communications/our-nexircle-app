@@ -394,6 +394,7 @@ export default function Estimates() {
         showAnalytics={true}
         analyticsEndpoint="/api/estimates/stats"
         analyticsMapper={estimateStatsMapper}
+        analyticsCurrencySymbol={currencySymbol}
         exportEndpoint="/api/estimates/export"
         useAdvancedExport={true}
         exportDateFieldLabel="Estimate Date"
