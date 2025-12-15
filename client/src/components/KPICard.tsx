@@ -4,7 +4,9 @@ import { LineChart, Line, ResponsiveContainer } from "recharts";
 
 interface KPICardProps {
   title: string;
-  value: string;
+  value: string | number;
+  prefix?: string;
+  suffix?: string;
   icon: LucideIcon;
   trend?: {
     value: string;
@@ -17,7 +19,7 @@ interface KPICardProps {
   sparklineData?: number[];
 }
 
-export default function KPICard({ title, value, icon: Icon, trend, comparison, sparklineData }: KPICardProps) {
+export default function KPICard({ title, value, prefix = "", suffix = "", icon: Icon, trend, comparison, sparklineData }: KPICardProps) {
   const chartData = sparklineData?.map((value, index) => ({ index, value })) || [];
   const hasPositiveTrend = sparklineData && sparklineData.length >= 2 
     ? sparklineData[sparklineData.length - 1] > sparklineData[0]
@@ -35,7 +37,7 @@ export default function KPICard({ title, value, icon: Icon, trend, comparison, s
       <CardContent>
         <div className="flex items-end justify-between gap-4">
           <div className="flex-1">
-            <div className="text-3xl font-bold" data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}>{value}</div>
+            <div className="text-3xl font-bold" data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}>{prefix}{typeof value === 'number' ? value.toLocaleString() : value}{suffix}</div>
             {showComparison && (
               <div className={`flex items-center gap-1 mt-2 text-sm font-medium ${isPositive ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
                 {isPositive ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
