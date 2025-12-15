@@ -56,6 +56,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { 
   Eye, 
   Ban, 
@@ -70,7 +71,9 @@ import {
   FileText,
   DollarSign,
   Calendar,
-  Activity
+  Activity,
+  ArrowUpDown,
+  Zap
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -120,6 +123,19 @@ interface TenantDetails {
   enquiry?: Enquiry | null;
 }
 
+interface SubscriptionPlan {
+  id: string;
+  name: string;
+  displayName: string;
+  description: string | null;
+  monthlyPrice: string;
+  annualPrice: string | null;
+  features: Record<string, any>;
+  limits: Record<string, any>;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 export default function TenantsManagement() {
   const { toast } = useToast();
   const { isAuthenticated, isLoading: authLoading } = useSuperAdminAuth();
@@ -129,6 +145,11 @@ export default function TenantsManagement() {
   const [suspendingTenant, setSuspendingTenant] = useState<string | null>(null);
   const [suspendReason, setSuspendReason] = useState("");
   const [deletingTenant, setDeletingTenant] = useState<string | null>(null);
+  const [changingPlanTenant, setChangingPlanTenant] = useState<Tenant | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>("");
+  const [prorationMode, setProrationMode] = useState<"immediate" | "next_billing_cycle" | "custom_date">("immediate");
+  const [effectiveDate, setEffectiveDate] = useState<string>("");
+  const [planChangeNotes, setPlanChangeNotes] = useState<string>("");
 
   const { data: tenants = [], isLoading, refetch } = useQuery<Tenant[]>({
     queryKey: ["/api/superadmin/tenants"],
@@ -138,6 +159,49 @@ export default function TenantsManagement() {
   const { data: tenantDetails } = useQuery<TenantDetails>({
     queryKey: ["/api/superadmin/tenants", selectedTenant?.tenant.id],
     enabled: !!selectedTenant,
+  });
+
+  const { data: plans = [] } = useQuery<SubscriptionPlan[]>({
+    queryKey: ["/api/superadmin/plans"],
+    enabled: isAuthenticated && !authLoading,
+  });
+
+  const changePlanMutation = useMutation({
+    mutationFn: async ({ id, planId, prorationMode, effectiveDate, notes }: {
+      id: string;
+      planId: string;
+      prorationMode: "immediate" | "next_billing_cycle" | "custom_date";
+      effectiveDate?: string;
+      notes?: string;
+    }) => {
+      return apiRequest("PUT", `/api/superadmin/tenants/${id}/plan`, {
+        planId,
+        prorationMode,
+        effectiveDate,
+        notes,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      setChangingPlanTenant(null);
+      setSelectedPlanId("");
+      setProrationMode("immediate");
+      setEffectiveDate("");
+      setPlanChangeNotes("");
+      toast({
+        title: "Plan updated",
+        description: prorationMode === "immediate" 
+          ? "The tenant's plan has been changed successfully."
+          : "The plan change has been scheduled.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to change tenant plan.",
+        variant: "destructive",
+      });
+    },
   });
 
   const suspendMutation = useMutation({
@@ -431,6 +495,18 @@ export default function TenantsManagement() {
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setChangingPlanTenant(tenant);
+                              setSelectedPlanId("");
+                            }}
+                            data-testid={`button-change-plan-${tenant.id}`}
+                            title="Change Plan"
+                          >
+                            <ArrowUpDown className="h-4 w-4" />
+                          </Button>
                           {tenant.status !== "suspended" ? (
                             <Button
                               variant="ghost"
@@ -686,6 +762,164 @@ export default function TenantsManagement() {
               data-testid="button-confirm-suspend"
             >
               {suspendMutation.isPending ? "Suspending..." : "Suspend Tenant"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Change Plan Dialog */}
+      <Dialog open={!!changingPlanTenant} onOpenChange={() => {
+        setChangingPlanTenant(null);
+        setSelectedPlanId("");
+        setProrationMode("immediate");
+        setEffectiveDate("");
+        setPlanChangeNotes("");
+      }}>
+        <DialogContent className="max-w-2xl" data-testid="dialog-change-plan">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-primary" />
+              Change Subscription Plan
+            </DialogTitle>
+            <DialogDescription>
+              {changingPlanTenant && (
+                <>Update the subscription plan for <strong>{changingPlanTenant.name}</strong></>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6">
+            {changingPlanTenant && (
+              <div className="p-3 rounded-lg bg-muted/50 border">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Current Plan</p>
+                    <p className="font-semibold">{changingPlanTenant.subscriptionTier || "No Plan"}</p>
+                  </div>
+                  <Badge variant="outline">{changingPlanTenant.status}</Badge>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <Label>Select New Plan</Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {plans.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
+                      selectedPlanId === plan.id 
+                        ? "border-primary bg-primary/5" 
+                        : "border-border hover:border-primary/50"
+                    }`}
+                    onClick={() => setSelectedPlanId(plan.id)}
+                    data-testid={`plan-option-${plan.id}`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h4 className="font-semibold">{plan.displayName}</h4>
+                        <p className="text-sm text-muted-foreground">{plan.description}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold">${parseFloat(plan.monthlyPrice).toFixed(0)}</p>
+                        <p className="text-xs text-muted-foreground">/month</p>
+                      </div>
+                    </div>
+                    <div className="mt-2 pt-2 border-t text-xs text-muted-foreground">
+                      <span>{plan.limits?.maxUsers || "Unlimited"} users</span>
+                      <span className="mx-2">·</span>
+                      <span>{plan.limits?.maxInvoices || "Unlimited"} invoices</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-3">
+              <Label>When should the change take effect?</Label>
+              <RadioGroup 
+                value={prorationMode} 
+                onValueChange={(v) => setProrationMode(v as typeof prorationMode)}
+                className="space-y-2"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="immediate" id="immediate" />
+                  <Label htmlFor="immediate" className="font-normal cursor-pointer">
+                    Immediately (pro-rate current billing cycle)
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="next_billing_cycle" id="next_billing_cycle" />
+                  <Label htmlFor="next_billing_cycle" className="font-normal cursor-pointer">
+                    Start of next billing cycle
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="custom_date" id="custom_date" />
+                  <Label htmlFor="custom_date" className="font-normal cursor-pointer">
+                    Custom date
+                  </Label>
+                </div>
+              </RadioGroup>
+              
+              {prorationMode === "custom_date" && (
+                <div className="ml-6">
+                  <Input
+                    type="date"
+                    value={effectiveDate}
+                    onChange={(e) => setEffectiveDate(e.target.value)}
+                    min={new Date().toISOString().split('T')[0]}
+                    data-testid="input-effective-date"
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="plan-notes">Notes (optional)</Label>
+              <Textarea
+                id="plan-notes"
+                placeholder="Add any notes about this plan change..."
+                value={planChangeNotes}
+                onChange={(e) => setPlanChangeNotes(e.target.value)}
+                rows={2}
+                data-testid="textarea-plan-notes"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setChangingPlanTenant(null);
+                setSelectedPlanId("");
+                setProrationMode("immediate");
+                setEffectiveDate("");
+                setPlanChangeNotes("");
+              }}
+              data-testid="button-cancel-change-plan"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (changingPlanTenant && selectedPlanId) {
+                  changePlanMutation.mutate({
+                    id: changingPlanTenant.id,
+                    planId: selectedPlanId,
+                    prorationMode,
+                    effectiveDate: prorationMode === "custom_date" ? effectiveDate : undefined,
+                    notes: planChangeNotes || undefined,
+                  });
+                }
+              }}
+              disabled={!selectedPlanId || changePlanMutation.isPending || (prorationMode === "custom_date" && !effectiveDate)}
+              data-testid="button-confirm-change-plan"
+            >
+              {changePlanMutation.isPending ? "Updating..." : "Update Plan"}
             </Button>
           </DialogFooter>
         </DialogContent>

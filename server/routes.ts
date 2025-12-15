@@ -7078,6 +7078,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const upgradeTenantPlanSchema = z.object({
     planId: z.string().min(1, "Plan ID is required"),
+    effectiveDate: z.string().optional(),
+    prorationMode: z.enum(['immediate', 'next_billing_cycle', 'custom_date']).optional(),
+    notes: z.string().optional(),
   });
 
   const markPlatformInvoicePaidSchema = z.object({
@@ -7291,21 +7294,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const validatedData = upgradeTenantPlanSchema.parse(req.body);
 
-      const tenant = await storage.upgradeTenantPlan(id, validatedData.planId);
+      const options = {
+        effectiveDate: validatedData.effectiveDate ? new Date(validatedData.effectiveDate) : undefined,
+        prorationMode: validatedData.prorationMode,
+        notes: validatedData.notes,
+      };
+
+      const tenant = await storage.upgradeTenantPlan(id, validatedData.planId, options);
       
       if (!tenant) {
         return res.status(404).json({ error: "Tenant not found" });
       }
 
+      const isScheduled = validatedData.prorationMode && validatedData.prorationMode !== 'immediate';
+
       // Log the action
       await storage.createPlatformAuditLog({
         adminUserId: req.user!.userId,
-        action: "tenant_plan_changed",
+        action: isScheduled ? "tenant_plan_change_scheduled" : "tenant_plan_changed",
         resourceType: "tenant",
         resourceId: id,
         tenantId: id,
-        description: `Plan updated to ${validatedData.planId}`,
-        changes: JSON.stringify({ planId: validatedData.planId }),
+        description: isScheduled 
+          ? `Plan change scheduled to ${validatedData.planId} (effective: ${validatedData.effectiveDate})`
+          : `Plan updated to ${validatedData.planId}`,
+        changes: JSON.stringify({ 
+          planId: validatedData.planId,
+          prorationMode: validatedData.prorationMode,
+          effectiveDate: validatedData.effectiveDate,
+          notes: validatedData.notes,
+        }),
         ipAddress: req.ip,
         userAgent: req.get("user-agent"),
       });
