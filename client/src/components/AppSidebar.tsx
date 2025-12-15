@@ -59,10 +59,10 @@ import { useAuth } from "@/hooks/use-auth";
 export default function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-  const [salesOpen, setSalesOpen] = useState(true);
-  const [productsOpen, setProductsOpen] = useState(true);
-  const [paymentsOpen, setPaymentsOpen] = useState(true);
-  const [deliveryOpen, setDeliveryOpen] = useState(true);
+  const [salesOpen, setSalesOpen] = useState(false);
+  const [productsOpen, setProductsOpen] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -99,7 +99,7 @@ export default function AppSidebar() {
               </SidebarMenuItem>
 
               {/* Sales - Collapsible */}
-              <Collapsible defaultOpen={true} open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
@@ -162,7 +162,7 @@ export default function AppSidebar() {
               </SidebarMenuItem>
 
               {/* Products & Services - Collapsible */}
-              <Collapsible defaultOpen={true} open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
@@ -199,7 +199,7 @@ export default function AppSidebar() {
               </Collapsible>
 
               {/* Payments & Expenses - Collapsible */}
-              <Collapsible defaultOpen={true} open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
@@ -244,7 +244,7 @@ export default function AppSidebar() {
               </Collapsible>
 
               {/* Delivery & Time - Collapsible */}
-              <Collapsible defaultOpen={true} open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
