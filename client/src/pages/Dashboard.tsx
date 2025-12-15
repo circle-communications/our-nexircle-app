@@ -1,23 +1,26 @@
 import { useState, useEffect } from "react";
-import KPICard from "@/components/KPICard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp, Award, Zap, Heart, AlertTriangle, Calendar } from "lucide-react";
+import { DollarSign, FileText, CheckCircle, Clock, Plus, Users, Package, Truck, TrendingUp, TrendingDown, AlertTriangle, Calendar, ArrowRight, Sparkles, Target, Activity, PieChart as PieChartIcon, BarChart3, Wallet, CreditCard } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import type { Invoice, DeliveryNote, TaxFilingReminder } from "@shared/schema";
 import StatusBadge from "@/components/StatusBadge";
 import DashboardSettings, { defaultPreferences, type DashboardPreferences } from "@/components/DashboardSettings";
 import { getCurrencySymbol } from "@/lib/currency";
-import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, AreaChart, Area, ComposedChart } from "recharts";
 import RevenuePaymentCombo from "@/components/analytics/RevenuePaymentCombo";
 import ClientTierStackedBar from "@/components/analytics/ClientTierStackedBar";
 import PaymentReliabilityDonut from "@/components/analytics/PaymentReliabilityDonut";
 import TopClientsLeaderboard from "@/components/analytics/TopClientsLeaderboard";
 import SmartInsights from "@/components/SmartInsights";
 import ActivityFeed from "@/components/ActivityFeed";
+import EnhancedKPICard from "@/components/EnhancedKPICard";
+import ProgressRing from "@/components/ProgressRing";
+import MetricBar from "@/components/MetricBar";
+import AnimatedCounter from "@/components/AnimatedCounter";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -31,7 +34,7 @@ export default function Dashboard() {
     localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
   }, [preferences]);
 
-  const { data: stats } = useQuery<{
+  const { data: stats, isLoading: statsLoading } = useQuery<{
     invoices: { total: number; paid: number; overdue: number; draft: number; totalRevenue: string };
     expenses: { total: number; totalAmount: string };
   }>({
@@ -46,12 +49,10 @@ export default function Dashboard() {
     queryKey: ["/api/delivery-notes"],
   });
 
-  // Fetch company settings for currency
   const { data: companySettings } = useQuery({
     queryKey: ["/api/company-settings"],
   });
 
-  // Fetch analytics data
   const { data: revenueTrends = [] } = useQuery<Array<{
     period: string;
     revenue: number;
@@ -151,7 +152,6 @@ export default function Dashboard() {
     queryKey: ["/api/analytics/client-analytics"],
   });
 
-  // Fetch expense breakdown
   const { data: reportAnalytics } = useQuery<{
     summary: {
       totalRevenue: string;
@@ -166,12 +166,10 @@ export default function Dashboard() {
     queryKey: ["/api/reports/analytics"],
   });
 
-  // Fetch upcoming tax filing reminders
   const { data: upcomingTaxReminders = [] } = useQuery<TaxFilingReminder[]>({
     queryKey: ["/api/tax-filing-reminders/upcoming?days=30"],
   });
 
-  // Get currency symbol from company settings
   const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const recentInvoices = invoices.slice(0, 5);
@@ -204,24 +202,20 @@ export default function Dashboard() {
   const visibleActions = Object.values(preferences.quickActions).filter(Boolean).length;
   const visibleSections = Object.values(preferences.recentSections).filter(Boolean).length;
 
-  // Calculate invoice status distribution
   const invoiceStatusData = [
-    { name: "Paid", value: invoiceStats.paid, color: "hsl(var(--chart-1))" },
-    { name: "Sent", value: invoices.filter(inv => inv.status === 'sent' || inv.status === 'viewed').length, color: "hsl(var(--chart-2))" },
+    { name: "Paid", value: invoiceStats.paid, color: "hsl(var(--chart-2))" },
+    { name: "Sent", value: invoices.filter(inv => inv.status === 'sent' || inv.status === 'viewed').length, color: "hsl(var(--chart-1))" },
     { name: "Partially Paid", value: invoices.filter(inv => inv.status === 'partially_paid').length, color: "hsl(var(--chart-3))" },
-    { name: "Overdue", value: invoiceStats.overdue, color: "hsl(var(--chart-4))" },
-    { name: "Draft", value: invoiceStats.draft, color: "hsl(var(--chart-5))" },
-    { name: "Cancelled", value: invoices.filter(inv => inv.status === 'cancelled').length, color: "hsl(var(--chart-1))" },
+    { name: "Overdue", value: invoiceStats.overdue, color: "hsl(var(--chart-5))" },
+    { name: "Draft", value: invoiceStats.draft, color: "hsl(var(--chart-4))" },
   ].filter(item => item.value > 0);
 
-  // Prepare expense breakdown for pie chart
   const expenseBreakdownData = reportAnalytics?.expenseBreakdown.map((item, index) => ({
     name: item.category,
     value: parseFloat(item.totalAmount),
     color: `hsl(var(--chart-${(index % 5) + 1}))`
   })) || [];
 
-  // Payment methods breakdown from payment trends
   const paymentMethodsData = paymentTrends.length > 0 
     ? Object.entries(paymentTrends[paymentTrends.length - 1].methods || {}).map(([method, amount], index) => ({
         name: method.charAt(0).toUpperCase() + method.slice(1),
@@ -230,97 +224,275 @@ export default function Dashboard() {
       }))
     : [];
 
+  const totalRevenue = parseFloat(invoiceStats.totalRevenue);
+  const totalExpenses = parseFloat(expenseStats.totalAmount);
+  const netProfit = totalRevenue - totalExpenses;
+  const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+  const collectionRate = invoiceStats.total > 0 ? (invoiceStats.paid / invoiceStats.total) * 100 : 0;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between animate-fade-slide-in">
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight mb-2">Dashboard</h1>
-          <p className="text-sm sm:text-base text-muted-foreground">Welcome back! Here's your business overview.</p>
+    <div className="space-y-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex-1 min-w-0 animate-fade-slide-in">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-md">
+              <Activity className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Dashboard</h1>
+              <p className="text-sm text-muted-foreground">Your business at a glance</p>
+            </div>
+          </div>
         </div>
         <DashboardSettings preferences={preferences} onPreferencesChange={setPreferences} />
       </div>
 
       {visibleWidgets > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {preferences.widgets.revenue && (
-            <KPICard
+            <EnhancedKPICard
               title="Total Revenue"
-              value={`${currencySymbol}${parseFloat(invoiceStats.totalRevenue).toLocaleString()}`}
+              value={totalRevenue}
+              prefix={currencySymbol}
               icon={DollarSign}
-              comparison={clientAnalytics?.comparison?.revenue ? {
-                percentage: clientAnalytics.comparison.revenue.change,
+              iconColor="text-emerald-600 dark:text-emerald-400"
+              iconBgColor="bg-emerald-100 dark:bg-emerald-900/30"
+              trend={clientAnalytics?.comparison?.revenue ? {
+                value: clientAnalytics.comparison.revenue.change,
                 label: "vs last month"
               } : undefined}
-              trend={!clientAnalytics?.comparison?.revenue && invoiceStats.paid > 0 ? { value: `${invoiceStats.paid} paid invoices`, positive: true } : undefined}
+              sparklineData={revenueTrends.map(t => t.revenue)}
+              delay={0}
             />
           )}
           {preferences.widgets.invoices && (
-            <KPICard
+            <EnhancedKPICard
               title="Total Invoices"
-              value={invoiceStats.total.toString()}
+              value={invoiceStats.total}
               icon={FileText}
-              trend={invoiceStats.draft > 0 ? { value: `${invoiceStats.draft} drafts`, positive: false } : undefined}
+              iconColor="text-blue-600 dark:text-blue-400"
+              iconBgColor="bg-blue-100 dark:bg-blue-900/30"
+              sparklineData={paymentTrends.map(t => t.count)}
+              delay={100}
             />
           )}
           {preferences.widgets.paidInvoices && (
-            <KPICard 
-              title="Paid Invoices" 
-              value={invoiceStats.paid.toString()} 
-              icon={CheckCircle} 
+            <EnhancedKPICard
+              title="Paid Invoices"
+              value={invoiceStats.paid}
+              icon={CheckCircle}
+              iconColor="text-green-600 dark:text-green-400"
+              iconBgColor="bg-green-100 dark:bg-green-900/30"
+              trend={invoiceStats.total > 0 ? { value: collectionRate, label: "collection rate" } : undefined}
+              delay={200}
             />
           )}
           {preferences.widgets.pendingPayment && (
-            <KPICard
+            <EnhancedKPICard
               title="Pending Payment"
-              value={`${currencySymbol}${pendingAmount.toLocaleString()}`}
+              value={pendingAmount}
+              prefix={currencySymbol}
               icon={Clock}
-              trend={invoiceStats.overdue > 0 ? { value: `${invoiceStats.overdue} overdue`, positive: false } : undefined}
+              iconColor="text-amber-600 dark:text-amber-400"
+              iconBgColor="bg-amber-100 dark:bg-amber-900/30"
+              trend={invoiceStats.overdue > 0 ? { value: -invoiceStats.overdue, label: "overdue" } : undefined}
+              delay={300}
             />
           )}
           {preferences.widgets.totalDeliveries && (
-            <KPICard
+            <EnhancedKPICard
               title="Total Deliveries"
-              value={deliveryStats.total.toString()}
+              value={deliveryStats.total}
               icon={Package}
+              iconColor="text-purple-600 dark:text-purple-400"
+              iconBgColor="bg-purple-100 dark:bg-purple-900/30"
+              delay={400}
             />
           )}
           {preferences.widgets.pendingDeliveries && (
-            <KPICard
-              title="Pending Deliveries"
-              value={deliveryStats.pending.toString()}
+            <EnhancedKPICard
+              title="In Transit"
+              value={deliveryStats.pending}
               icon={Truck}
-              trend={deliveryStats.pending > 0 ? { value: "In transit", positive: true } : undefined}
+              iconColor="text-orange-600 dark:text-orange-400"
+              iconBgColor="bg-orange-100 dark:bg-orange-900/30"
+              delay={500}
             />
           )}
           {preferences.widgets.completedDeliveries && (
-            <KPICard
-              title="Completed Deliveries"
-              value={deliveryStats.delivered.toString()}
+            <EnhancedKPICard
+              title="Completed"
+              value={deliveryStats.delivered}
               icon={CheckCircle}
+              iconColor="text-teal-600 dark:text-teal-400"
+              iconBgColor="bg-teal-100 dark:bg-teal-900/30"
+              delay={600}
             />
           )}
           {preferences.widgets.deliveredToday && (
-            <KPICard
+            <EnhancedKPICard
               title="Delivered Today"
-              value={deliveryStats.deliveredToday.toString()}
+              value={deliveryStats.deliveredToday}
               icon={TrendingUp}
+              iconColor="text-indigo-600 dark:text-indigo-400"
+              iconBgColor="bg-indigo-100 dark:bg-indigo-900/30"
+              delay={700}
             />
           )}
         </div>
       )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2 hover-lift">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10">
+                <BarChart3 className="w-4 h-4 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">Revenue Overview</CardTitle>
+                <CardDescription>12-month financial performance</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={320}>
+              <ComposedChart data={revenueTrends}>
+                <defs>
+                  <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="hsl(var(--chart-2))" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="hsl(var(--chart-2))" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-muted/50" vertical={false} />
+                <XAxis 
+                  dataKey="period" 
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis 
+                  tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(value) => `${currencySymbol}${value >= 1000 ? `${(value/1000).toFixed(0)}k` : value}`}
+                />
+                <Tooltip 
+                  contentStyle={{
+                    backgroundColor: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: "12px",
+                    boxShadow: "var(--shadow-lg)"
+                  }}
+                  formatter={(value: any) => [`${currencySymbol}${value.toLocaleString()}`, ""]}
+                />
+                <Legend />
+                <Area
+                  type="monotone"
+                  dataKey="revenue"
+                  stroke="hsl(var(--chart-1))"
+                  strokeWidth={2}
+                  fill="url(#revenueGradient)"
+                  name="Revenue"
+                  animationDuration={1500}
+                  animationEasing="ease-out"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="profit"
+                  stroke="hsl(var(--chart-2))"
+                  strokeWidth={2}
+                  fill="url(#profitGradient)"
+                  name="Profit"
+                  animationDuration={1800}
+                  animationEasing="ease-out"
+                />
+                <Bar
+                  dataKey="expenses"
+                  fill="hsl(var(--chart-5))"
+                  name="Expenses"
+                  radius={[4, 4, 0, 0]}
+                  opacity={0.8}
+                  animationDuration={1200}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <Card className="hover-lift">
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10">
+                <Target className="w-4 h-4 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">Performance</CardTitle>
+                <CardDescription>Key business metrics</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-center">
+              <ProgressRing
+                value={invoiceStats.paid}
+                max={invoiceStats.total || 1}
+                size={140}
+                strokeWidth={12}
+                color="hsl(var(--chart-2))"
+                label="Collection Rate"
+              />
+            </div>
+
+            <div className="space-y-4">
+              <MetricBar
+                value={invoiceStats.paid}
+                max={invoiceStats.total || 1}
+                label="Paid Invoices"
+                sublabel={`${invoiceStats.paid} of ${invoiceStats.total}`}
+                color="bg-emerald-500"
+                showValue={false}
+                animationDelay={200}
+              />
+              <MetricBar
+                value={invoiceStats.overdue}
+                max={invoiceStats.total || 1}
+                label="Overdue"
+                sublabel={`${invoiceStats.overdue} invoices`}
+                color="bg-rose-500"
+                showValue={false}
+                animationDelay={400}
+              />
+              <MetricBar
+                value={deliveryStats.delivered}
+                max={deliveryStats.total || 1}
+                label="Deliveries Completed"
+                sublabel={`${deliveryStats.delivered} of ${deliveryStats.total}`}
+                color="bg-blue-500"
+                showValue={false}
+                animationDelay={600}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       {visibleActions > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {preferences.quickActions.createInvoice && (
             <Link href="/invoices/new">
-              <Card className="hover-elevate active-elevate-2 cursor-pointer">
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 text-primary">
+              <Card className="hover-lift cursor-pointer group h-full">
+                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg shadow-blue-500/25 transition-transform duration-300 group-hover:scale-110">
                     <Plus className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">Create Invoice</h3>
-                    <p className="text-sm text-muted-foreground">New invoice for client</p>
+                    <h3 className="font-semibold">New Invoice</h3>
+                    <p className="text-xs text-muted-foreground">Create invoice</p>
                   </div>
                 </CardContent>
               </Card>
@@ -329,14 +501,14 @@ export default function Dashboard() {
 
           {preferences.quickActions.createDelivery && (
             <Link href="/delivery-notes/new">
-              <Card className="hover-elevate active-elevate-2 cursor-pointer">
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 text-primary">
+              <Card className="hover-lift cursor-pointer group h-full">
+                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 text-white shadow-lg shadow-purple-500/25 transition-transform duration-300 group-hover:scale-110">
                     <Truck className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="font-semibold">Create Delivery</h3>
-                    <p className="text-sm text-muted-foreground">New delivery note</p>
+                    <h3 className="font-semibold">New Delivery</h3>
+                    <p className="text-xs text-muted-foreground">Create delivery note</p>
                   </div>
                 </CardContent>
               </Card>
@@ -345,14 +517,14 @@ export default function Dashboard() {
 
           {preferences.quickActions.addClient && (
             <Link href="/clients/new">
-              <Card className="hover-elevate active-elevate-2 cursor-pointer">
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 text-primary">
+              <Card className="hover-lift cursor-pointer group h-full">
+                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-lg shadow-emerald-500/25 transition-transform duration-300 group-hover:scale-110">
                     <Users className="w-6 h-6" />
                   </div>
                   <div>
                     <h3 className="font-semibold">Add Client</h3>
-                    <p className="text-sm text-muted-foreground">Register new client</p>
+                    <p className="text-xs text-muted-foreground">New customer</p>
                   </div>
                 </CardContent>
               </Card>
@@ -361,14 +533,14 @@ export default function Dashboard() {
 
           {preferences.quickActions.addItem && (
             <Link href="/items/new">
-              <Card className="hover-elevate active-elevate-2 cursor-pointer">
-                <CardContent className="flex items-center gap-4 p-6">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary/10 text-primary">
+              <Card className="hover-lift cursor-pointer group h-full">
+                <CardContent className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/25 transition-transform duration-300 group-hover:scale-110">
                     <Package className="w-6 h-6" />
                   </div>
                   <div>
                     <h3 className="font-semibold">Add Item</h3>
-                    <p className="text-sm text-muted-foreground">Add product or service</p>
+                    <p className="text-xs text-muted-foreground">Product or service</p>
                   </div>
                 </CardContent>
               </Card>
@@ -377,23 +549,27 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Tax Filing Deadlines Widget */}
       {upcomingTaxReminders.length > 0 && (
-        <Card>
+        <Card className="border-amber-200 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20 hover-lift">
           <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-orange-500" />
-              <CardTitle className="text-lg">Upcoming Tax Deadlines</CardTitle>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/50">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">Upcoming Tax Deadlines</CardTitle>
+                <CardDescription>Important dates to remember</CardDescription>
+              </div>
             </div>
             <Link href="/settings">
               <Button variant="ghost" size="sm" data-testid="link-tax-settings">
-                View All
+                View All <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
             </Link>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              {upcomingTaxReminders.slice(0, 5).map((reminder) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {upcomingTaxReminders.slice(0, 3).map((reminder) => {
                 const dueDate = new Date(reminder.dueDate);
                 const today = new Date();
                 const daysUntilDue = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
@@ -403,31 +579,37 @@ export default function Dashboard() {
                 return (
                   <div 
                     key={reminder.id} 
-                    className="flex items-center justify-between p-3 rounded-lg border"
+                    className="flex items-center gap-4 p-4 rounded-xl bg-background border transition-all duration-200 hover:shadow-md"
                     data-testid={`tax-reminder-${reminder.id}`}
                   >
-                    <div className="flex items-center gap-3">
-                      <Calendar className={`w-4 h-4 ${isOverdue ? 'text-destructive' : isUrgent ? 'text-orange-500' : 'text-muted-foreground'}`} />
-                      <div>
-                        <p className="font-medium">{reminder.name}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {reminder.region} - {reminder.taxType}
-                        </p>
-                      </div>
+                    <div className={`flex items-center justify-center w-12 h-12 rounded-xl ${
+                      isOverdue ? 'bg-red-100 dark:bg-red-900/30' : 
+                      isUrgent ? 'bg-amber-100 dark:bg-amber-900/30' : 
+                      'bg-blue-100 dark:bg-blue-900/30'
+                    }`}>
+                      <Calendar className={`w-5 h-5 ${
+                        isOverdue ? 'text-red-600 dark:text-red-400' : 
+                        isUrgent ? 'text-amber-600 dark:text-amber-400' : 
+                        'text-blue-600 dark:text-blue-400'
+                      }`} />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge 
-                        variant={isOverdue ? "destructive" : isUrgent ? "secondary" : "outline"}
-                        className={isUrgent && !isOverdue ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" : ""}
-                      >
-                        {isOverdue 
-                          ? `${Math.abs(daysUntilDue)} days overdue`
-                          : daysUntilDue === 0 
-                            ? 'Due today' 
-                            : `${daysUntilDue} days left`
-                        }
-                      </Badge>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{reminder.taxConfigId}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {dueDate.toLocaleDateString()}
+                      </p>
                     </div>
+                    <Badge 
+                      variant={isOverdue ? "destructive" : "secondary"}
+                      className={isUrgent && !isOverdue ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" : ""}
+                    >
+                      {isOverdue 
+                        ? `${Math.abs(daysUntilDue)}d overdue`
+                        : daysUntilDue === 0 
+                          ? 'Today' 
+                          : `${daysUntilDue}d left`
+                      }
+                    </Badge>
                   </div>
                 );
               })}
@@ -436,112 +618,152 @@ export default function Dashboard() {
         </Card>
       )}
 
-      {/* Smart Insights and Activity Feed */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SmartInsights />
         <ActivityFeed />
       </div>
 
-      {/* Financial Analytics Charts */}
       <div className="space-y-6">
-        <h2 className="text-2xl font-semibold">Financial Analytics</h2>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10">
+            <PieChartIcon className="w-4 h-4 text-primary" />
+          </div>
+          <h2 className="text-xl font-semibold">Analytics</h2>
+        </div>
+        
         <Tabs defaultValue="revenue" className="w-full">
-          <div className="overflow-x-auto">
-            <TabsList className="inline-flex h-auto gap-1 p-1 min-w-max">
-              <TabsTrigger value="revenue" data-testid="tab-revenue-trends">Revenue & Profit</TabsTrigger>
-              <TabsTrigger value="payments" data-testid="tab-payment-trends">Payments</TabsTrigger>
-              <TabsTrigger value="invoices" data-testid="tab-invoice-status">Invoices</TabsTrigger>
-              <TabsTrigger value="expenses" data-testid="tab-expense-breakdown">Expenses</TabsTrigger>
-              <TabsTrigger value="methods" data-testid="tab-payment-methods">Methods</TabsTrigger>
+          <div className="overflow-x-auto pb-2">
+            <TabsList className="inline-flex h-11 gap-1 p-1 min-w-max bg-muted/50">
+              <TabsTrigger value="revenue" className="gap-2 px-4" data-testid="tab-revenue-trends">
+                <TrendingUp className="w-4 h-4" />
+                Revenue
+              </TabsTrigger>
+              <TabsTrigger value="payments" className="gap-2 px-4" data-testid="tab-payment-trends">
+                <CreditCard className="w-4 h-4" />
+                Payments
+              </TabsTrigger>
+              <TabsTrigger value="invoices" className="gap-2 px-4" data-testid="tab-invoice-status">
+                <FileText className="w-4 h-4" />
+                Invoices
+              </TabsTrigger>
+              <TabsTrigger value="expenses" className="gap-2 px-4" data-testid="tab-expense-breakdown">
+                <Wallet className="w-4 h-4" />
+                Expenses
+              </TabsTrigger>
             </TabsList>
           </div>
           
-          <TabsContent value="revenue" className="space-y-4">
-            <Card>
+          <TabsContent value="revenue" className="mt-4">
+            <Card className="hover-lift">
               <CardHeader>
-                <CardTitle>Revenue vs Expenses vs Profit (Last 12 Months)</CardTitle>
-                <CardDescription>Track your financial performance over time</CardDescription>
+                <CardTitle>Revenue vs Expenses vs Profit</CardTitle>
+                <CardDescription>Last 12 months financial performance</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={350}>
-                  <LineChart data={revenueTrends}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                <ResponsiveContainer width="100%" height={380}>
+                  <AreaChart data={revenueTrends}>
+                    <defs>
+                      <linearGradient id="revenueAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.4} />
+                        <stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="expenseAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="hsl(var(--chart-5))" stopOpacity={0.4} />
+                        <stop offset="100%" stopColor="hsl(var(--chart-5))" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="profitAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="hsl(var(--chart-2))" stopOpacity={0.4} />
+                        <stop offset="100%" stopColor="hsl(var(--chart-2))" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted/50" vertical={false} />
                     <XAxis 
                       dataKey="period" 
-                      className="text-xs"
-                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
                     />
                     <YAxis 
-                      className="text-xs"
-                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(value) => `${currencySymbol}${value >= 1000 ? `${(value/1000).toFixed(0)}k` : value}`}
                     />
                     <Tooltip 
                       contentStyle={{
                         backgroundColor: "hsl(var(--card))",
                         border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px"
+                        borderRadius: "12px",
+                        boxShadow: "var(--shadow-lg)"
                       }}
-                      formatter={(value: any) => `${currencySymbol}${value.toLocaleString()}`}
+                      formatter={(value: any) => [`${currencySymbol}${value.toLocaleString()}`, ""]}
                     />
                     <Legend />
-                    <Line 
+                    <Area 
                       type="monotone" 
                       dataKey="revenue" 
                       stroke="hsl(var(--chart-1))" 
-                      strokeWidth={2}
+                      strokeWidth={2.5}
+                      fill="url(#revenueAreaGradient)"
                       name="Revenue"
-                      dot={{ fill: "hsl(var(--chart-1))" }}
+                      animationDuration={1500}
                     />
-                    <Line 
+                    <Area 
                       type="monotone" 
                       dataKey="expenses" 
-                      stroke="hsl(var(--chart-2))" 
-                      strokeWidth={2}
+                      stroke="hsl(var(--chart-5))" 
+                      strokeWidth={2.5}
+                      fill="url(#expenseAreaGradient)"
                       name="Expenses"
-                      dot={{ fill: "hsl(var(--chart-2))" }}
+                      animationDuration={1800}
                     />
-                    <Line 
+                    <Area 
                       type="monotone" 
                       dataKey="profit" 
-                      stroke="hsl(var(--chart-3))" 
-                      strokeWidth={2}
+                      stroke="hsl(var(--chart-2))" 
+                      strokeWidth={2.5}
+                      fill="url(#profitAreaGradient)"
                       name="Profit"
-                      dot={{ fill: "hsl(var(--chart-3))" }}
+                      animationDuration={2100}
                     />
-                  </LineChart>
+                  </AreaChart>
                 </ResponsiveContainer>
               </CardContent>
             </Card>
           </TabsContent>
           
-          <TabsContent value="payments" className="space-y-4">
-            <Card>
+          <TabsContent value="payments" className="mt-4">
+            <Card className="hover-lift">
               <CardHeader>
-                <CardTitle>Payment Volume (Last 12 Months)</CardTitle>
-                <CardDescription>Monitor payment collection trends</CardDescription>
+                <CardTitle>Payment Collection Trends</CardTitle>
+                <CardDescription>Monthly payment volume and count</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={350}>
-                  <BarChart data={paymentTrends}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                <ResponsiveContainer width="100%" height={380}>
+                  <BarChart data={paymentTrends} barGap={8}>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted/50" vertical={false} />
                     <XAxis 
                       dataKey="period" 
-                      className="text-xs"
-                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
                     />
                     <YAxis 
-                      className="text-xs"
-                      tick={{ fill: "hsl(var(--muted-foreground))" }}
+                      tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(value) => `${currencySymbol}${value >= 1000 ? `${(value/1000).toFixed(0)}k` : value}`}
                     />
                     <Tooltip 
                       contentStyle={{
                         backgroundColor: "hsl(var(--card))",
                         border: "1px solid hsl(var(--border))",
-                        borderRadius: "8px"
+                        borderRadius: "12px",
+                        boxShadow: "var(--shadow-lg)"
                       }}
                       formatter={(value: any, name: string) => {
-                        if (name === "total") return `${currencySymbol}${value.toLocaleString()}`;
-                        return value;
+                        if (name === "Total Payments") return [`${currencySymbol}${value.toLocaleString()}`, name];
+                        return [value, name];
                       }}
                     />
                     <Legend />
@@ -549,13 +771,15 @@ export default function Dashboard() {
                       dataKey="total" 
                       fill="hsl(var(--chart-1))" 
                       name="Total Payments"
-                      radius={[8, 8, 0, 0]}
+                      radius={[6, 6, 0, 0]}
+                      animationDuration={1200}
                     />
                     <Bar 
                       dataKey="count" 
-                      fill="hsl(var(--chart-4))" 
+                      fill="hsl(var(--chart-3))" 
                       name="Payment Count"
-                      radius={[8, 8, 0, 0]}
+                      radius={[6, 6, 0, 0]}
+                      animationDuration={1500}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -563,158 +787,138 @@ export default function Dashboard() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="invoices" className="space-y-4">
-            <Card>
+          <TabsContent value="invoices" className="mt-4">
+            <Card className="hover-lift">
               <CardHeader>
                 <CardTitle>Invoice Status Distribution</CardTitle>
-                <CardDescription>Breakdown of invoices by current status</CardDescription>
+                <CardDescription>Current status breakdown of all invoices</CardDescription>
               </CardHeader>
               <CardContent>
                 {invoiceStatusData.length > 0 ? (
-                  <div className="flex flex-col lg:flex-row items-center gap-6">
-                    <ResponsiveContainer width="100%" height={300}>
+                  <div className="flex flex-col lg:flex-row items-center gap-8">
+                    <ResponsiveContainer width="100%" height={320}>
                       <PieChart>
                         <Pie
                           data={invoiceStatusData}
                           cx="50%"
                           cy="50%"
-                          labelLine={false}
-                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                          outerRadius={100}
-                          fill="#8884d8"
+                          innerRadius={70}
+                          outerRadius={120}
+                          paddingAngle={4}
                           dataKey="value"
+                          animationDuration={1500}
+                          animationEasing="ease-out"
                         >
                           {invoiceStatusData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
+                            <Cell 
+                              key={`cell-${index}`} 
+                              fill={entry.color}
+                              stroke="hsl(var(--background))"
+                              strokeWidth={2}
+                            />
                           ))}
                         </Pie>
                         <Tooltip 
                           contentStyle={{
                             backgroundColor: "hsl(var(--card))",
                             border: "1px solid hsl(var(--border))",
-                            borderRadius: "8px"
+                            borderRadius: "12px",
+                            boxShadow: "var(--shadow-lg)"
                           }}
                         />
                       </PieChart>
                     </ResponsiveContainer>
-                    <div className="space-y-2 w-full lg:w-auto">
-                      {invoiceStatusData.map((item) => (
-                        <div key={item.name} className="flex items-center gap-3 justify-between lg:justify-start min-w-[200px]">
-                          <div className="flex items-center gap-2">
-                            <div className="w-4 h-4 rounded" style={{ backgroundColor: item.color }}></div>
+                    <div className="space-y-3 w-full lg:w-auto lg:min-w-[220px]">
+                      {invoiceStatusData.map((item, index) => (
+                        <div 
+                          key={item.name} 
+                          className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 animate-stagger"
+                          style={{ animationDelay: `${index * 100}ms` }}
+                        >
+                          <div 
+                            className="w-4 h-4 rounded-full shadow-sm" 
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <div className="flex-1">
                             <span className="text-sm font-medium">{item.name}</span>
                           </div>
-                          <span className="text-sm text-muted-foreground font-semibold">{item.value}</span>
+                          <span className="text-lg font-bold tabular-nums">{item.value}</span>
                         </div>
                       ))}
                     </div>
                   </div>
                 ) : (
-                  <p className="text-center text-muted-foreground py-12">No invoice data available</p>
+                  <div className="flex flex-col items-center justify-center py-16 text-center">
+                    <FileText className="w-12 h-12 text-muted-foreground/50 mb-4" />
+                    <p className="text-muted-foreground">No invoice data available yet</p>
+                    <Link href="/invoices/new">
+                      <Button variant="outline" className="mt-4">
+                        Create your first invoice
+                      </Button>
+                    </Link>
+                  </div>
                 )}
               </CardContent>
             </Card>
           </TabsContent>
 
-          <TabsContent value="expenses" className="space-y-4">
-            <Card>
+          <TabsContent value="expenses" className="mt-4">
+            <Card className="hover-lift">
               <CardHeader>
                 <CardTitle>Expense Breakdown by Category</CardTitle>
-                <CardDescription>Distribution of your business expenses</CardDescription>
+                <CardDescription>How your money is being spent</CardDescription>
               </CardHeader>
               <CardContent>
                 {expenseBreakdownData.length > 0 ? (
-                  <div className="flex flex-col lg:flex-row items-center gap-6">
-                    <ResponsiveContainer width="100%" height={300}>
+                  <div className="flex flex-col lg:flex-row items-center gap-8">
+                    <ResponsiveContainer width="100%" height={320}>
                       <PieChart>
                         <Pie
                           data={expenseBreakdownData}
                           cx="50%"
                           cy="50%"
-                          labelLine={false}
-                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                          outerRadius={100}
-                          fill="#8884d8"
+                          innerRadius={70}
+                          outerRadius={120}
+                          paddingAngle={4}
                           dataKey="value"
+                          animationDuration={1500}
+                          animationEasing="ease-out"
                         >
                           {expenseBreakdownData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
+                            <Cell 
+                              key={`cell-${index}`} 
+                              fill={entry.color}
+                              stroke="hsl(var(--background))"
+                              strokeWidth={2}
+                            />
                           ))}
                         </Pie>
                         <Tooltip 
                           contentStyle={{
                             backgroundColor: "hsl(var(--card))",
                             border: "1px solid hsl(var(--border))",
-                            borderRadius: "8px"
+                            borderRadius: "12px",
+                            boxShadow: "var(--shadow-lg)"
                           }}
-                          formatter={(value: any) => `${currencySymbol}${value.toLocaleString()}`}
+                          formatter={(value: any) => [`${currencySymbol}${value.toLocaleString()}`, ""]}
                         />
                       </PieChart>
                     </ResponsiveContainer>
-                    <div className="space-y-2 w-full lg:w-auto">
-                      {expenseBreakdownData.map((item) => (
-                        <div key={item.name} className="flex items-center gap-3 justify-between lg:justify-start min-w-[200px]">
-                          <div className="flex items-center gap-2">
-                            <div className="w-4 h-4 rounded" style={{ backgroundColor: item.color }}></div>
-                            <span className="text-sm font-medium">{item.name}</span>
-                          </div>
-                          <span className="text-sm text-muted-foreground font-semibold">
-                            {currencySymbol}{item.value.toLocaleString()}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-center text-muted-foreground py-12">No expense data available</p>
-                )}
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="methods" className="space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Payment Methods Distribution</CardTitle>
-                <CardDescription>How your clients are paying you</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {paymentMethodsData.length > 0 ? (
-                  <div className="flex flex-col lg:flex-row items-center gap-6">
-                    <ResponsiveContainer width="100%" height={300}>
-                      <PieChart>
-                        <Pie
-                          data={paymentMethodsData}
-                          cx="50%"
-                          cy="50%"
-                          labelLine={false}
-                          label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                          outerRadius={100}
-                          fill="#8884d8"
-                          dataKey="value"
+                    <div className="space-y-3 w-full lg:w-auto lg:min-w-[220px]">
+                      {expenseBreakdownData.map((item, index) => (
+                        <div 
+                          key={item.name} 
+                          className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 animate-stagger"
+                          style={{ animationDelay: `${index * 100}ms` }}
                         >
-                          {paymentMethodsData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          contentStyle={{
-                            backgroundColor: "hsl(var(--card))",
-                            border: "1px solid hsl(var(--border))",
-                            borderRadius: "8px"
-                          }}
-                          formatter={(value: any) => `${currencySymbol}${value.toLocaleString()}`}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className="space-y-2 w-full lg:w-auto">
-                      {paymentMethodsData.map((item) => (
-                        <div key={item.name} className="flex items-center gap-3 justify-between lg:justify-start min-w-[200px]">
-                          <div className="flex items-center gap-2">
-                            <div className="w-4 h-4 rounded" style={{ backgroundColor: item.color }}></div>
+                          <div 
+                            className="w-4 h-4 rounded-full shadow-sm" 
+                            style={{ backgroundColor: item.color }}
+                          />
+                          <div className="flex-1">
                             <span className="text-sm font-medium">{item.name}</span>
                           </div>
-                          <span className="text-sm text-muted-foreground font-semibold">
+                          <span className="text-sm font-bold tabular-nums">
                             {currencySymbol}{item.value.toLocaleString()}
                           </span>
                         </div>
@@ -722,7 +926,15 @@ export default function Dashboard() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-center text-muted-foreground py-12">No payment method data available</p>
+                  <div className="flex flex-col items-center justify-center py-16 text-center">
+                    <Wallet className="w-12 h-12 text-muted-foreground/50 mb-4" />
+                    <p className="text-muted-foreground">No expense data available yet</p>
+                    <Link href="/expenses/new">
+                      <Button variant="outline" className="mt-4">
+                        Record your first expense
+                      </Button>
+                    </Link>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -730,54 +942,69 @@ export default function Dashboard() {
         </Tabs>
       </div>
 
-      {/* Client Analytics - Enhanced with Visualizations */}
       {clientAnalytics && (
         <div className="space-y-6">
-          <h2 className="text-2xl font-semibold">Client Insights</h2>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10">
+              <Users className="w-4 h-4 text-primary" />
+            </div>
+            <h2 className="text-xl font-semibold">Client Insights</h2>
+          </div>
           
-          {/* Tier 1: KPI Cards with Sparklines */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <KPICard
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+            <EnhancedKPICard
               title="Total Clients"
-              value={clientAnalytics.summary.totalClients.toString()}
+              value={clientAnalytics.summary.totalClients}
               icon={Users}
+              iconColor="text-violet-600 dark:text-violet-400"
+              iconBgColor="bg-violet-100 dark:bg-violet-900/30"
               trend={clientAnalytics.comparison ? {
-                value: `${clientAnalytics.comparison.activeClients.change > 0 ? '+' : ''}${clientAnalytics.comparison.activeClients.change}%`,
-                positive: clientAnalytics.comparison.activeClients.change >= 0
-              } : { value: `${clientAnalytics.summary.activeClients} active`, positive: true }}
+                value: clientAnalytics.comparison.activeClients.change,
+                label: "growth"
+              } : undefined}
               sparklineData={clientAnalytics.trends?.clientGrowth.map(d => d.clients)}
+              delay={0}
             />
-            <KPICard
-              title="Total Revenue"
-              value={`${currencySymbol}${clientAnalytics.summary.totalRevenue.toLocaleString()}`}
+            <EnhancedKPICard
+              title="Client Revenue"
+              value={clientAnalytics.summary.totalRevenue}
+              prefix={currencySymbol}
               icon={DollarSign}
+              iconColor="text-emerald-600 dark:text-emerald-400"
+              iconBgColor="bg-emerald-100 dark:bg-emerald-900/30"
               trend={clientAnalytics.comparison ? {
-                value: `${clientAnalytics.comparison.revenue.change > 0 ? '+' : ''}${clientAnalytics.comparison.revenue.change}%`,
-                positive: clientAnalytics.comparison.revenue.change >= 0
+                value: clientAnalytics.comparison.revenue.change,
+                label: "vs last month"
               } : undefined}
               sparklineData={clientAnalytics.trends?.revenue.map(d => d.revenue)}
+              delay={100}
             />
-            <KPICard
+            <EnhancedKPICard
               title="Avg Payment Time"
-              value={`${clientAnalytics.summary.averagePaymentTime} days`}
+              value={clientAnalytics.summary.averagePaymentTime}
+              suffix=" days"
               icon={Clock}
+              iconColor="text-amber-600 dark:text-amber-400"
+              iconBgColor="bg-amber-100 dark:bg-amber-900/30"
               sparklineData={clientAnalytics.trends?.revenue.map(d => d.averagePaymentTime)}
+              delay={200}
             />
-            <KPICard
+            <EnhancedKPICard
               title="Active Clients"
-              value={clientAnalytics.summary.activeClients.toString()}
+              value={clientAnalytics.summary.activeClients}
               icon={TrendingUp}
+              iconColor="text-blue-600 dark:text-blue-400"
+              iconBgColor="bg-blue-100 dark:bg-blue-900/30"
               trend={{ 
-                value: `${((clientAnalytics.summary.activeClients / clientAnalytics.summary.totalClients) * 100).toFixed(0)}% of total`, 
-                positive: true 
+                value: (clientAnalytics.summary.activeClients / clientAnalytics.summary.totalClients) * 100, 
+                label: "of total" 
               }}
               sparklineData={clientAnalytics.trends?.revenue.map(d => d.activeClients)}
+              delay={300}
             />
           </div>
 
-          {/* Tier 2: Insight Grid with Visualizations */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Revenue vs Payment Trends Combo Chart */}
             {clientAnalytics.trends && (
               <RevenuePaymentCombo 
                 data={clientAnalytics.trends.revenue}
@@ -785,7 +1012,6 @@ export default function Dashboard() {
               />
             )}
 
-            {/* Client Tier Segmentation */}
             {clientAnalytics.segmentation && (
               <ClientTierStackedBar 
                 data={clientAnalytics.segmentation.tiers}
@@ -793,14 +1019,12 @@ export default function Dashboard() {
               />
             )}
 
-            {/* Payment Reliability Donut */}
             {clientAnalytics.paymentReliability && (
               <PaymentReliabilityDonut 
                 data={clientAnalytics.paymentReliability}
               />
             )}
 
-            {/* Top Clients Leaderboard with Sparklines */}
             <TopClientsLeaderboard 
               clients={clientAnalytics.topClients}
               currencySymbol={currencySymbol}
@@ -812,44 +1036,54 @@ export default function Dashboard() {
       {visibleSections > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {preferences.recentSections.recentInvoices && (
-            <Card>
+            <Card className="hover-lift">
               <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <CardTitle>Recent Invoices</CardTitle>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/30">
+                    <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  </div>
+                  <CardTitle className="text-lg">Recent Invoices</CardTitle>
+                </div>
                 <Link href="/invoices">
                   <Button variant="ghost" size="sm" data-testid="link-view-all-invoices">
-                    View All
+                    View All <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
                 </Link>
               </CardHeader>
               <CardContent>
                 {recentInvoices.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-8">No invoices yet</p>
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <FileText className="w-10 h-10 text-muted-foreground/50 mb-3" />
+                    <p className="text-muted-foreground">No invoices yet</p>
+                  </div>
                 ) : (
-                  <div className="space-y-3">
-                    {recentInvoices.map((invoice) => (
+                  <div className="space-y-2">
+                    {recentInvoices.map((invoice, index) => (
                       <Link key={invoice.id} href={`/invoices/${invoice.id}`}>
-                        <div className="flex items-center justify-between gap-3 py-3 border-b last:border-0 hover-elevate cursor-pointer">
-                          <div>
-                            <p className="font-medium">{invoice.invoiceNumber}</p>
+                        <div 
+                          className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-card hover:bg-muted/50 cursor-pointer transition-all duration-200 animate-stagger"
+                          style={{ animationDelay: `${index * 50}ms` }}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{invoice.invoiceNumber}</p>
                             <p className="text-sm text-muted-foreground">
                               {new Date(invoice.invoiceDate).toLocaleDateString()}
                             </p>
                           </div>
-                          <div className="flex items-center gap-4">
-                            <p className="font-semibold">{currencySymbol}{parseFloat(invoice.total).toLocaleString()}</p>
-                            <span
-                              className={`px-3 py-1 rounded-full text-xs font-medium ${
-                                invoice.status === "paid"
-                                  ? "bg-invoice-paid/10 text-invoice-paid"
-                                  : invoice.status === "sent"
-                                  ? "bg-invoice-sent/10 text-invoice-sent"
-                                  : invoice.status === "overdue"
-                                  ? "bg-invoice-overdue/10 text-invoice-overdue"
-                                  : "bg-muted text-muted-foreground"
-                              }`}
+                          <div className="flex items-center gap-3">
+                            <p className="font-semibold tabular-nums">{currencySymbol}{parseFloat(invoice.total).toLocaleString()}</p>
+                            <Badge 
+                              variant={
+                                invoice.status === "paid" ? "default" :
+                                invoice.status === "overdue" ? "destructive" :
+                                "secondary"
+                              }
+                              className={
+                                invoice.status === "paid" ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" : ""
+                              }
                             >
                               {invoice.status}
-                            </span>
+                            </Badge>
                           </div>
                         </div>
                       </Link>
@@ -861,25 +1095,36 @@ export default function Dashboard() {
           )}
 
           {preferences.recentSections.activeDeliveries && (
-            <Card>
+            <Card className="hover-lift">
               <CardHeader className="flex flex-row items-center justify-between gap-2">
-                <CardTitle>Active Deliveries</CardTitle>
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/30">
+                    <Truck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  </div>
+                  <CardTitle className="text-lg">Active Deliveries</CardTitle>
+                </div>
                 <Link href="/delivery-notes">
                   <Button variant="ghost" size="sm" data-testid="link-view-all-deliveries">
-                    View All
+                    View All <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
                 </Link>
               </CardHeader>
               <CardContent>
                 {recentDeliveries.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-8">No active deliveries</p>
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <Truck className="w-10 h-10 text-muted-foreground/50 mb-3" />
+                    <p className="text-muted-foreground">No active deliveries</p>
+                  </div>
                 ) : (
-                  <div className="space-y-3">
-                    {recentDeliveries.map((delivery) => (
+                  <div className="space-y-2">
+                    {recentDeliveries.map((delivery, index) => (
                       <Link key={delivery.id} href={`/delivery-notes/${delivery.id}`}>
-                        <div className="flex items-center justify-between gap-3 py-3 border-b last:border-0 hover-elevate cursor-pointer">
-                          <div>
-                            <p className="font-medium">{delivery.deliveryNoteNumber}</p>
+                        <div 
+                          className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-card hover:bg-muted/50 cursor-pointer transition-all duration-200 animate-stagger"
+                          style={{ animationDelay: `${index * 50}ms` }}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{delivery.deliveryNoteNumber}</p>
                             <p className="text-sm text-muted-foreground">
                               {new Date(delivery.deliveryDate).toLocaleDateString()}
                             </p>
