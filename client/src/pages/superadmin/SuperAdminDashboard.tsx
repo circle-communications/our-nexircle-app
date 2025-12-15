@@ -13,6 +13,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { superAdminFetch } from "@/hooks/use-super-admin-auth";
 
+const PLATFORM_CURRENCY_SYMBOL = "$";
+
 interface TenantStats {
   total: number;
   active: number;
@@ -65,8 +67,8 @@ export default function SuperAdminDashboard() {
     },
     {
       title: "Monthly Revenue (MRR)",
-      value: `$${safeParseNumber(stats?.mrr).toLocaleString()}`,
-      description: `Total: $${safeParseNumber(stats?.totalRevenue).toLocaleString()}`,
+      value: `${PLATFORM_CURRENCY_SYMBOL}${safeParseNumber(stats?.mrr).toLocaleString()}`,
+      description: `Total: ${PLATFORM_CURRENCY_SYMBOL}${safeParseNumber(stats?.totalRevenue).toLocaleString()}`,
       icon: DollarSign,
       color: "text-emerald-600 dark:text-emerald-400",
     },
@@ -195,7 +197,7 @@ export default function SuperAdminDashboard() {
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Net Growth</span>
               <Badge 
-                variant={(stats?.newThisMonth || 0) - (stats?.churnThisMonth || 0) > 0 ? "success" : "secondary"}
+                variant={(stats?.newThisMonth || 0) - (stats?.churnThisMonth || 0) > 0 ? "default" : "secondary"}
                 data-testid="badge-net-growth"
               >
                 {(stats?.newThisMonth || 0) - (stats?.churnThisMonth || 0)}
@@ -213,19 +215,19 @@ export default function SuperAdminDashboard() {
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Monthly Recurring Revenue</span>
               <span className="font-bold" data-testid="text-mrr">
-                ${safeParseNumber(stats?.mrr).toLocaleString()}
+                {PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(stats?.mrr).toLocaleString()}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Total Revenue</span>
               <span className="font-bold" data-testid="text-total-revenue">
-                ${safeParseNumber(stats?.totalRevenue).toLocaleString()}
+                {PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(stats?.totalRevenue).toLocaleString()}
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground">Avg Revenue per Tenant</span>
               <span className="font-bold" data-testid="text-avg-revenue">
-                ${(safeParseNumber(stats?.totalRevenue) / (stats?.total || 1)).toFixed(2)}
+                {PLATFORM_CURRENCY_SYMBOL}{(safeParseNumber(stats?.totalRevenue) / (stats?.total || 1)).toFixed(2)}
               </span>
             </div>
           </CardContent>

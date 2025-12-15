@@ -74,6 +74,8 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
+const PLATFORM_CURRENCY_SYMBOL = "$";
+
 interface Tenant {
   id: string;
   name: string;
@@ -346,7 +348,7 @@ export default function TenantsManagement() {
                                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                                   <div>
                                     <p className="text-muted-foreground">Revenue</p>
-                                    <p className="font-medium">${safeParseNumber(tenant.totalRevenue).toLocaleString()}</p>
+                                    <p className="font-medium">{PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(tenant.totalRevenue).toLocaleString()}</p>
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -398,7 +400,7 @@ export default function TenantsManagement() {
                       <TableCell>{getTierBadge(tenant.subscriptionTier)}</TableCell>
                       <TableCell data-testid={`text-users-${tenant.id}`}>{tenant.totalUsers || 0}</TableCell>
                       <TableCell data-testid={`text-revenue-${tenant.id}`}>
-                        ${safeParseNumber(tenant.totalRevenue).toLocaleString()}
+                        {PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(tenant.totalRevenue).toLocaleString()}
                       </TableCell>
                       <TableCell>
                         {formatDistanceToNow(new Date(tenant.createdAt), { addSuffix: true })}
@@ -555,7 +557,7 @@ export default function TenantsManagement() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Total Revenue</span>
                     <span className="font-medium">
-                      ${safeParseNumber(selectedTenant.tenant.totalRevenue).toLocaleString()}
+                      {PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(selectedTenant.tenant.totalRevenue).toLocaleString()}
                     </span>
                   </div>
                 </div>
@@ -613,7 +615,7 @@ export default function TenantsManagement() {
                       <div>
                         <Label className="text-muted-foreground">Expected Revenue</Label>
                         <div className="font-medium mt-1">
-                          ${safeParseNumber(tenantDetails.enquiry.expectedRevenue).toLocaleString()}
+                          {PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(tenantDetails.enquiry.expectedRevenue).toLocaleString()}
                         </div>
                       </div>
                     )}

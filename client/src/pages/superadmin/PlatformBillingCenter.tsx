@@ -44,6 +44,8 @@ import {
   Calendar
 } from "lucide-react";
 
+const PLATFORM_CURRENCY_SYMBOL = "$";
+
 // Helper function to safely parse numeric values
 function safeParseNumber(value: string | number | undefined | null): number {
   if (value === null || value === undefined) return 0;
@@ -224,14 +226,14 @@ export default function PlatformBillingCenter() {
   const statCards = [
     {
       title: "Total Revenue",
-      value: `$${safeParseNumber(stats?.totalRevenue).toLocaleString()}`,
+      value: `${PLATFORM_CURRENCY_SYMBOL}${safeParseNumber(stats?.totalRevenue).toLocaleString()}`,
       description: "All-time platform revenue",
       icon: DollarSign,
       color: "text-green-600 dark:text-green-400",
     },
     {
       title: "Pending Revenue",
-      value: `$${safeParseNumber(stats?.pendingRevenue).toLocaleString()}`,
+      value: `${PLATFORM_CURRENCY_SYMBOL}${safeParseNumber(stats?.pendingRevenue).toLocaleString()}`,
       description: "Awaiting payment",
       icon: Clock,
       color: "text-orange-600 dark:text-orange-400",
@@ -352,7 +354,7 @@ export default function PlatformBillingCenter() {
                         {invoice.tenantName}
                       </TableCell>
                       <TableCell className="font-semibold" data-testid={`text-amount-${invoice.id}`}>
-                        ${safeParseNumber(invoice.amount).toLocaleString()}
+                        {PLATFORM_CURRENCY_SYMBOL}{safeParseNumber(invoice.amount).toLocaleString()}
                       </TableCell>
                       <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                       <TableCell>
