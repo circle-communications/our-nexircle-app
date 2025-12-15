@@ -99,7 +99,7 @@ export default function AppSidebar() {
               </SidebarMenuItem>
 
               {/* Sales - Collapsible */}
-              <Collapsible open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={salesOpen} onOpenChange={setSalesOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
@@ -162,7 +162,7 @@ export default function AppSidebar() {
               </SidebarMenuItem>
 
               {/* Products & Services - Collapsible */}
-              <Collapsible open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={productsOpen} onOpenChange={setProductsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
@@ -199,7 +199,7 @@ export default function AppSidebar() {
               </Collapsible>
 
               {/* Payments & Expenses - Collapsible */}
-              <Collapsible open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={paymentsOpen} onOpenChange={setPaymentsOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
@@ -244,7 +244,7 @@ export default function AppSidebar() {
               </Collapsible>
 
               {/* Delivery & Time - Collapsible */}
-              <Collapsible open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
+              <Collapsible defaultOpen={false} open={deliveryOpen} onOpenChange={setDeliveryOpen} className="group/collapsible">
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton 
