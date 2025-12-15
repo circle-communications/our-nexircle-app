@@ -248,7 +248,7 @@ export default function Dashboard() {
       </div>
 
       {visibleWidgets > 0 && (
-        <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {preferences.widgets.revenue && (
             <EnhancedKPICard
               title="Total Revenue"
@@ -951,7 +951,7 @@ export default function Dashboard() {
             <h2 className="text-xl font-semibold">Client Insights</h2>
           </div>
           
-          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <EnhancedKPICard
               title="Total Clients"
               value={clientAnalytics.summary.totalClients}
