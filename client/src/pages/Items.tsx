@@ -113,7 +113,7 @@ export default function Items() {
       key: "unitCost",
       label: "Unit Price",
       sortable: true,
-      render: (value) => `$${parseFloat(value).toLocaleString()}`,
+      render: (value) => `${currencySymbol}${parseFloat(value).toLocaleString()}`,
     },
     {
       key: "taxRate",

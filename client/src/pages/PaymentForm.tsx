@@ -16,6 +16,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { getCurrencySymbol } from "@/lib/currency";
 import type { InsertPayment, Invoice } from "@shared/schema";
 
 export default function PaymentForm() {
@@ -37,6 +38,12 @@ export default function PaymentForm() {
   const { data: invoices = [] } = useQuery<Invoice[]>({
     queryKey: ["/api/invoices"],
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const { data: existingPayment } = useQuery<any>({
     queryKey: ["/api/payments", paymentId],
@@ -137,7 +144,7 @@ export default function PaymentForm() {
                       <SelectContent>
                         {unpaidInvoices.map((invoice) => (
                           <SelectItem key={invoice.id} value={invoice.id}>
-                            {invoice.invoiceNumber} - ${parseFloat(invoice.amountDue || "0").toFixed(2)} due
+                            {invoice.invoiceNumber} - {currencySymbol}{parseFloat(invoice.amountDue || "0").toFixed(2)} due
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -232,15 +239,15 @@ export default function PaymentForm() {
                 <CardContent className="space-y-3">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Invoice Total</span>
-                    <span className="font-medium">${parseFloat(selectedInvoice.total).toFixed(2)}</span>
+                    <span className="font-medium">{currencySymbol}{parseFloat(selectedInvoice.total).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Paid</span>
-                    <span className="font-medium">${parseFloat(selectedInvoice.amountPaid || "0").toFixed(2)}</span>
+                    <span className="font-medium">{currencySymbol}{parseFloat(selectedInvoice.amountPaid || "0").toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between pt-3 border-t">
                     <span className="font-semibold">Amount Due</span>
-                    <span className="font-semibold text-lg">${parseFloat(selectedInvoice.amountDue || "0").toFixed(2)}</span>
+                    <span className="font-semibold text-lg">{currencySymbol}{parseFloat(selectedInvoice.amountDue || "0").toFixed(2)}</span>
                   </div>
                 </CardContent>
               </Card>

@@ -149,7 +149,7 @@ export default function Payments() {
       key: "amount",
       label: "Amount",
       sortable: true,
-      render: (value) => `$${parseFloat(value).toLocaleString()}`,
+      render: (value) => `${currencySymbol}${parseFloat(value).toLocaleString()}`,
     },
     {
       key: "paymentMethod",

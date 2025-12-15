@@ -665,7 +665,7 @@ export default function RecurringInvoiceForm() {
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Subtotal</span>
-                    <span data-testid="text-subtotal">${subtotal.toFixed(2)}</span>
+                    <span data-testid="text-subtotal">{currencySymbol}{subtotal.toFixed(2)}</span>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="discount">Discount (%)</Label>
@@ -681,7 +681,7 @@ export default function RecurringInvoiceForm() {
                     />
                     <div className="flex justify-between text-sm text-muted-foreground">
                       <span>Discount Amount</span>
-                      <span data-testid="text-discount-amount">-${discountAmount.toFixed(2)}</span>
+                      <span data-testid="text-discount-amount">-{currencySymbol}{discountAmount.toFixed(2)}</span>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -709,11 +709,11 @@ export default function RecurringInvoiceForm() {
                   </div>
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">Tax</span>
-                    <span data-testid="text-tax-amount">${taxAmount.toFixed(2)}</span>
+                    <span data-testid="text-tax-amount">{currencySymbol}{taxAmount.toFixed(2)}</span>
                   </div>
                   <div className="border-t pt-2 flex justify-between font-semibold">
                     <span>Total</span>
-                    <span data-testid="text-total">${total.toFixed(2)}</span>
+                    <span data-testid="text-total">{currencySymbol}{total.toFixed(2)}</span>
                   </div>
                 </div>
               </CardContent>

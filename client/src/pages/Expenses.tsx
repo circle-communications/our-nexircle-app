@@ -158,7 +158,7 @@ export default function Expenses() {
       key: "amount",
       label: "Amount",
       sortable: true,
-      render: (value) => `$${parseFloat(value).toLocaleString()}`,
+      render: (value) => `${currencySymbol}${parseFloat(value).toLocaleString()}`,
     },
     {
       key: "description",

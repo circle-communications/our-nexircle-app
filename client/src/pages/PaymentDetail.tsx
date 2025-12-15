@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface Payment {
   id: string;
@@ -42,6 +43,12 @@ export default function PaymentDetail() {
   const { data, isLoading } = useQuery<PaymentWithRelations>({
     queryKey: ["/api/payments", params.id],
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const handleDownloadPDF = async () => {
     try {
@@ -150,7 +157,7 @@ export default function PaymentDetail() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <p className="text-sm text-muted-foreground">Amount</p>
-                <p className="text-2xl font-bold text-green-600">${parseFloat(payment.amount).toLocaleString()}</p>
+                <p className="text-2xl font-bold text-green-600">{currencySymbol}{parseFloat(payment.amount).toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Payment Date</p>
@@ -188,7 +195,7 @@ export default function PaymentDetail() {
                     {invoice.invoiceNumber}
                   </span>
                 </Link>
-                <p className="text-sm text-muted-foreground">Total: ${parseFloat(invoice.total).toLocaleString()}</p>
+                <p className="text-sm text-muted-foreground">Total: {currencySymbol}{parseFloat(invoice.total).toLocaleString()}</p>
               </div>
             )}
           </CardContent>

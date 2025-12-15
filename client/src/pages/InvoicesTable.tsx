@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import StatusBadge from "@/components/StatusBadge";
 import { AdvancedDataTable, ColumnDef } from "@/components/AdvancedDataTable";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface InvoiceRow {
   id: string;
@@ -61,6 +62,12 @@ export default function InvoicesTable() {
     },
   });
 
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
+
   const columns: ColumnDef<InvoiceRow>[] = [
     {
       key: "invoiceNumber",
@@ -101,7 +108,7 @@ export default function InvoicesTable() {
       align: "right",
       render: (value) => (
         <span className="font-semibold">
-          ${parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },

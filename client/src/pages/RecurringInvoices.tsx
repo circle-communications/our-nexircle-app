@@ -193,7 +193,7 @@ export default function RecurringInvoices() {
       align: "right",
       render: (value) => (
         <span className="text-muted-foreground">
-          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },
@@ -204,7 +204,7 @@ export default function RecurringInvoices() {
       align: "right",
       render: (value) => (
         <span className="text-muted-foreground">
-          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },
@@ -215,7 +215,7 @@ export default function RecurringInvoices() {
       align: "right",
       render: (value) => (
         <span className="font-semibold">
-          ${parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {currencySymbol}{parseFloat(value || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </span>
       ),
     },

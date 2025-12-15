@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
+import { getCurrencySymbol } from "@/lib/currency";
 
 interface Expense {
   id: string;
@@ -30,6 +31,12 @@ export default function ExpenseDetail() {
   const { data: expense, isLoading } = useQuery<Expense>({
     queryKey: ["/api/expenses", params.id],
   });
+
+  const { data: companySettings } = useQuery({
+    queryKey: ["/api/company-settings"],
+  });
+
+  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const handleDownloadPDF = async () => {
     try {
@@ -134,15 +141,15 @@ export default function ExpenseDetail() {
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <p className="text-sm text-muted-foreground">Amount</p>
-                <p className="text-2xl font-bold">${parseFloat(expense.amount).toLocaleString()}</p>
+                <p className="text-2xl font-bold">{currencySymbol}{parseFloat(expense.amount).toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Tax Amount</p>
-                <p className="font-medium">${parseFloat(expense.taxAmount).toLocaleString()}</p>
+                <p className="font-medium">{currencySymbol}{parseFloat(expense.taxAmount).toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Total</p>
-                <p className="font-medium">${parseFloat(expense.total).toLocaleString()}</p>
+                <p className="font-medium">{currencySymbol}{parseFloat(expense.total).toLocaleString()}</p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Date</p>
