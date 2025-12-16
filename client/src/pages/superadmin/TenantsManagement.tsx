@@ -147,9 +147,7 @@ export default function TenantsManagement() {
   const [deletingTenant, setDeletingTenant] = useState<string | null>(null);
   const [changingPlanTenant, setChangingPlanTenant] = useState<Tenant | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
-  const [prorationMode, setProrationMode] = useState<"immediate" | "next_billing_cycle" | "custom_date">("immediate");
-  const [effectiveDate, setEffectiveDate] = useState<string>("");
-  const [planChangeNotes, setPlanChangeNotes] = useState<string>("");
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
 
   const { data: tenants = [], isLoading, refetch } = useQuery<Tenant[]>({
     queryKey: ["/api/superadmin/tenants"],
@@ -167,32 +165,24 @@ export default function TenantsManagement() {
   });
 
   const changePlanMutation = useMutation({
-    mutationFn: async ({ id, planId, prorationMode, effectiveDate, notes }: {
+    mutationFn: async ({ id, planId, billingCycle }: {
       id: string;
       planId: string;
-      prorationMode: "immediate" | "next_billing_cycle" | "custom_date";
-      effectiveDate?: string;
-      notes?: string;
+      billingCycle: "monthly" | "annual";
     }) => {
       return apiRequest("PUT", `/api/superadmin/tenants/${id}/plan`, {
         planId,
-        prorationMode,
-        effectiveDate,
-        notes,
+        billingCycle,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
       setChangingPlanTenant(null);
       setSelectedPlanId("");
-      setProrationMode("immediate");
-      setEffectiveDate("");
-      setPlanChangeNotes("");
+      setBillingCycle("monthly");
       toast({
         title: "Plan updated",
-        description: prorationMode === "immediate" 
-          ? "The tenant's plan has been changed successfully."
-          : "The plan change has been scheduled.",
+        description: "The tenant's subscription plan has been updated successfully.",
       });
     },
     onError: () => {
@@ -771,9 +761,7 @@ export default function TenantsManagement() {
       <Dialog open={!!changingPlanTenant} onOpenChange={() => {
         setChangingPlanTenant(null);
         setSelectedPlanId("");
-        setProrationMode("immediate");
-        setEffectiveDate("");
-        setPlanChangeNotes("");
+        setBillingCycle("monthly");
       }}>
         <DialogContent className="max-w-2xl" data-testid="dialog-change-plan">
           <DialogHeader>
@@ -838,55 +826,25 @@ export default function TenantsManagement() {
             <Separator />
 
             <div className="space-y-3">
-              <Label>When should the change take effect?</Label>
+              <Label>Billing Cycle</Label>
               <RadioGroup 
-                value={prorationMode} 
-                onValueChange={(v) => setProrationMode(v as typeof prorationMode)}
-                className="space-y-2"
+                value={billingCycle} 
+                onValueChange={(v) => setBillingCycle(v as "monthly" | "annual")}
+                className="flex gap-4"
               >
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="immediate" id="immediate" />
-                  <Label htmlFor="immediate" className="font-normal cursor-pointer">
-                    Immediately (pro-rate current billing cycle)
+                  <RadioGroupItem value="monthly" id="monthly" data-testid="radio-monthly" />
+                  <Label htmlFor="monthly" className="font-normal cursor-pointer">
+                    Monthly
                   </Label>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="next_billing_cycle" id="next_billing_cycle" />
-                  <Label htmlFor="next_billing_cycle" className="font-normal cursor-pointer">
-                    Start of next billing cycle
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="custom_date" id="custom_date" />
-                  <Label htmlFor="custom_date" className="font-normal cursor-pointer">
-                    Custom date
+                  <RadioGroupItem value="annual" id="annual" data-testid="radio-annual" />
+                  <Label htmlFor="annual" className="font-normal cursor-pointer">
+                    Annual (save up to 20%)
                   </Label>
                 </div>
               </RadioGroup>
-              
-              {prorationMode === "custom_date" && (
-                <div className="ml-6">
-                  <Input
-                    type="date"
-                    value={effectiveDate}
-                    onChange={(e) => setEffectiveDate(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
-                    data-testid="input-effective-date"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="plan-notes">Notes (optional)</Label>
-              <Textarea
-                id="plan-notes"
-                placeholder="Add any notes about this plan change..."
-                value={planChangeNotes}
-                onChange={(e) => setPlanChangeNotes(e.target.value)}
-                rows={2}
-                data-testid="textarea-plan-notes"
-              />
             </div>
           </div>
 
@@ -896,9 +854,7 @@ export default function TenantsManagement() {
               onClick={() => {
                 setChangingPlanTenant(null);
                 setSelectedPlanId("");
-                setProrationMode("immediate");
-                setEffectiveDate("");
-                setPlanChangeNotes("");
+                setBillingCycle("monthly");
               }}
               data-testid="button-cancel-change-plan"
             >
@@ -910,13 +866,11 @@ export default function TenantsManagement() {
                   changePlanMutation.mutate({
                     id: changingPlanTenant.id,
                     planId: selectedPlanId,
-                    prorationMode,
-                    effectiveDate: prorationMode === "custom_date" ? effectiveDate : undefined,
-                    notes: planChangeNotes || undefined,
+                    billingCycle,
                   });
                 }
               }}
-              disabled={!selectedPlanId || changePlanMutation.isPending || (prorationMode === "custom_date" && !effectiveDate)}
+              disabled={!selectedPlanId || changePlanMutation.isPending}
               data-testid="button-confirm-change-plan"
             >
               {changePlanMutation.isPending ? "Updating..." : "Update Plan"}

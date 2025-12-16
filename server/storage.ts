@@ -459,18 +459,8 @@ export interface IStorage {
   suspendTenant(tenantId: string, reason?: string): Promise<Tenant | undefined>;
   activateTenant(tenantId: string): Promise<Tenant | undefined>;
   upgradeTenantPlan(tenantId: string, planId: string, options?: {
-    effectiveDate?: Date;
-    prorationMode?: 'immediate' | 'next_billing_cycle' | 'custom_date';
-    notes?: string;
+    billingCycle?: 'monthly' | 'annual';
   }): Promise<Tenant | undefined>;
-  getScheduledPlanChanges(): Promise<Array<{
-    tenantId: string;
-    tenantName: string;
-    currentPlanId: string | null;
-    newPlanId: string;
-    effectiveDate: Date;
-    scheduledAt: Date;
-  }>>;
   getTenantUsageStats(tenantId: string): Promise<{
     userCount: number;
     clientCount: number;
@@ -4467,90 +4457,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upgradeTenantPlan(tenantId: string, planId: string, options?: {
-    effectiveDate?: Date;
-    prorationMode?: 'immediate' | 'next_billing_cycle' | 'custom_date';
-    notes?: string;
+    billingCycle?: 'monthly' | 'annual';
   }): Promise<Tenant | undefined> {
     const now = new Date();
-    const effectiveDate = options?.effectiveDate || now;
-    const isImmediate = !options?.prorationMode || options.prorationMode === 'immediate' || effectiveDate <= now;
+    const billingCycle = options?.billingCycle || 'monthly';
     
-    if (isImmediate) {
-      const plan = await this.getSubscriptionPlan(planId);
-      const result = await db.update(schema.tenants)
-        .set({
-          subscriptionPlanId: planId,
-          status: 'active',
-          maxUsers: plan?.limits?.maxUsers || 5,
-          maxClients: plan?.limits?.maxClients || 100,
-          maxInvoicesPerMonth: plan?.limits?.maxInvoices || 50,
-          storageLimit: plan?.limits?.maxStorage ? plan.limits.maxStorage * 1024 : 1000,
-          metadata: options?.notes ? JSON.stringify({ 
-            planChangeNotes: options.notes,
-            planChangedAt: now.toISOString(),
-            previousPlanId: null
-          }) : undefined,
-          updatedAt: now,
-        })
-        .where(eq(schema.tenants.id, tenantId))
-        .returning();
-      return result[0];
-    } else {
-      const result = await db.update(schema.tenants)
-        .set({
-          metadata: JSON.stringify({
-            scheduledPlanChange: {
-              newPlanId: planId,
-              effectiveDate: effectiveDate.toISOString(),
-              scheduledAt: now.toISOString(),
-              prorationMode: options?.prorationMode,
-              notes: options?.notes,
-            }
-          }),
-          updatedAt: now,
-        })
-        .where(eq(schema.tenants.id, tenantId))
-        .returning();
-      return result[0];
-    }
-  }
-
-  async getScheduledPlanChanges(): Promise<Array<{
-    tenantId: string;
-    tenantName: string;
-    currentPlanId: string | null;
-    newPlanId: string;
-    effectiveDate: Date;
-    scheduledAt: Date;
-  }>> {
-    const tenants = await db.select().from(schema.tenants);
-    const scheduled: Array<{
-      tenantId: string;
-      tenantName: string;
-      currentPlanId: string | null;
-      newPlanId: string;
-      effectiveDate: Date;
-      scheduledAt: Date;
-    }> = [];
-    
-    for (const tenant of tenants) {
-      if (tenant.metadata) {
-        try {
-          const meta = JSON.parse(tenant.metadata);
-          if (meta.scheduledPlanChange) {
-            scheduled.push({
-              tenantId: tenant.id,
-              tenantName: tenant.name,
-              currentPlanId: tenant.subscriptionPlanId,
-              newPlanId: meta.scheduledPlanChange.newPlanId,
-              effectiveDate: new Date(meta.scheduledPlanChange.effectiveDate),
-              scheduledAt: new Date(meta.scheduledPlanChange.scheduledAt),
-            });
-          }
-        } catch (e) {}
-      }
-    }
-    return scheduled;
+    const plan = await this.getSubscriptionPlan(planId);
+    const result = await db.update(schema.tenants)
+      .set({
+        subscriptionPlanId: planId,
+        status: 'active',
+        maxUsers: plan?.limits?.maxUsers || 5,
+        maxClients: plan?.limits?.maxClients || 100,
+        maxInvoicesPerMonth: plan?.limits?.maxInvoices || 50,
+        storageLimit: plan?.limits?.maxStorage ? plan.limits.maxStorage * 1024 : 1000,
+        metadata: JSON.stringify({ 
+          billingCycle,
+          planChangedAt: now.toISOString(),
+        }),
+        updatedAt: now,
+      })
+      .where(eq(schema.tenants.id, tenantId))
+      .returning();
+    return result[0];
   }
 
   async getTenantUsageStats(tenantId: string): Promise<{
