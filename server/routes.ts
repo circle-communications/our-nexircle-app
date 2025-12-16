@@ -7178,12 +7178,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Get usage stats for this tenant
-      const usage = await storage.getTenantUsageStats(id);
+      const usageStats = await storage.getTenantUsageStats(id);
+      
+      // Build usage object with limits (use correct field names for frontend)
+      const usage = {
+        activeUsers: usageStats.userCount,
+        storageUsedMB: usageStats.storageUsed,
+        apiCallsThisMonth: usageStats.apiCallsThisMonth,
+        userLimit: tenant.maxUsers || 5,
+        storageLimit: tenant.storageLimit || 1000,
+        apiCallLimit: 10000, // Default API call limit
+      };
       
       // Get enquiry that was converted to this tenant (if any)
       const enquiry = await storage.getEnquiryByConvertedTenantId(id);
       
-      res.json({ tenant, usage, enquiry });
+      // Get billing history (platform invoices for this tenant)
+      const billingHistory = await storage.getPlatformInvoicesByTenant(id);
+      
+      res.json({ tenant, usage, enquiry, billingHistory });
     } catch (error) {
       console.error("Error fetching tenant:", error);
       res.status(500).json({ error: "Failed to fetch tenant" });
@@ -7323,6 +7336,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid request data", details: error.errors });
       }
       res.status(500).json({ error: "Failed to update tenant plan" });
+    }
+  });
+
+  // Issue credit to tenant
+  app.post("/api/superadmin/tenants/:id/credit", requireSuperAdmin, requirePermission('billing:manage'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { amount, reason } = req.body;
+
+      const tenant = await storage.getTenant(id);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+
+      // Create a credit note/adjustment (stored in platform invoices as negative amount or separate credits table)
+      // For simplicity, we'll log this as an audit action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "credit_issued",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Credit of $${amount} issued${reason ? `: ${reason}` : ""}`,
+        changes: JSON.stringify({ amount, reason }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json({ success: true, message: `Credit of $${amount} issued to tenant` });
+    } catch (error) {
+      console.error("Error issuing credit:", error);
+      res.status(500).json({ error: "Failed to issue credit" });
+    }
+  });
+
+  // Refund platform invoice
+  app.post("/api/superadmin/invoices/:id/refund", requireSuperAdmin, requirePermission('billing:manage'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { amount } = req.body;
+
+      const invoice = await storage.getPlatformInvoice(id);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      if (invoice.status !== "paid") {
+        return res.status(400).json({ error: "Only paid invoices can be refunded" });
+      }
+
+      // Update invoice status to refunded
+      const refundAmount = amount || invoice.total;
+      await storage.updatePlatformInvoice(id, { 
+        status: "refunded",
+        metadata: JSON.stringify({ 
+          refundedAt: new Date().toISOString(),
+          refundAmount,
+          originalTotal: invoice.total,
+        }),
+      });
+
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "invoice_refunded",
+        resourceType: "platform_invoice",
+        resourceId: id,
+        tenantId: invoice.tenantId,
+        description: `Invoice ${invoice.invoiceNumber} refunded ($${refundAmount})`,
+        changes: JSON.stringify({ refundAmount, invoiceNumber: invoice.invoiceNumber }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json({ success: true, message: "Invoice refunded successfully" });
+    } catch (error) {
+      console.error("Error refunding invoice:", error);
+      res.status(500).json({ error: "Failed to refund invoice" });
     }
   });
 

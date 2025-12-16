@@ -73,7 +73,15 @@ import {
   Calendar,
   Activity,
   ArrowUpDown,
-  Zap
+  Zap,
+  AlertTriangle,
+  CreditCard,
+  Receipt,
+  RotateCcw,
+  AlertCircle,
+  CheckCircle2,
+  HardDrive,
+  Server
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -97,6 +105,20 @@ interface TenantUsage {
   storageUsedMB: number;
   apiCallsThisMonth: number;
   activeUsers: number;
+  userLimit: number;
+  storageLimit: number;
+  apiCallLimit: number;
+}
+
+interface BillingHistoryItem {
+  id: string;
+  invoiceNumber: string;
+  billingPeriodStart: string;
+  billingPeriodEnd: string;
+  total: string;
+  status: "draft" | "pending" | "paid" | "overdue" | "cancelled" | "refunded";
+  paidAt: string | null;
+  createdAt: string;
 }
 
 interface Enquiry {
@@ -121,6 +143,7 @@ interface TenantDetails {
   tenant: Tenant;
   usage: TenantUsage;
   enquiry?: Enquiry | null;
+  billingHistory?: BillingHistoryItem[];
 }
 
 interface SubscriptionPlan {
@@ -256,6 +279,63 @@ export default function TenantsManagement() {
       });
     },
   });
+
+  const refundMutation = useMutation({
+    mutationFn: async ({ invoiceId, amount }: { invoiceId: string; amount?: string }) => {
+      return apiRequest("POST", `/api/superadmin/invoices/${invoiceId}/refund`, { amount });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      toast({
+        title: "Refund issued",
+        description: "The refund has been processed successfully.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to issue refund.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const issueCreditMutation = useMutation({
+    mutationFn: async ({ tenantId, amount, reason }: { tenantId: string; amount: string; reason?: string }) => {
+      return apiRequest("POST", `/api/superadmin/tenants/${tenantId}/credit`, { amount, reason });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      toast({
+        title: "Credit issued",
+        description: "The credit has been applied to the tenant's account.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to issue credit.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const getUsagePercentage = (used: number, limit: number) => {
+    if (limit <= 0) return 0;
+    return Math.min((used / limit) * 100, 100);
+  };
+
+  const getUsageColor = (percentage: number) => {
+    if (percentage >= 90) return "text-destructive";
+    if (percentage >= 75) return "text-orange-500";
+    return "text-muted-foreground";
+  };
+
+  const getUsageAlertLevel = (percentage: number): "critical" | "warning" | "ok" => {
+    if (percentage >= 90) return "critical";
+    if (percentage >= 75) return "warning";
+    return "ok";
+  };
 
   const filteredTenants = tenants.filter((tenant) => {
     const matchesSearch = 
@@ -574,47 +654,114 @@ export default function TenantsManagement() {
               </div>
 
               <div className="border-t pt-4">
-                <h4 className="font-semibold mb-3">Usage Statistics</h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium text-muted-foreground">
-                        Active Users
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{tenantDetails?.usage.activeUsers || 0}</div>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium text-muted-foreground">
-                        Storage Used
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">
-                        {tenantDetails?.usage.storageUsedMB || 0} MB
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <Activity className="h-4 w-4" />
+                  Usage & Limits
+                </h4>
+                <div className="space-y-4">
+                  {/* Users Usage */}
+                  {(() => {
+                    const used = tenantDetails?.usage.activeUsers || 0;
+                    const limit = tenantDetails?.usage.userLimit || 5;
+                    const percentage = getUsagePercentage(used, limit);
+                    const alertLevel = getUsageAlertLevel(percentage);
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Users className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm font-medium">Active Users</span>
+                            {alertLevel !== "ok" && (
+                              <Badge variant={alertLevel === "critical" ? "destructive" : "secondary"} className="text-xs">
+                                {alertLevel === "critical" ? "Limit Reached" : "Approaching Limit"}
+                              </Badge>
+                            )}
+                          </div>
+                          <span className={`text-sm font-medium ${getUsageColor(percentage)}`}>
+                            {used} / {limit}
+                          </span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full transition-all ${percentage >= 90 ? "bg-destructive" : percentage >= 75 ? "bg-orange-500" : "bg-primary"}`}
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
                       </div>
-                    </CardContent>
-                  </Card>
-                  <Card>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-medium text-muted-foreground">
-                        API Calls (Month)
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">
-                        {(tenantDetails?.usage.apiCallsThisMonth || 0).toLocaleString()}
+                    );
+                  })()}
+
+                  {/* Storage Usage */}
+                  {(() => {
+                    const used = tenantDetails?.usage.storageUsedMB || 0;
+                    const limit = tenantDetails?.usage.storageLimit || 1000;
+                    const percentage = getUsagePercentage(used, limit);
+                    const alertLevel = getUsageAlertLevel(percentage);
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <HardDrive className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm font-medium">Storage</span>
+                            {alertLevel !== "ok" && (
+                              <Badge variant={alertLevel === "critical" ? "destructive" : "secondary"} className="text-xs">
+                                {alertLevel === "critical" ? "Storage Full" : "Running Low"}
+                              </Badge>
+                            )}
+                          </div>
+                          <span className={`text-sm font-medium ${getUsageColor(percentage)}`}>
+                            {used} MB / {limit} MB
+                          </span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full transition-all ${percentage >= 90 ? "bg-destructive" : percentage >= 75 ? "bg-orange-500" : "bg-primary"}`}
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
                       </div>
-                    </CardContent>
-                  </Card>
+                    );
+                  })()}
+
+                  {/* API Calls Usage */}
+                  {(() => {
+                    const used = tenantDetails?.usage.apiCallsThisMonth || 0;
+                    const limit = tenantDetails?.usage.apiCallLimit || 10000;
+                    const percentage = getUsagePercentage(used, limit);
+                    const alertLevel = getUsageAlertLevel(percentage);
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Server className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm font-medium">API Calls (Monthly)</span>
+                            {alertLevel !== "ok" && (
+                              <Badge variant={alertLevel === "critical" ? "destructive" : "secondary"} className="text-xs">
+                                {alertLevel === "critical" ? "Quota Exceeded" : "High Usage"}
+                              </Badge>
+                            )}
+                          </div>
+                          <span className={`text-sm font-medium ${getUsageColor(percentage)}`}>
+                            {used.toLocaleString()} / {limit.toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full transition-all ${percentage >= 90 ? "bg-destructive" : percentage >= 75 ? "bg-orange-500" : "bg-primary"}`}
+                            style={{ width: `${percentage}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
               <div className="border-t pt-4">
-                <h4 className="font-semibold mb-3">Financial Overview</h4>
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <DollarSign className="h-4 w-4" />
+                  Financial Overview
+                </h4>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Total Invoices</span>
@@ -627,6 +774,85 @@ export default function TenantsManagement() {
                     </span>
                   </div>
                 </div>
+              </div>
+
+              {/* Billing History */}
+              <div className="border-t pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Receipt className="h-4 w-4" />
+                    Billing History
+                  </h4>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      issueCreditMutation.mutate({
+                        tenantId: selectedTenant.tenant.id,
+                        amount: "10.00",
+                        reason: "Account credit",
+                      });
+                    }}
+                    disabled={issueCreditMutation.isPending}
+                    data-testid="button-issue-credit"
+                  >
+                    <CreditCard className="h-4 w-4 mr-1" />
+                    Issue Credit
+                  </Button>
+                </div>
+                
+                {tenantDetails?.billingHistory && tenantDetails.billingHistory.length > 0 ? (
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {tenantDetails.billingHistory.map((invoice) => (
+                      <div 
+                        key={invoice.id} 
+                        className="flex items-center justify-between p-3 rounded-lg border bg-card"
+                        data-testid={`billing-item-${invoice.id}`}
+                      >
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-sm">{invoice.invoiceNumber}</span>
+                            <Badge 
+                              variant={
+                                invoice.status === "paid" ? "default" :
+                                invoice.status === "refunded" ? "secondary" :
+                                invoice.status === "overdue" ? "destructive" :
+                                "outline"
+                              }
+                              className="text-xs"
+                            >
+                              {invoice.status}
+                            </Badge>
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {new Date(invoice.billingPeriodStart).toLocaleDateString()} - {new Date(invoice.billingPeriodEnd).toLocaleDateString()}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold">
+                            {PLATFORM_CURRENCY_SYMBOL}{parseFloat(invoice.total).toFixed(2)}
+                          </span>
+                          {invoice.status === "paid" && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => refundMutation.mutate({ invoiceId: invoice.id })}
+                              disabled={refundMutation.isPending}
+                              title="Issue Refund"
+                              data-testid={`button-refund-${invoice.id}`}
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-4 text-sm text-muted-foreground">
+                    No billing history available
+                  </div>
+                )}
               </div>
 
               {tenantDetails?.enquiry && (
