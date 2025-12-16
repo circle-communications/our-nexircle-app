@@ -547,7 +547,7 @@ export default function TenantsManagement() {
 
       {/* View Tenant Details Dialog */}
       <Dialog open={!!selectedTenant} onOpenChange={() => setSelectedTenant(null)}>
-        <DialogContent className="max-w-2xl" data-testid="dialog-tenant-details">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-tenant-details">
           <DialogHeader>
             <DialogTitle>Tenant Details</DialogTitle>
             <DialogDescription>
@@ -556,7 +556,7 @@ export default function TenantsManagement() {
           </DialogHeader>
           {selectedTenant && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <Label>Tenant Name</Label>
                   <div className="font-medium mt-1">{selectedTenant.tenant.name}</div>
@@ -585,7 +585,7 @@ export default function TenantsManagement() {
 
               <div className="border-t pt-4">
                 <h4 className="font-semibold mb-3">Usage Statistics</h4>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -642,7 +642,7 @@ export default function TenantsManagement() {
               {tenantDetails?.enquiry && (
                 <div className="border-t pt-4">
                   <h4 className="font-semibold mb-3">Original Enquiry Details</h4>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <Label className="text-muted-foreground">Contact Name</Label>
                       <div className="font-medium mt-1">{tenantDetails.enquiry.contactName}</div>
