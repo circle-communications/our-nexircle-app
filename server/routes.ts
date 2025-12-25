@@ -7224,6 +7224,304 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard Pending Actions
+  app.get("/api/superadmin/dashboard/pending-actions", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      // Get new enquiries
+      const allEnquiries = await storage.getEnquiries();
+      const newEnquiries = allEnquiries.filter(e => e.status === 'new');
+
+      // Get tenants with expiring trials (next 7 days)
+      const allTenants = await storage.getAllTenants();
+      const now = new Date();
+      const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const expiringTrials = allTenants.filter(t => {
+        if (t.status !== 'trial' || !t.trialEndsAt) return false;
+        const trialEnd = new Date(t.trialEndsAt);
+        return trialEnd > now && trialEnd <= sevenDaysFromNow;
+      });
+
+      // Get overdue platform invoices
+      const allPlatformInvoices = await storage.getAllPlatformInvoices();
+      const overdueInvoices = allPlatformInvoices.filter(inv => 
+        inv.status === 'overdue' || (inv.status === 'pending' && new Date(inv.dueDate) < now)
+      );
+
+      // Get tenants approaching usage limits (>80% of any limit)
+      const tenantsApproachingLimits: Array<{
+        tenantId: string;
+        tenantName: string;
+        limitType: string;
+        usagePercent: number;
+      }> = [];
+      
+      for (const tenant of allTenants.filter(t => t.status === 'active' || t.status === 'trial')) {
+        const usage = await storage.getTenantUsageStats(tenant.id);
+        const userLimit = tenant.maxUsers || 5;
+        const storageLimit = tenant.storageLimit || 1000;
+        
+        const userPercent = (usage.userCount / userLimit) * 100;
+        const storagePercent = (usage.storageUsed / storageLimit) * 100;
+        
+        if (userPercent >= 80) {
+          tenantsApproachingLimits.push({
+            tenantId: tenant.id,
+            tenantName: tenant.name,
+            limitType: 'users',
+            usagePercent: Math.round(userPercent),
+          });
+        }
+        if (storagePercent >= 80) {
+          tenantsApproachingLimits.push({
+            tenantId: tenant.id,
+            tenantName: tenant.name,
+            limitType: 'storage',
+            usagePercent: Math.round(storagePercent),
+          });
+        }
+      }
+
+      res.json({
+        newEnquiries: newEnquiries.map(e => ({
+          id: e.id,
+          companyName: e.companyName,
+          contactName: e.contactName,
+          email: e.email,
+          createdAt: e.createdAt,
+        })),
+        expiringTrials: expiringTrials.map(t => ({
+          id: t.id,
+          name: t.name,
+          subdomain: t.subdomain,
+          trialEndsAt: t.trialEndsAt,
+          daysRemaining: Math.ceil((new Date(t.trialEndsAt!).getTime() - now.getTime()) / (24 * 60 * 60 * 1000)),
+        })),
+        overdueInvoices: overdueInvoices.map(inv => ({
+          id: inv.id,
+          tenantId: inv.tenantId,
+          invoiceNumber: inv.invoiceNumber,
+          amount: inv.amount,
+          dueDate: inv.dueDate,
+          daysOverdue: Math.ceil((now.getTime() - new Date(inv.dueDate).getTime()) / (24 * 60 * 60 * 1000)),
+        })),
+        tenantsApproachingLimits,
+      });
+    } catch (error) {
+      console.error("Error fetching pending actions:", error);
+      res.status(500).json({ error: "Failed to fetch pending actions" });
+    }
+  });
+
+  // Dashboard Recent Activity Feed
+  app.get("/api/superadmin/dashboard/activity", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      // Get recent audit logs (last 50 activities)
+      const auditLogs = await storage.getPlatformAuditLogs({ limit: 50 });
+      
+      // Transform to activity feed format
+      const activities = auditLogs.map(log => ({
+        id: log.id,
+        type: log.action,
+        description: log.description,
+        resourceType: log.resourceType,
+        resourceId: log.resourceId,
+        tenantId: log.tenantId,
+        adminEmail: log.adminUserEmail,
+        createdAt: log.createdAt,
+      }));
+
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching activity feed:", error);
+      res.status(500).json({ error: "Failed to fetch activity feed" });
+    }
+  });
+
+  // Dashboard Trend Data
+  app.get("/api/superadmin/dashboard/trends", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const allTenants = await storage.getAllTenants();
+      const allPlatformInvoices = await storage.getAllPlatformInvoices();
+      const now = new Date();
+      
+      // Generate last 12 months of data
+      const monthlyData: Array<{
+        month: string;
+        tenantCount: number;
+        newTenants: number;
+        revenue: number;
+        churn: number;
+        trialConversions: number;
+      }> = [];
+      
+      for (let i = 11; i >= 0; i--) {
+        const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const monthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+        const monthLabel = monthStart.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        
+        // Count tenants that existed at end of month
+        const tenantsAtMonth = allTenants.filter(t => 
+          new Date(t.createdAt) <= monthEnd
+        ).length;
+        
+        // New tenants this month
+        const newTenants = allTenants.filter(t => {
+          const created = new Date(t.createdAt);
+          return created >= monthStart && created <= monthEnd;
+        }).length;
+        
+        // Revenue this month (from paid platform invoices)
+        const monthRevenue = allPlatformInvoices
+          .filter(inv => {
+            if (inv.status !== 'paid' || !inv.paidAt) return false;
+            const paidDate = new Date(inv.paidAt);
+            return paidDate >= monthStart && paidDate <= monthEnd;
+          })
+          .reduce((sum, inv) => sum + parseFloat(inv.amount || '0'), 0);
+        
+        // Churned tenants (cancelled this month)
+        const churned = allTenants.filter(t => {
+          if (t.status !== 'cancelled') return false;
+          const updated = new Date(t.updatedAt || t.createdAt);
+          return updated >= monthStart && updated <= monthEnd;
+        }).length;
+        
+        // Trial conversions (tenants that became active this month after being trial)
+        const conversions = allTenants.filter(t => {
+          if (t.status !== 'active') return false;
+          const updated = new Date(t.updatedAt || t.createdAt);
+          const created = new Date(t.createdAt);
+          return updated >= monthStart && updated <= monthEnd && created < monthStart;
+        }).length;
+        
+        monthlyData.push({
+          month: monthLabel,
+          tenantCount: tenantsAtMonth,
+          newTenants,
+          revenue: monthRevenue,
+          churn: churned,
+          trialConversions: conversions,
+        });
+      }
+      
+      // Calculate overall metrics
+      const totalTrials = allTenants.filter(t => t.status === 'trial').length;
+      const totalActive = allTenants.filter(t => t.status === 'active').length;
+      const totalEverActive = allTenants.filter(t => t.status === 'active' || t.status === 'cancelled').length;
+      const conversionRate = totalEverActive > 0 ? (totalActive / (totalActive + totalTrials)) * 100 : 0;
+      
+      res.json({
+        monthly: monthlyData,
+        conversionRate: conversionRate.toFixed(1),
+      });
+    } catch (error) {
+      console.error("Error fetching trend data:", error);
+      res.status(500).json({ error: "Failed to fetch trend data" });
+    }
+  });
+
+  // Dashboard Additional Metrics (ARPU, LTV, retention)
+  app.get("/api/superadmin/dashboard/metrics", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const allTenants = await storage.getAllTenants();
+      const allPlatformInvoices = await storage.getAllPlatformInvoices();
+      const stats = await storage.getTenantStatistics();
+      
+      const activeTenants = allTenants.filter(t => t.status === 'active');
+      const trialTenants = allTenants.filter(t => t.status === 'trial');
+      const cancelledTenants = allTenants.filter(t => t.status === 'cancelled');
+      
+      // Calculate total revenue from paid invoices
+      const totalRevenue = allPlatformInvoices
+        .filter(inv => inv.status === 'paid')
+        .reduce((sum, inv) => sum + parseFloat(inv.amount || '0'), 0);
+      
+      // ARPU - Average Revenue Per User (active tenants)
+      const arpu = activeTenants.length > 0 ? totalRevenue / activeTenants.length : 0;
+      
+      // LTV - Customer Lifetime Value (simplified: ARPU * avg months retained)
+      // Estimate avg months as 12 for now, or calculate from actual data
+      const avgMonthsRetained = 12; // Simplified assumption
+      const ltv = arpu * avgMonthsRetained;
+      
+      // Trial to paid conversion rate
+      const totalTrialStarted = activeTenants.length + trialTenants.length + cancelledTenants.length;
+      const conversionRate = totalTrialStarted > 0 
+        ? (activeTenants.length / totalTrialStarted) * 100 
+        : 0;
+      
+      // Retention rate (active / (active + cancelled))
+      const retentionRate = (activeTenants.length + cancelledTenants.length) > 0
+        ? (activeTenants.length / (activeTenants.length + cancelledTenants.length)) * 100
+        : 100;
+      
+      // MRR (Monthly Recurring Revenue) - from stats
+      const mrr = parseFloat(String(stats.mrr || 0));
+      
+      res.json({
+        arpu: arpu.toFixed(2),
+        ltv: ltv.toFixed(2),
+        conversionRate: conversionRate.toFixed(1),
+        retentionRate: retentionRate.toFixed(1),
+        mrr: mrr.toFixed(2),
+        activeCount: activeTenants.length,
+        trialCount: trialTenants.length,
+        cancelledCount: cancelledTenants.length,
+        totalRevenue: totalRevenue.toFixed(2),
+      });
+    } catch (error) {
+      console.error("Error fetching additional metrics:", error);
+      res.status(500).json({ error: "Failed to fetch metrics" });
+    }
+  });
+
+  // Dashboard System Health
+  app.get("/api/superadmin/dashboard/health", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const allTenants = await storage.getAllTenants();
+      const activeTenants = allTenants.filter(t => t.status === 'active' || t.status === 'trial');
+      
+      let totalStorageUsed = 0;
+      let totalApiCalls = 0;
+      const topTenantsByUsage: Array<{
+        id: string;
+        name: string;
+        storageUsed: number;
+        userCount: number;
+        invoiceCount: number;
+      }> = [];
+      
+      for (const tenant of activeTenants) {
+        const usage = await storage.getTenantUsageStats(tenant.id);
+        totalStorageUsed += usage.storageUsed;
+        totalApiCalls += usage.apiCallsThisMonth;
+        
+        topTenantsByUsage.push({
+          id: tenant.id,
+          name: tenant.name,
+          storageUsed: usage.storageUsed,
+          userCount: usage.userCount,
+          invoiceCount: usage.invoiceCount,
+        });
+      }
+      
+      // Sort by storage and get top 10
+      topTenantsByUsage.sort((a, b) => b.storageUsed - a.storageUsed);
+      const topTenants = topTenantsByUsage.slice(0, 10);
+      
+      res.json({
+        totalStorageUsed,
+        totalApiCalls,
+        activeTenantCount: activeTenants.length,
+        avgStoragePerTenant: activeTenants.length > 0 ? (totalStorageUsed / activeTenants.length).toFixed(2) : 0,
+        topTenantsByUsage: topTenants,
+      });
+    } catch (error) {
+      console.error("Error fetching system health:", error);
+      res.status(500).json({ error: "Failed to fetch system health" });
+    }
+  });
+
   // Tenant Management
   app.get("/api/superadmin/tenants", requireSuperAdmin, requirePermission('tenants:view'), async (req, res) => {
     try {
