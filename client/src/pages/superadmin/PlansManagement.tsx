@@ -514,15 +514,15 @@ export default function PlansManagement() {
                     <div className="space-y-2 text-left text-sm">
                       <div className="flex items-center gap-2">
                         <Users className="h-4 w-4 text-muted-foreground" />
-                        <span>{limits.max_users === -1 ? 'Unlimited' : limits.max_users} Users</span>
+                        <span>{limits.max_users === -1 ? 'Unlimited' : (limits.max_users ?? plan.includedUsers)} Users</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <FileText className="h-4 w-4 text-muted-foreground" />
-                        <span>{limits.max_invoices === -1 ? 'Unlimited' : limits.max_invoices} Invoices</span>
+                        <span>{limits.max_invoices === -1 ? 'Unlimited' : (limits.max_invoices ?? 'N/A')} Invoices</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <HardDrive className="h-4 w-4 text-muted-foreground" />
-                        <span>{limits.storage_gb === -1 ? 'Unlimited' : limits.storage_gb} GB Storage</span>
+                        <span>{limits.storage_gb === -1 ? 'Unlimited' : (limits.storage_gb ?? 'N/A')} GB Storage</span>
                       </div>
                     </div>
 
