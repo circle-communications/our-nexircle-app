@@ -27,7 +27,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import * as schema from "@shared/schema";
 
 // Extend Express Request to include user and RLS context
@@ -7749,6 +7749,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid request data", details: error.errors });
       }
       res.status(500).json({ error: "Failed to update tenant plan" });
+    }
+  });
+
+  // Update tenant custom URL (subdomain and custom domain)
+  app.put("/api/superadmin/tenants/:id/custom-url", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { subdomain, customDomain } = req.body;
+      
+      // Validate subdomain format (lowercase alphanumeric + hyphen, 3-63 chars)
+      if (subdomain !== undefined && subdomain !== null && subdomain !== '') {
+        const subdomainRegex = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+        if (!subdomainRegex.test(subdomain)) {
+          return res.status(400).json({ 
+            error: "Invalid subdomain format. Must be 3-63 characters, lowercase letters, numbers, and hyphens only." 
+          });
+        }
+        
+        // Check for reserved words
+        const reserved = ['admin', 'api', 'www', 'app', 'mail', 'ftp', 'smtp', 'superadmin', 'support'];
+        if (reserved.includes(subdomain.toLowerCase())) {
+          return res.status(400).json({ error: "This subdomain is reserved and cannot be used." });
+        }
+        
+        // Check for uniqueness
+        const existingTenant = await db.select()
+          .from(schema.tenants)
+          .where(and(
+            eq(schema.tenants.subdomain, subdomain),
+            ne(schema.tenants.id, id)
+          ))
+          .limit(1);
+        
+        if (existingTenant.length > 0) {
+          return res.status(400).json({ error: "This subdomain is already in use by another tenant." });
+        }
+      }
+      
+      // Validate custom domain format if provided
+      if (customDomain !== undefined && customDomain !== null && customDomain !== '') {
+        const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
+        if (!domainRegex.test(customDomain)) {
+          return res.status(400).json({ error: "Invalid domain format." });
+        }
+        
+        // Check for uniqueness
+        const existingDomain = await db.select()
+          .from(schema.tenants)
+          .where(and(
+            eq(schema.tenants.customDomain, customDomain),
+            ne(schema.tenants.id, id)
+          ))
+          .limit(1);
+        
+        if (existingDomain.length > 0) {
+          return res.status(400).json({ error: "This custom domain is already in use by another tenant." });
+        }
+      }
+      
+      // Update tenant
+      const [updatedTenant] = await db.update(schema.tenants)
+        .set({
+          subdomain: subdomain || null,
+          customDomain: customDomain || null,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.tenants.id, id))
+        .returning();
+      
+      if (!updatedTenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+      
+      // Log the action
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_url_updated",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Custom URL updated - Subdomain: ${subdomain || 'none'}, Domain: ${customDomain || 'none'}`,
+        changes: JSON.stringify({ subdomain, customDomain }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json(updatedTenant);
+    } catch (error: any) {
+      console.error("Error updating tenant custom URL:", error);
+      res.status(500).json({ error: "Failed to update custom URL" });
     }
   });
 

@@ -81,7 +81,12 @@ import {
   AlertCircle,
   CheckCircle2,
   HardDrive,
-  Server
+  Server,
+  Globe,
+  ExternalLink,
+  Edit2,
+  Save,
+  X
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
@@ -91,6 +96,7 @@ interface Tenant {
   id: string;
   name: string;
   subdomain: string;
+  customDomain: string | null;
   status: "trial" | "active" | "suspended" | "cancelled";
   subscriptionTier: "free" | "starter" | "professional" | "enterprise";
   trialEndsAt: string | null;
@@ -171,6 +177,9 @@ export default function TenantsManagement() {
   const [changingPlanTenant, setChangingPlanTenant] = useState<Tenant | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
+  const [editingCustomUrl, setEditingCustomUrl] = useState(false);
+  const [customUrlSubdomain, setCustomUrlSubdomain] = useState("");
+  const [customUrlDomain, setCustomUrlDomain] = useState("");
 
   const { data: tenants = [], isLoading, refetch } = useQuery<Tenant[]>({
     queryKey: ["/api/superadmin/tenants"],
@@ -315,6 +324,35 @@ export default function TenantsManagement() {
       toast({
         title: "Error",
         description: "Failed to issue credit.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateCustomUrlMutation = useMutation({
+    mutationFn: async ({ tenantId, subdomain, customDomain }: { 
+      tenantId: string; 
+      subdomain: string; 
+      customDomain: string;
+    }) => {
+      return apiRequest("PUT", `/api/superadmin/tenants/${tenantId}/custom-url`, { 
+        subdomain: subdomain || null, 
+        customDomain: customDomain || null 
+      });
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/superadmin/tenants", variables.tenantId] });
+      setEditingCustomUrl(false);
+      toast({
+        title: "Custom URL updated",
+        description: "The tenant's custom URL settings have been saved.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to update custom URL.",
         variant: "destructive",
       });
     },
@@ -622,7 +660,10 @@ export default function TenantsManagement() {
       </Card>
 
       {/* View Tenant Details Dialog */}
-      <Dialog open={!!selectedTenant} onOpenChange={() => setSelectedTenant(null)}>
+      <Dialog open={!!selectedTenant} onOpenChange={() => {
+        setSelectedTenant(null);
+        setEditingCustomUrl(false);
+      }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-tenant-details">
           <DialogHeader>
             <DialogTitle>Tenant Details</DialogTitle>
@@ -654,6 +695,129 @@ export default function TenantsManagement() {
                     <Label>Trial Ends</Label>
                     <div className="font-medium mt-1">
                       {formatDistanceToNow(new Date(selectedTenant.tenant.trialEndsAt), { addSuffix: true })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Custom URL Section */}
+              <div className="border-t pt-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <Globe className="h-4 w-4" />
+                    Custom URL Settings
+                  </h4>
+                  {!editingCustomUrl ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setEditingCustomUrl(true);
+                        setCustomUrlSubdomain(selectedTenant.tenant.subdomain || "");
+                        setCustomUrlDomain(selectedTenant.tenant.customDomain || "");
+                      }}
+                      data-testid="button-edit-custom-url"
+                    >
+                      <Edit2 className="h-3 w-3 mr-1" />
+                      Edit
+                    </Button>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditingCustomUrl(false)}
+                        data-testid="button-cancel-custom-url"
+                      >
+                        <X className="h-3 w-3 mr-1" />
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          updateCustomUrlMutation.mutate({
+                            tenantId: selectedTenant.tenant.id,
+                            subdomain: customUrlSubdomain,
+                            customDomain: customUrlDomain,
+                          });
+                        }}
+                        disabled={updateCustomUrlMutation.isPending}
+                        data-testid="button-save-custom-url"
+                      >
+                        <Save className="h-3 w-3 mr-1" />
+                        {updateCustomUrlMutation.isPending ? "Saving..." : "Save"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                
+                {editingCustomUrl ? (
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="subdomain">Subdomain</Label>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Input
+                          id="subdomain"
+                          value={customUrlSubdomain}
+                          onChange={(e) => setCustomUrlSubdomain(e.target.value.toLowerCase())}
+                          placeholder="company-name"
+                          className="flex-1"
+                          data-testid="input-subdomain"
+                        />
+                        <span className="text-sm text-muted-foreground">.nexircle.app</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Lowercase letters, numbers, and hyphens only (3-63 characters)
+                      </p>
+                    </div>
+                    <div>
+                      <Label htmlFor="customDomain">Custom Domain (Optional)</Label>
+                      <Input
+                        id="customDomain"
+                        value={customUrlDomain}
+                        onChange={(e) => setCustomUrlDomain(e.target.value.toLowerCase())}
+                        placeholder="invoices.yourcompany.com"
+                        className="mt-1"
+                        data-testid="input-custom-domain"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">
+                        A fully qualified domain name pointing to your tenant
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label className="text-muted-foreground text-xs">Subdomain</Label>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="font-medium">{tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain || "—"}</span>
+                        {(tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain) && (
+                          <a 
+                            href={`https://${tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain}.nexircle.app`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-muted-foreground hover:text-foreground"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-muted-foreground text-xs">Custom Domain</Label>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="font-medium">{tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain || "Not configured"}</span>
+                        {(tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain) && (
+                          <a 
+                            href={`https://${tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-muted-foreground hover:text-foreground"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
