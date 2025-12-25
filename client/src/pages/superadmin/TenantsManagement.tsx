@@ -735,10 +735,12 @@ export default function TenantsManagement() {
                       <Button
                         size="sm"
                         onClick={() => {
+                          const tier = selectedTenant.tenant.subscriptionTier?.toLowerCase();
+                          const isEligibleForCustomDomain = tier === 'professional' || tier === 'enterprise';
                           updateCustomUrlMutation.mutate({
                             tenantId: selectedTenant.tenant.id,
                             subdomain: customUrlSubdomain,
-                            customDomain: customUrlDomain,
+                            customDomain: isEligibleForCustomDomain ? customUrlDomain : "",
                           });
                         }}
                         disabled={updateCustomUrlMutation.isPending}
@@ -751,76 +753,96 @@ export default function TenantsManagement() {
                   )}
                 </div>
                 
-                {editingCustomUrl ? (
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="subdomain">Subdomain</Label>
-                      <div className="flex items-center gap-2 mt-1">
-                        <Input
-                          id="subdomain"
-                          value={customUrlSubdomain}
-                          onChange={(e) => setCustomUrlSubdomain(e.target.value.toLowerCase())}
-                          placeholder="company-name"
-                          className="flex-1"
-                          data-testid="input-subdomain"
-                        />
-                        <span className="text-sm text-muted-foreground">.nexircle.app</span>
+                {(() => {
+                  const tier = selectedTenant.tenant.subscriptionTier?.toLowerCase();
+                  const isEligibleForCustomDomain = tier === 'professional' || tier === 'enterprise';
+                  
+                  return editingCustomUrl ? (
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="subdomain">Subdomain</Label>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Input
+                            id="subdomain"
+                            value={customUrlSubdomain}
+                            onChange={(e) => setCustomUrlSubdomain(e.target.value.toLowerCase())}
+                            placeholder="company-name"
+                            className="flex-1"
+                            data-testid="input-subdomain"
+                          />
+                          <span className="text-sm text-muted-foreground">.nexircle.app</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Lowercase letters, numbers, and hyphens only (3-63 characters)
+                        </p>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Lowercase letters, numbers, and hyphens only (3-63 characters)
-                      </p>
+                      {isEligibleForCustomDomain ? (
+                        <div>
+                          <Label htmlFor="customDomain">Custom Domain (Optional)</Label>
+                          <Input
+                            id="customDomain"
+                            value={customUrlDomain}
+                            onChange={(e) => setCustomUrlDomain(e.target.value.toLowerCase())}
+                            placeholder="invoices.yourcompany.com"
+                            className="mt-1"
+                            data-testid="input-custom-domain"
+                          />
+                          <p className="text-xs text-muted-foreground mt-1">
+                            A fully qualified domain name pointing to your tenant
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="rounded-md bg-muted/50 p-3">
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <Globe className="h-4 w-4" />
+                            <span>Custom domain is available for Professional and Enterprise plans</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div>
-                      <Label htmlFor="customDomain">Custom Domain (Optional)</Label>
-                      <Input
-                        id="customDomain"
-                        value={customUrlDomain}
-                        onChange={(e) => setCustomUrlDomain(e.target.value.toLowerCase())}
-                        placeholder="invoices.yourcompany.com"
-                        className="mt-1"
-                        data-testid="input-custom-domain"
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">
-                        A fully qualified domain name pointing to your tenant
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <Label className="text-muted-foreground text-xs">Subdomain</Label>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="font-medium">{tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain || "—"}</span>
-                        {(tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain) && (
-                          <a 
-                            href={`https://${tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain}.nexircle.app`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-muted-foreground hover:text-foreground"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <Label className="text-muted-foreground text-xs">Subdomain</Label>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="font-medium">{tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain || "—"}</span>
+                          {(tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain) && (
+                            <a 
+                              href={`https://${tenantDetails?.tenant?.subdomain || selectedTenant.tenant.subdomain}.nexircle.app`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-muted-foreground hover:text-foreground"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-muted-foreground text-xs">Custom Domain</Label>
+                        <div className="flex items-center gap-2 mt-1">
+                          {isEligibleForCustomDomain ? (
+                            <>
+                              <span className="font-medium">{tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain || "Not configured"}</span>
+                              {(tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain) && (
+                                <a 
+                                  href={`https://${tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-muted-foreground hover:text-foreground"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">Upgrade to Professional or Enterprise</span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div>
-                      <Label className="text-muted-foreground text-xs">Custom Domain</Label>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="font-medium">{tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain || "Not configured"}</span>
-                        {(tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain) && (
-                          <a 
-                            href={`https://${tenantDetails?.tenant?.customDomain || selectedTenant.tenant.customDomain}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-muted-foreground hover:text-foreground"
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               <div className="border-t pt-4">

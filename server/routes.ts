@@ -7789,6 +7789,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Validate custom domain format if provided
       if (customDomain !== undefined && customDomain !== null && customDomain !== '') {
+        // Check if tenant is on Professional or Enterprise tier for custom domain feature
+        const [tenant] = await db.select()
+          .from(schema.tenants)
+          .where(eq(schema.tenants.id, id))
+          .limit(1);
+        
+        if (!tenant) {
+          return res.status(404).json({ error: "Tenant not found" });
+        }
+        
+        // Get the tenant's subscription plan to check tier
+        if (tenant.subscriptionPlanId) {
+          const [plan] = await db.select()
+            .from(schema.subscriptionPlans)
+            .where(eq(schema.subscriptionPlans.id, tenant.subscriptionPlanId))
+            .limit(1);
+          
+          const allowedTiers = ['professional', 'enterprise'];
+          if (!plan || !allowedTiers.includes(plan.name.toLowerCase())) {
+            return res.status(403).json({ 
+              error: "Custom domain is only available for Professional and Enterprise plans. Please upgrade to access this feature." 
+            });
+          }
+        } else {
+          // No subscription plan means trial/free - not eligible for custom domain
+          return res.status(403).json({ 
+            error: "Custom domain is only available for Professional and Enterprise plans. Please upgrade to access this feature." 
+          });
+        }
+        
         const domainRegex = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i;
         if (!domainRegex.test(customDomain)) {
           return res.status(400).json({ error: "Invalid domain format." });
