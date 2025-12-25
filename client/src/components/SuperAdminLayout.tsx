@@ -14,15 +14,41 @@ import {
   Menu,
   AlertTriangle,
   Users,
-  Shield
+  Shield,
+  X
 } from "lucide-react";
 import { useSuperAdminAuth } from "@/hooks/use-super-admin-auth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const [isMobile, setIsMobile] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  // Detect mobile viewport
+  useEffect(() => {
+    const checkMobile = () => {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      if (mobile) {
+        setIsSidebarOpen(false);
+      } else {
+        setIsSidebarOpen(true);
+      }
+    };
+    
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  // Close sidebar on navigation for mobile
+  useEffect(() => {
+    if (isMobile) {
+      setIsSidebarOpen(false);
+    }
+  }, [location, isMobile]);
 
   // Use super admin auth hook (NOT tenant auth!)
   const { 
@@ -157,23 +183,52 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
+      {/* Mobile Overlay */}
+      {isMobile && isSidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+          data-testid="sidebar-overlay"
+        />
+      )}
+
       {/* Sidebar */}
       <aside
         className={cn(
-          "flex flex-col border-r bg-card transition-all duration-300",
-          isSidebarOpen ? "w-64" : "w-0"
+          "flex flex-col border-r bg-card transition-all duration-300 z-50",
+          isMobile 
+            ? cn(
+                "fixed inset-y-0 left-0 w-64",
+                isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+              )
+            : cn(
+                isSidebarOpen ? "w-64" : "w-0"
+              )
         )}
       >
-        {isSidebarOpen && (
+        {(isSidebarOpen || isMobile) && (
           <>
             {/* Header */}
-            <div className="p-6 border-b">
-              <div className="flex items-center gap-2">
-                <Settings className="h-6 w-6 text-primary" />
-                <div>
-                  <h1 className="text-lg font-bold" data-testid="text-super-admin-title">Nexircle Admin</h1>
-                  <p className="text-xs text-muted-foreground">Super Admin Panel</p>
+            <div className="p-4 md:p-6 border-b">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Settings className="h-6 w-6 text-primary" />
+                  <div>
+                    <h1 className="text-lg font-bold" data-testid="text-super-admin-title">Nexircle Admin</h1>
+                    <p className="text-xs text-muted-foreground">Super Admin Panel</p>
+                  </div>
                 </div>
+                {isMobile && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="md:hidden"
+                    data-testid="button-close-sidebar"
+                  >
+                    <X className="h-5 w-5" />
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -260,7 +315,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-3 md:p-6">
           {children}
         </main>
       </div>

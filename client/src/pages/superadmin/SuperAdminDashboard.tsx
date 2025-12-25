@@ -250,10 +250,10 @@ export default function SuperAdminDashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       <div>
-        <h1 className="text-3xl font-bold" data-testid="text-page-title">Super Admin Dashboard</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Super Admin Dashboard</h1>
+        <p className="text-sm md:text-base text-muted-foreground">
           Platform-wide statistics and tenant management
         </p>
       </div>
@@ -496,7 +496,7 @@ export default function SuperAdminDashboard() {
       </Card>
 
       {/* Additional Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">ARPU</CardTitle>
@@ -551,7 +551,7 @@ export default function SuperAdminDashboard() {
       </div>
 
       {/* Trend Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Tenant Growth Chart */}
         <Card>
           <CardHeader>
