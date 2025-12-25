@@ -517,6 +517,9 @@ export default function TenantsManagement() {
                                       storageUsedMB: 0,
                                       apiCallsThisMonth: 0,
                                       activeUsers: 0,
+                                      userLimit: -1,
+                                      storageLimit: -1,
+                                      apiCallLimit: -1,
                                     },
                                   };
                                   setSelectedTenant(details);
@@ -557,6 +560,9 @@ export default function TenantsManagement() {
                                   storageUsedMB: 0,
                                   apiCallsThisMonth: 0,
                                   activeUsers: 0,
+                                  userLimit: -1,
+                                  storageLimit: -1,
+                                  apiCallLimit: -1,
                                 },
                               };
                               setSelectedTenant(details);
