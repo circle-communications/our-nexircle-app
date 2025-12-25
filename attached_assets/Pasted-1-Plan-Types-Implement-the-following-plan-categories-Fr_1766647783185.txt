@@ -1,0 +1,153 @@
+1. Plan Types
+
+Implement the following plan categories:
+
+Free
+
+Standard
+
+Professional
+
+Premium
+
+Enterprise
+
+Each plan must be configurable and assignable per tenant.
+
+2. Pricing Models
+
+Support multiple pricing strategies per plan:
+
+Billing Cycles
+
+Monthly billing
+
+Yearly billing (with discounted pricing support)
+
+Pricing Methods
+
+Flat pricing (fixed price per plan)
+
+Per-user pricing (price × active users)
+
+Tiered pricing (price changes at defined usage ranges)
+
+Volume pricing (single price based on total quantity slab)
+
+Allow Super Admin to choose pricing model per plan.
+
+3. Plan Components
+
+Each plan must include configurable limits and entitlements:
+
+Features
+
+Enable / disable feature flags per plan
+
+Feature comparison support across plans
+
+Limits
+
+API call limits
+
+Maximum users
+
+Storage limits (GB)
+
+Custom domain availability
+
+Automation / workflow limits
+
+Support Levels
+
+Community support
+
+Email support
+
+Priority support
+
+Dedicated account manager (Enterprise)
+
+4. Plan Configuration (Super Admin)
+
+Provide Super Admin controls to:
+
+Create, edit, duplicate, and archive plans
+
+Set pricing per billing cycle
+
+Configure tier slabs and volume ranges
+
+Define usage overage charges
+
+Toggle features and limits
+
+Assign default plan for new tenants
+
+Lock Enterprise plans for manual sales activation
+
+5. Tenant Experience
+
+Create tenant-side interfaces for:
+
+Viewing plan comparison (Zoho-style table)
+
+Selecting plans
+
+Upgrading / downgrading plans
+
+Viewing current usage vs limits
+
+Seeing overage charges in real time
+
+6. Plan Enforcement Logic
+
+Ensure:
+
+Hard stop or soft limit when usage exceeds plan limits
+
+Feature access controlled by plan entitlements
+
+Automatic upgrade prompts on limit breach
+
+Grace period handling for downgraded plans
+
+7. Billing & Invoicing Integration
+
+Plans must integrate with the billing system:
+
+Plan → subscription mapping
+
+Monthly/yearly invoicing
+
+Usage-based add-ons
+
+Tax & GST support
+
+Discounts & coupons
+
+8. Data & APIs
+
+Expose APIs for:
+
+Fetch all plans
+
+Fetch plan details
+
+Assign plan to tenant
+
+Change plan
+
+Fetch usage & limits
+
+Compare plans
+
+9. Goal
+
+Deliver a Zoho-like pricing and plans engine that supports multiple pricing models, feature gating, usage limits, billing integration, and scalable tenant management.
+
+If you want, I can also provide:
+
+✅ Exact Zoho-style plan examples
+✅ Plan comparison table UI layout
+✅ Database

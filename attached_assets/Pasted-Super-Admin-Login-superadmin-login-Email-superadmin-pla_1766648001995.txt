@@ -1,0 +1,292 @@
+Super Admin Login (/superadmin/login)
+Email: superadmin@platform.local
+Password: SuperAdmin123!
+
+Tenant Login (/login)
+Email: admin@democompany.com
+Password: Password123!
+
+
+AI & Financial Intelligence (High Impact)
+AI Cash Flow Forecasting
+
+Predict future cash flow based on invoice patterns, payment history, and expense trends
+Scenario planning ("what if a major client delays payment?")
+Helps users make smarter financial decisions
+Smart Pricing Recommendations
+
+Analyze project/time data to flag underpriced work
+Suggest optimal pricing based on historical margins
+Revenue optimization insights
+Client Health Scoring
+
+Automatic scoring of clients based on payment reliability
+Churn risk alerts with suggested actions (reminders, discounts)
+Helps prioritize client relationships
+Monetization & Revenue Features
+Invoice Financing Integration
+
+Partner with Stripe Capital or similar to offer working capital
+Users can get paid immediately on outstanding invoices
+Revenue share opportunity for your platform
+Usage-Based Billing Engine
+
+Support metered billing + subscriptions
+Perfect for SaaS, consulting, and agency clients
+Automatic usage tracking and billing
+Contract & E-Signature Integration
+
+Create contracts from estimates
+Built-in e-signature (DocuSign/HelloSign integration)
+Track contract-to-invoice lifecycle
+Automation & Efficiency
+Receipt OCR & Auto-Capture
+
+Mobile camera capture for receipts
+Email inbox scanning for bills
+Auto-populate expense entries
+Vendor/Supplier Payout System
+
+Manage outgoing payments to vendors
+Approval workflows for payments
+Complete accounts payable alongside receivables
+Bulk Operations & Batch Processing
+
+Send multiple invoices at once
+Bulk status updates
+Scheduled batch email delivery
+Compliance & Reporting
+Regional Tax Compliance Packs
+
+GST (India), VAT (Europe), Sales Tax (US)
+Auto-calculate taxes by region
+Filing reminders and export for tax returns
+Advanced Audit Trail & Anomaly Detection
+
+SOC2-ready audit reports
+Flag unusual patterns (duplicate invoices, payment anomalies)
+Compliance documentation export
+User Engagement & Experience
+Mobile Companion App
+
+Native iOS/Android apps
+Offline invoice creation
+Push notifications for payments
+Interactive Onboarding & Guided Tours
+
+Personalized setup wizard
+Feature discovery based on usage patterns
+Achievement/milestone badges
+Add-on Marketplace
+
+Curated integrations (CRM, shipping, accounting)
+Third-party developer ecosystem
+Revenue share model
+Advanced Dashboard Customization
+
+Drag-and-drop widget arrangement
+Custom KPI cards
+Saved dashboard layouts per user
+
+
+
+
+
+Dark theme with sleek gradients and glassmorphism effects
+
+Clean minimal design with soft shadows and rounded corners
+
+Bold colorful design with vibrant accent colors
+
+Professional business look with subtle animations
+
+
+
+
+
+What's Missing for Better Subscription Management
+Here are features I'd suggest adding to the Tenants page for proper subscription management:
+
+1. Change Tenant Plan (Most Important)
+Ability to upgrade/downgrade a tenant's subscription plan
+Select from available plans in Plans Management
+Option to prorate or schedule the change
+
+2. Extend/Modify Trial
+Extend trial period for promising leads
+Convert trial directly to paid
+
+3. Billing History
+View past payments for each tenant
+Issue refunds or credits
+
+4. Usage Alerts
+Show when tenants are approaching limits
+Visual indicators for overages
+Suggested New Features for Super Admin Dashboard
+
+High Priority:
+Revenue Analytics Charts - MRR growth over time, churn trends, cohort analysis
+Trial Conversion Funnel - Track trial → paid conversion rates
+Support Ticket Integration - Quick view of open support requests
+System Health Monitor - API performance, error rates, uptime
+
+Medium Priority:
+Tenant Risk Indicators - Flag tenants likely to churn (low activity, missed payments)
+Feature Usage Analytics - Which features are most/least used across tenants
+Email Campaign Management - Send announcements to all/selected tenants
+Export Reports - Download tenant data, revenue reports as CSV/PDF
+
+
+Nice to Have:
+Impersonation Mode - Log in as any tenant for support debugging
+Global Announcements - In-app banners for all tenants
+Promotional Codes - Create discount codes for new signups
+White-label Settings - Customize branding per tenant
+
+
+
+
+
+
+1. Plan Types
+
+Implement the following plan categories:
+
+Free
+
+Standard
+
+Professional
+
+Premium
+
+Enterprise
+
+Each plan must be configurable and assignable per tenant.
+
+2. Pricing Models
+
+Support multiple pricing strategies per plan:
+
+Billing Cycles
+
+Monthly billing
+
+Yearly billing (with discounted pricing support)
+
+Pricing Methods
+
+Flat pricing (fixed price per plan)
+
+Per-user pricing (price × active users)
+
+Tiered pricing (price changes at defined usage ranges)
+
+Allow Super Admin to choose pricing model per plan.
+
+3. Plan Components
+
+Each plan must include configurable limits and entitlements:
+
+Features
+
+Enable / disable feature flags per plan
+
+Feature comparison support across plans
+
+Limits
+
+API call limits
+
+Maximum users
+
+Storage limits (GB)
+
+Custom domain availability
+
+Automation / workflow limits
+
+Support Levels
+
+Community support
+
+Email support
+
+Priority support
+
+Dedicated account manager (Enterprise)
+
+4. Plan Configuration (Super Admin)
+
+Provide Super Admin controls to:
+
+Create, edit, duplicate, and archive plans
+
+Set pricing per billing cycle
+
+Configure tier slabs and volume ranges
+
+Define usage overage charges
+
+Toggle features and limits
+
+Assign default plan for new tenants
+
+Lock Enterprise plans for manual sales activation
+
+5. Tenant Experience
+
+Create tenant-side interfaces for:
+
+Viewing plan comparison (Zoho-style table)
+
+Selecting plans
+
+Upgrading / downgrading plans
+
+Viewing current usage vs limits
+
+Seeing overage charges in real time
+
+6. Plan Enforcement Logic
+
+Ensure:
+
+Hard stop or soft limit when usage exceeds plan limits
+
+Feature access controlled by plan entitlements
+
+Automatic upgrade prompts on limit breach
+
+Grace period handling for downgraded plans
+
+7. Billing & Invoicing Integration
+
+Plans must integrate with the billing system:
+
+Plan → subscription mapping
+
+Monthly/yearly invoicing
+
+Usage-based add-ons
+
+Tax & GST support
+
+Discounts & coupons
+
+8. Data & APIs
+
+Expose APIs for:
+
+Fetch all plans
+
+Fetch plan details
+
+Assign plan to tenant
+
+Change plan
+
+Fetch usage & limits
+
+Compare plans
