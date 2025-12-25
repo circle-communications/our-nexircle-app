@@ -183,19 +183,19 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      {/* Mobile Overlay */}
+      {/* Mobile Overlay - z-30 to allow dialogs (z-50) to appear above */}
       {isMobile && isSidebarOpen && (
         <div 
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          className="fixed inset-0 bg-black/50 z-30 md:hidden"
           onClick={() => setIsSidebarOpen(false)}
           data-testid="sidebar-overlay"
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar - z-40 to stay above overlay but below dialogs */}
       <aside
         className={cn(
-          "flex flex-col border-r bg-card transition-all duration-300 z-50",
+          "flex flex-col border-r bg-card transition-all duration-300 z-40",
           isMobile 
             ? cn(
                 "fixed inset-y-0 left-0 w-64",
