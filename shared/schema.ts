@@ -1597,19 +1597,96 @@ export const planIntervalEnum = pgEnum("plan_interval", [
   "year"
 ]);
 
+// Pricing model types
+export const pricingModelEnum = pgEnum("pricing_model", [
+  "flat",       // Fixed price per plan
+  "per_user",   // Price × active users
+  "tiered",     // Price changes at defined usage ranges
+  "usage"       // Pay-as-you-go based on usage
+]);
+
+// Plan tier/category
+export const planTierEnum = pgEnum("plan_tier", [
+  "free",
+  "starter",
+  "standard", 
+  "professional",
+  "premium",
+  "enterprise"
+]);
+
+// Support levels
+export const supportLevelEnum = pgEnum("support_level", [
+  "community",
+  "email",
+  "priority",
+  "dedicated"
+]);
+
 export const subscriptionPlans = pgTable("subscription_plans", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
+  displayName: text("display_name").notNull(),
   description: text("description"),
-  stripePriceId: text("stripe_price_id").unique(), // Nullable for manual plan creation
-  stripeProductId: text("stripe_product_id"), // Nullable for manual plan creation
-  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  tier: planTierEnum("tier").default("standard").notNull(),
+  
+  // Pricing configuration
+  pricingModel: pricingModelEnum("pricing_model").default("flat").notNull(),
+  monthlyPrice: decimal("monthly_price", { precision: 10, scale: 2 }).default("0").notNull(),
+  yearlyPrice: decimal("yearly_price", { precision: 10, scale: 2 }), // Null means no yearly option
+  yearlyDiscount: integer("yearly_discount").default(0), // Percentage discount for yearly
   currency: varchar("currency", { length: 3 }).default("USD").notNull(),
-  interval: planIntervalEnum("interval").notNull(),
+  
+  // Per-user pricing (if pricingModel = 'per_user')
+  pricePerUser: decimal("price_per_user", { precision: 10, scale: 2 }),
+  includedUsers: integer("included_users").default(1), // Base users included in plan
+  
+  // Tiered pricing tiers (JSON array for pricingModel = 'tiered')
+  // Format: [{ "from": 0, "to": 100, "price": 10 }, { "from": 101, "to": 500, "price": 8 }]
+  pricingTiers: text("pricing_tiers"),
+  
+  // Usage-based pricing (if pricingModel = 'usage')
+  usageMetric: text("usage_metric"), // 'api_calls', 'invoices', 'storage_gb'
+  usageUnitPrice: decimal("usage_unit_price", { precision: 10, scale: 4 }),
+  includedUsage: integer("included_usage").default(0),
+  
+  // Legacy field for backward compatibility
+  price: decimal("price", { precision: 10, scale: 2 }).notNull().default("0"),
+  interval: planIntervalEnum("interval").default("month").notNull(),
+  
+  // Trial configuration
   trialDays: integer("trial_days").default(15).notNull(),
-  features: text("features"), // JSON array of features
+  trialIncludesAllFeatures: boolean("trial_includes_all_features").default(true),
+  
+  // Stripe integration
+  stripePriceIdMonthly: text("stripe_price_id_monthly"),
+  stripePriceIdYearly: text("stripe_price_id_yearly"),
+  stripeProductId: text("stripe_product_id"),
+  
+  // Features as JSON object with boolean flags
+  // e.g., { "recurring_invoices": true, "multi_currency": true, "api_access": false }
+  features: text("features"),
+  
+  // Limits as JSON object
+  // e.g., { "max_users": 5, "max_invoices": 100, "max_clients": 50, "storage_gb": 10 }
+  limits: text("limits"),
+  
+  // Support level
+  supportLevel: supportLevelEnum("support_level").default("email"),
+  
+  // Overage pricing (for when limits are exceeded)
+  overageCharges: text("overage_charges"), // JSON: { "per_extra_user": 5, "per_gb": 2, "per_invoice": 0.10 }
+  allowOverage: boolean("allow_overage").default(false),
+  
+  // Plan visibility and status
   isActive: boolean("is_active").default(true).notNull(),
+  isPublic: boolean("is_public").default(true), // Show in plan comparison
+  requiresContact: boolean("requires_contact").default(false), // Enterprise - manual sales
   sortOrder: integer("sort_order").default(0).notNull(),
+  
+  // Metadata
+  badge: text("badge"), // e.g., "Most Popular", "Best Value"
+  color: text("color"), // Theme color for plan card
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -1622,6 +1699,174 @@ export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans
 
 export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
+
+// Plan feature definitions (master list of all possible features)
+export const planFeatureDefinitions = pgTable("plan_feature_definitions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: text("key").notNull().unique(), // 'recurring_invoices', 'multi_currency', etc.
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category"), // 'core', 'advanced', 'enterprise'
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertPlanFeatureDefinitionSchema = createInsertSchema(planFeatureDefinitions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPlanFeatureDefinition = z.infer<typeof insertPlanFeatureDefinitionSchema>;
+export type PlanFeatureDefinition = typeof planFeatureDefinitions.$inferSelect;
+
+// Tenant subscriptions (tracks which plan each tenant is on)
+export const tenantSubscriptionStatusEnum = pgEnum("tenant_subscription_status", [
+  "active",
+  "trialing",
+  "past_due",
+  "cancelled",
+  "paused",
+  "pending"
+]);
+
+export const tenantSubscriptions = pgTable("tenant_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  planId: varchar("plan_id").references(() => subscriptionPlans.id, { onDelete: "set null" }),
+  
+  // Subscription status
+  status: tenantSubscriptionStatusEnum("status").default("pending").notNull(),
+  billingInterval: planIntervalEnum("billing_interval").default("month").notNull(),
+  
+  // Dates
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  trialStart: timestamp("trial_start"),
+  trialEnd: timestamp("trial_end"),
+  cancelledAt: timestamp("cancelled_at"),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
+  
+  // Usage tracking
+  currentUserCount: integer("current_user_count").default(0),
+  currentStorageUsed: integer("current_storage_used").default(0), // in MB
+  currentInvoiceCount: integer("current_invoice_count").default(0),
+  currentApiCalls: integer("current_api_calls").default(0),
+  
+  // Pricing at time of subscription (locked in price)
+  lockedPrice: decimal("locked_price", { precision: 10, scale: 2 }),
+  lockedPricePerUser: decimal("locked_price_per_user", { precision: 10, scale: 2 }),
+  
+  // Stripe integration
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  stripeCustomerId: text("stripe_customer_id"),
+  
+  // Discount/coupon
+  couponCode: text("coupon_code"),
+  discountPercent: integer("discount_percent").default(0),
+  discountEndDate: timestamp("discount_end_date"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("tenant_subscriptions_tenant_id_idx").on(table.tenantId),
+  planIdIdx: index("tenant_subscriptions_plan_id_idx").on(table.planId),
+  statusIdx: index("tenant_subscriptions_status_idx").on(table.status),
+}));
+
+export const insertTenantSubscriptionSchema = createInsertSchema(tenantSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTenantSubscription = z.infer<typeof insertTenantSubscriptionSchema>;
+export type TenantSubscription = typeof tenantSubscriptions.$inferSelect;
+
+// Plan change history (tracks upgrades/downgrades)
+export const planChangeTypeEnum = pgEnum("plan_change_type", [
+  "upgrade",
+  "downgrade",
+  "trial_conversion",
+  "cancellation",
+  "reactivation"
+]);
+
+export const planChangeHistory = pgTable("plan_change_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  previousPlanId: varchar("previous_plan_id").references(() => subscriptionPlans.id, { onDelete: "set null" }),
+  newPlanId: varchar("new_plan_id").references(() => subscriptionPlans.id, { onDelete: "set null" }),
+  changeType: planChangeTypeEnum("change_type").notNull(),
+  
+  // Proration details
+  proratedAmount: decimal("prorated_amount", { precision: 10, scale: 2 }),
+  effectiveDate: timestamp("effective_date").notNull(),
+  processedAt: timestamp("processed_at"),
+  
+  // Who initiated
+  initiatedBy: varchar("initiated_by").references(() => users.id, { onDelete: "set null" }),
+  reason: text("reason"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("plan_change_history_tenant_id_idx").on(table.tenantId),
+  changeTypeIdx: index("plan_change_history_type_idx").on(table.changeType),
+}));
+
+export const insertPlanChangeHistorySchema = createInsertSchema(planChangeHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertPlanChangeHistory = z.infer<typeof insertPlanChangeHistorySchema>;
+export type PlanChangeHistory = typeof planChangeHistory.$inferSelect;
+
+// Promotional codes / Coupons
+export const couponTypeEnum = pgEnum("coupon_type", [
+  "percent_off",
+  "amount_off",
+  "trial_extension"
+]);
+
+export const coupons = pgTable("coupons", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description"),
+  
+  // Discount type
+  type: couponTypeEnum("type").notNull(),
+  percentOff: integer("percent_off"), // if type = 'percent_off'
+  amountOff: decimal("amount_off", { precision: 10, scale: 2 }), // if type = 'amount_off'
+  currency: varchar("currency", { length: 3 }).default("USD"),
+  trialDaysExtension: integer("trial_days_extension"), // if type = 'trial_extension'
+  
+  // Duration
+  durationMonths: integer("duration_months"), // null = forever
+  
+  // Restrictions
+  applicablePlanIds: text("applicable_plan_ids"), // JSON array of plan IDs, null = all plans
+  maxRedemptions: integer("max_redemptions"),
+  currentRedemptions: integer("current_redemptions").default(0),
+  validFrom: timestamp("valid_from"),
+  validUntil: timestamp("valid_until"),
+  
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  codeIdx: index("coupons_code_idx").on(table.code),
+}));
+
+export const insertCouponSchema = createInsertSchema(coupons).omit({
+  id: true,
+  currentRedemptions: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCoupon = z.infer<typeof insertCouponSchema>;
+export type Coupon = typeof coupons.$inferSelect;
 
 // ===== TENANT CUSTOMIZATION & FEATURE FLAGS =====
 

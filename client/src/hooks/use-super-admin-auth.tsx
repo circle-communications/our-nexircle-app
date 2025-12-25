@@ -46,21 +46,41 @@ export function getSuperAdminAuthHeaders(): Record<string, string> {
 }
 
 // Custom fetch function for super admin API calls
-export async function superAdminFetch(url: string) {
+export async function superAdminFetch(url: string, options?: RequestInit) {
   const token = typeof window !== 'undefined' ? localStorage.getItem('superAdminToken') : null;
   
-  console.log('[superAdminFetch] Fetching:', url, 'Token:', token ? 'EXISTS' : 'NULL');
+  console.log('[superAdminFetch] Fetching:', url, 'Token:', token ? 'EXISTS' : 'NULL', 'Method:', options?.method || 'GET');
+  
+  // Only set Content-Type for string bodies (JSON), not FormData
+  const isJsonBody = options?.body && typeof options.body === 'string';
+  
+  const headers: Record<string, string> = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(isJsonBody ? { 'Content-Type': 'application/json' } : {}),
+  };
   
   const response = await fetch(url, {
+    ...options,
     credentials: "include",
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: {
+      ...headers,
+      ...(options?.headers as Record<string, string> || {}),
+    },
   });
   
   if (!response.ok) {
     throw new Error(`${response.status}: ${await response.text()}`);
   }
   
-  return response.json();
+  // Handle empty responses (e.g., DELETE)
+  const text = await response.text();
+  if (!text) return null;
+  
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
 }
 
 const SuperAdminAuthContext = createContext<SuperAdminAuthContextType>({

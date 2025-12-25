@@ -8058,6 +8058,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Plan Feature Definitions
+  app.get("/api/superadmin/plan-features", requireSuperAdmin, requirePermission('plans:view'), async (req, res) => {
+    try {
+      const features = await db.select()
+        .from(schema.planFeatureDefinitions)
+        .orderBy(schema.planFeatureDefinitions.sortOrder);
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching plan features:", error);
+      res.status(500).json({ error: "Failed to fetch plan features" });
+    }
+  });
+
   // Subscription Plans Management
   app.get("/api/superadmin/plans", requireSuperAdmin, requirePermission('plans:view'), async (req, res) => {
     try {
@@ -8087,20 +8100,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/superadmin/plans", requireSuperAdmin, requirePermission('plans:create'), async (req, res) => {
     try {
-      // Map frontend data to database schema
-      const { monthlyPrice, annualPrice, maxUsers, maxInvoices, maxStorage, features, limits, ...rest } = req.body;
+      const { 
+        monthlyPrice, yearlyPrice, yearlyDiscount, pricePerUser, includedUsers,
+        maxUsers, maxInvoices, maxClients, maxStorage, 
+        features, limits, tier, pricingModel, supportLevel,
+        allowOverage, isPublic, requiresContact, badge, color, trialDays,
+        ...rest 
+      } = req.body;
       
-      // Use monthly price by default, create two plans if annual price is provided
-      const planData = {
+      const planData: any = {
         ...rest,
-        price: monthlyPrice.toString(),
+        tier: tier || 'standard',
+        pricingModel: pricingModel || 'flat',
+        monthlyPrice: (monthlyPrice || 0).toString(),
+        yearlyPrice: yearlyPrice ? yearlyPrice.toString() : null,
+        yearlyDiscount: yearlyDiscount || 0,
+        pricePerUser: pricePerUser ? pricePerUser.toString() : null,
+        includedUsers: includedUsers || 1,
+        trialDays: trialDays || 15,
+        supportLevel: supportLevel || 'email',
+        price: (monthlyPrice || 0).toString(),
         interval: "month" as const,
         features: typeof features === 'string' ? features : JSON.stringify(features || {}),
+        limits: typeof limits === 'string' ? limits : JSON.stringify(limits || {}),
+        allowOverage: allowOverage || false,
+        isPublic: isPublic !== false,
+        requiresContact: requiresContact || false,
+        badge: badge || null,
+        color: color || null,
       };
 
       const plan = await storage.createSubscriptionPlan(planData);
       
-      // Log the action
       await storage.createPlatformAuditLog({
         adminUserId: req.user!.userId,
         action: "plan_created",
@@ -8122,18 +8153,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       
-      // Map frontend data to database schema
-      const { monthlyPrice, annualPrice, maxUsers, maxInvoices, maxStorage, features, limits, ...rest } = req.body;
+      const { 
+        monthlyPrice, yearlyPrice, yearlyDiscount, pricePerUser, includedUsers,
+        maxUsers, maxInvoices, maxClients, maxStorage, 
+        features, limits, tier, pricingModel, supportLevel,
+        allowOverage, isPublic, requiresContact, badge, color, trialDays,
+        ...rest 
+      } = req.body;
       
       const updateData: any = { ...rest };
       
+      if (tier !== undefined) updateData.tier = tier;
+      if (pricingModel !== undefined) updateData.pricingModel = pricingModel;
       if (monthlyPrice !== undefined) {
+        updateData.monthlyPrice = monthlyPrice.toString();
         updateData.price = monthlyPrice.toString();
         updateData.interval = "month";
       }
+      if (yearlyPrice !== undefined) updateData.yearlyPrice = yearlyPrice ? yearlyPrice.toString() : null;
+      if (yearlyDiscount !== undefined) updateData.yearlyDiscount = yearlyDiscount;
+      if (pricePerUser !== undefined) updateData.pricePerUser = pricePerUser ? pricePerUser.toString() : null;
+      if (includedUsers !== undefined) updateData.includedUsers = includedUsers;
+      if (trialDays !== undefined) updateData.trialDays = trialDays;
+      if (supportLevel !== undefined) updateData.supportLevel = supportLevel;
+      if (allowOverage !== undefined) updateData.allowOverage = allowOverage;
+      if (isPublic !== undefined) updateData.isPublic = isPublic;
+      if (requiresContact !== undefined) updateData.requiresContact = requiresContact;
+      if (badge !== undefined) updateData.badge = badge || null;
+      if (color !== undefined) updateData.color = color || null;
       
       if (features !== undefined) {
         updateData.features = typeof features === 'string' ? features : JSON.stringify(features);
+      }
+      if (limits !== undefined) {
+        updateData.limits = typeof limits === 'string' ? limits : JSON.stringify(limits);
       }
       
       const plan = await storage.updateSubscriptionPlan(id, updateData);
@@ -8142,7 +8195,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Plan not found" });
       }
 
-      // Log the action
       await storage.createPlatformAuditLog({
         adminUserId: req.user!.userId,
         action: "plan_updated",
@@ -8163,27 +8215,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/superadmin/plans/:id", requireSuperAdmin, requirePermission('plans:delete'), async (req, res) => {
     try {
       const { id } = req.params;
-      const success = await storage.deleteSubscriptionPlan(id);
       
-      if (!success) {
+      // Instead of deleting, archive the plan (set isActive to false)
+      const plan = await storage.updateSubscriptionPlan(id, { isActive: false, isPublic: false });
+      
+      if (!plan) {
         return res.status(404).json({ error: "Plan not found" });
       }
 
-      // Log the action
       await storage.createPlatformAuditLog({
         adminUserId: req.user!.userId,
-        action: "plan_deleted",
+        action: "plan_archived",
         resourceType: "plan",
         resourceId: id,
-        description: "Subscription plan deleted",
+        description: `Archived subscription plan: ${plan.name}`,
         ipAddress: req.ip,
         userAgent: req.get("user-agent"),
       });
 
       res.json({ success: true });
     } catch (error) {
-      console.error("Error deleting subscription plan:", error);
-      res.status(500).json({ error: "Failed to delete subscription plan" });
+      console.error("Error archiving subscription plan:", error);
+      res.status(500).json({ error: "Failed to archive subscription plan" });
+    }
+  });
+
+  // Public endpoint for plan comparison (tenant-facing)
+  app.get("/api/subscription-plans", async (req, res) => {
+    try {
+      const plans = await db.select()
+        .from(schema.subscriptionPlans)
+        .where(and(
+          eq(schema.subscriptionPlans.isActive, true),
+          eq(schema.subscriptionPlans.isPublic, true)
+        ))
+        .orderBy(schema.subscriptionPlans.sortOrder);
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching public plans:", error);
+      res.status(500).json({ error: "Failed to fetch subscription plans" });
     }
   });
 
