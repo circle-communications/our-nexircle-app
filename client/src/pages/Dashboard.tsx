@@ -21,6 +21,7 @@ import EnhancedKPICard from "@/components/EnhancedKPICard";
 import ProgressRing from "@/components/ProgressRing";
 import MetricBar from "@/components/MetricBar";
 import AnimatedCounter from "@/components/AnimatedCounter";
+import DashboardNotifications from "@/components/DashboardNotifications";
 
 const PREFERENCES_KEY = 'dashboard_preferences';
 
@@ -306,6 +307,8 @@ export default function Dashboard() {
         </div>
         <DashboardSettings preferences={preferences} onPreferencesChange={setPreferences} />
       </div>
+
+      <DashboardNotifications />
 
       {visibleWidgets > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

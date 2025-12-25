@@ -3028,6 +3028,121 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard notifications for tenants
+  app.get("/api/dashboard/notifications", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const notifications: Array<{
+        id: string;
+        type: 'warning' | 'info' | 'error' | 'success';
+        title: string;
+        message: string;
+        action?: { label: string; href: string };
+        dismissible: boolean;
+      }> = [];
+
+      // Get tenant info for subscription checks
+      if (req.user?.tenantId) {
+        const tenant = await storage.getTenant(req.user.tenantId);
+        
+        if (tenant) {
+          // Check subscription expiry
+          if (tenant.subscriptionEndsAt) {
+            const now = new Date();
+            const expiryDate = new Date(tenant.subscriptionEndsAt);
+            const daysRemaining = Math.ceil((expiryDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+            
+            if (daysRemaining <= 0) {
+              notifications.push({
+                id: 'subscription-expired',
+                type: 'error',
+                title: 'Subscription Expired',
+                message: 'Your subscription has expired. Please renew to continue using all features.',
+                action: { label: 'Renew Now', href: '/settings' },
+                dismissible: false,
+              });
+            } else if (daysRemaining <= 7) {
+              notifications.push({
+                id: 'subscription-expiring',
+                type: 'warning',
+                title: 'Subscription Expiring Soon',
+                message: `Your subscription expires in ${daysRemaining} day${daysRemaining > 1 ? 's' : ''}. Renew now to avoid service interruption.`,
+                action: { label: 'Manage Subscription', href: '/settings' },
+                dismissible: true,
+              });
+            }
+          }
+
+          // Check trial expiry
+          if (tenant.status === 'trial' && tenant.trialEndsAt) {
+            const now = new Date();
+            const trialEnd = new Date(tenant.trialEndsAt);
+            const daysRemaining = Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+            
+            if (daysRemaining <= 3 && daysRemaining > 0) {
+              notifications.push({
+                id: 'trial-expiring',
+                type: 'warning',
+                title: 'Trial Ending Soon',
+                message: `Your free trial ends in ${daysRemaining} day${daysRemaining > 1 ? 's' : ''}. Upgrade to keep your data and continue using the platform.`,
+                action: { label: 'Upgrade Now', href: '/settings' },
+                dismissible: true,
+              });
+            }
+          }
+        }
+      }
+
+      // Check for overdue invoices
+      const invoices = await storage.getInvoices(ctx);
+      const now = new Date();
+      const overdueInvoices = invoices.filter(inv => {
+        // Include invoices with status 'overdue', 'sent', or 'partially_paid' that are past due
+        if (inv.status === 'overdue') return true;
+        if (inv.status !== 'sent' && inv.status !== 'partially_paid') return false;
+        const dueDate = new Date(inv.dueDate);
+        return dueDate < now;
+      });
+
+      if (overdueInvoices.length > 0) {
+        // Use amountDue instead of total for accurate outstanding balance
+        const totalOverdue = overdueInvoices.reduce((sum, inv) => sum + parseFloat(inv.amountDue || inv.total || '0'), 0);
+        notifications.push({
+          id: 'overdue-invoices',
+          type: 'warning',
+          title: `${overdueInvoices.length} Overdue Invoice${overdueInvoices.length > 1 ? 's' : ''}`,
+          message: `You have ${overdueInvoices.length} overdue invoice${overdueInvoices.length > 1 ? 's' : ''} totaling $${totalOverdue.toFixed(2)} outstanding. Follow up with clients to collect payment.`,
+          action: { label: 'View Invoices', href: '/invoices' },
+          dismissible: true,
+        });
+      }
+
+      // Check for invoices due soon (within 3 days)
+      const invoicesDueSoon = invoices.filter(inv => {
+        if (inv.status !== 'sent' && inv.status !== 'partially_paid') return false;
+        const dueDate = new Date(inv.dueDate);
+        const daysUntilDue = Math.ceil((dueDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        return daysUntilDue >= 0 && daysUntilDue <= 3;
+      });
+
+      if (invoicesDueSoon.length > 0) {
+        notifications.push({
+          id: 'invoices-due-soon',
+          type: 'info',
+          title: `${invoicesDueSoon.length} Invoice${invoicesDueSoon.length > 1 ? 's' : ''} Due Soon`,
+          message: `You have ${invoicesDueSoon.length} invoice${invoicesDueSoon.length > 1 ? 's' : ''} due within the next 3 days.`,
+          action: { label: 'View Invoices', href: '/invoices' },
+          dismissible: true,
+        });
+      }
+
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
   app.get("/api/reports/analytics", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
