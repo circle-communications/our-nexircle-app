@@ -146,6 +146,19 @@ const TIER_ICONS: Record<string, typeof Crown> = {
   enterprise: Building2,
 };
 
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  INR: '₹',
+  EUR: '€',
+  GBP: '£',
+  AUD: 'A$',
+  CAD: 'C$',
+};
+
+function getCurrencySymbol(currency: string): string {
+  return CURRENCY_SYMBOLS[currency] || currency + ' ';
+}
+
 function parseJsonField<T>(value: T | string | null): T | null {
   if (value === null || value === undefined) return null;
   if (typeof value === 'string') {
@@ -478,7 +491,7 @@ export default function PlansManagement() {
                   
                   <CardContent className="text-center">
                     <div className="mb-4">
-                      <span className="text-4xl font-bold">${price.toFixed(2)}</span>
+                      <span className="text-4xl font-bold">{getCurrencySymbol(plan.currency)}{price.toLocaleString()}</span>
                       <span className="text-muted-foreground">/mo</span>
                       {billingView === "yearly" && plan.yearlyDiscount && plan.yearlyDiscount > 0 && (
                         <Badge variant="secondary" className="ml-2">
@@ -489,7 +502,7 @@ export default function PlansManagement() {
                     
                     <div className="text-sm text-muted-foreground mb-4">
                       {plan.pricingModel === "per_user" && (
-                        <span>+${plan.pricePerUser}/user after {plan.includedUsers}</span>
+                        <span>+{getCurrencySymbol(plan.currency)}{plan.pricePerUser}/user after {plan.includedUsers}</span>
                       )}
                       {plan.pricingModel === "flat" && (
                         <span>Up to {plan.includedUsers} users included</span>
@@ -590,7 +603,7 @@ export default function PlansManagement() {
                       <td className="p-4 font-medium">Price (Monthly)</td>
                       {sortedPlans.filter(p => p.isPublic).map(plan => (
                         <td key={plan.id} className="text-center p-4 font-bold">
-                          ${parseFloat(plan.monthlyPrice).toFixed(2)}
+                          {getCurrencySymbol(plan.currency)}{parseFloat(plan.monthlyPrice).toLocaleString()}
                         </td>
                       ))}
                     </tr>
