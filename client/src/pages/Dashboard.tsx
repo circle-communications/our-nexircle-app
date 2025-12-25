@@ -253,7 +253,7 @@ export default function Dashboard() {
           : inv.status === "overdue"
           ? `Overdue - ${currencySymbol}${parseFloat(inv.amountDue || inv.total).toLocaleString()}`
           : `${inv.status.charAt(0).toUpperCase() + inv.status.slice(1).replace('_', ' ')} - ${currencySymbol}${parseFloat(inv.total).toLocaleString()}`,
-        timestamp: inv.updatedAt || inv.createdAt,
+        timestamp: String(inv.updatedAt || inv.createdAt),
         status: statusMap[inv.status] || "pending",
       });
     });
@@ -275,7 +275,7 @@ export default function Dashboard() {
           : del.status === "out_for_delivery"
           ? "Out for delivery"
           : del.status.charAt(0).toUpperCase() + del.status.slice(1).replace('_', ' '),
-        timestamp: del.updatedAt || del.createdAt,
+        timestamp: String(del.updatedAt || del.createdAt),
         status: statusMap[del.status] || "pending",
       });
     });
