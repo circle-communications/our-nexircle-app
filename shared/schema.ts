@@ -1969,7 +1969,11 @@ export const platformAuditActionEnum = pgEnum("platform_audit_action", [
   "super_admin_login",
   "bulk_operation",
   "data_export",
-  "system_maintenance"
+  "system_maintenance",
+  "subscription_reminder_sent",
+  "subscription_expired",
+  "credit_issued",
+  "invoice_refunded"
 ]);
 
 // Platform-wide Audit Logs (Super Admin actions)

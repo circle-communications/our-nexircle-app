@@ -6,6 +6,7 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { setupPassport } from "./passport";
 import { trialMonitor } from "./services/trial-monitor";
+import { subscriptionMonitor } from "./services/subscription-monitor";
 import { scheduledEmailProcessor } from "./services/scheduledEmailProcessor";
 
 const app = express();
@@ -98,6 +99,10 @@ app.use((req, res, next) => {
   // Start background job for trial period monitoring
   trialMonitor.start();
   log("✅ Trial monitoring service started");
+
+  // Start subscription expiry monitoring
+  subscriptionMonitor.start();
+  log("✅ Subscription monitoring service started");
 
   // Start scheduled email processor
   scheduledEmailProcessor.start();
