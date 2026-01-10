@@ -311,7 +311,7 @@ export default function Dashboard() {
       <DashboardNotifications />
 
       {visibleWidgets > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {preferences.widgets.revenue && (
             <EnhancedKPICard
               title="Total Revenue"
@@ -545,7 +545,7 @@ export default function Dashboard() {
       </div>
 
       {visibleActions > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {preferences.quickActions.createInvoice && (
             <Link href="/invoices/new">
               <Card className="hover-lift cursor-pointer group h-full">
@@ -1016,7 +1016,7 @@ export default function Dashboard() {
             <h2 className="text-xl font-semibold">Client Insights</h2>
           </div>
           
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <EnhancedKPICard
               title="Total Clients"
               value={clientAnalytics.summary.totalClients}
