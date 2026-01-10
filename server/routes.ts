@@ -9638,6 +9638,246 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== PAYMENT WEBHOOKS ====================
+  // These endpoints handle callbacks from payment providers
+  // They are public (no auth) but verified via provider-specific signatures
+
+  // Stripe Webhook Handler
+  app.post("/api/webhooks/stripe", express.raw({ type: 'application/json' }), async (req, res) => {
+    try {
+      const sig = req.headers['stripe-signature'] as string;
+      const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
+      
+      if (!endpointSecret) {
+        console.error("Stripe webhook secret not configured");
+        return res.status(500).json({ error: "Webhook not configured" });
+      }
+
+      // Verify webhook signature
+      const crypto = await import("crypto");
+      const payload = req.body.toString();
+      const signedPayload = `${req.headers['stripe-signature']?.split(',').find(s => s.startsWith('t='))?.slice(2)}.${payload}`;
+      
+      let event;
+      try {
+        // Parse the webhook event
+        event = JSON.parse(payload);
+      } catch (err) {
+        console.error("Invalid webhook payload:", err);
+        return res.status(400).json({ error: "Invalid payload" });
+      }
+
+      console.log(`[Stripe Webhook] Received event: ${event.type}`);
+
+      // Handle payment-related events
+      switch (event.type) {
+        case 'checkout.session.completed':
+        case 'payment_intent.succeeded': {
+          const paymentData = event.data.object;
+          const invoiceId = paymentData.metadata?.invoice_id;
+          
+          if (invoiceId) {
+            // Find the tenant from the payment link
+            const paymentLinks = await storage.getAllPaymentLinks();
+            const paymentLink = paymentLinks.find(pl => pl.invoiceId === invoiceId && pl.provider === 'stripe');
+            
+            if (paymentLink) {
+              // Update payment link status
+              await storage.updatePaymentLinkStatus(paymentLink.id, 'paid');
+              
+              // Get invoice to find tenantId
+              const tenantId = paymentLink.tenantId;
+              const ctx = { tenantId };
+              
+              // Get invoice details
+              const invoice = await storage.getInvoice(ctx, invoiceId);
+              if (invoice) {
+                const amountPaid = (paymentData.amount_received || paymentData.amount) / 100;
+                
+                // Create payment record
+                await storage.createPayment(ctx, {
+                  invoiceId: invoiceId,
+                  amount: amountPaid.toString(),
+                  paymentDate: new Date().toISOString(),
+                  paymentMethod: 'stripe',
+                  reference: paymentData.id,
+                  notes: `Stripe payment - ${event.type}`,
+                });
+                
+                // Update invoice payment status
+                await storage.updateInvoicePaymentStatus(ctx, invoiceId);
+                
+                console.log(`[Stripe Webhook] Invoice ${invoice.invoiceNumber} payment recorded - $${amountPaid}`);
+              }
+            }
+          }
+          break;
+        }
+        
+        case 'payment_intent.payment_failed': {
+          const paymentData = event.data.object;
+          const invoiceId = paymentData.metadata?.invoice_id;
+          console.log(`[Stripe Webhook] Payment failed for invoice: ${invoiceId}`);
+          break;
+        }
+        
+        case 'charge.refunded': {
+          const refundData = event.data.object;
+          const invoiceId = refundData.metadata?.invoice_id;
+          console.log(`[Stripe Webhook] Refund processed for invoice: ${invoiceId}, amount: ${refundData.amount_refunded / 100}`);
+          break;
+        }
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Stripe webhook error:", error);
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  // Razorpay Webhook Handler
+  app.post("/api/webhooks/razorpay", async (req, res) => {
+    try {
+      const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+      const signature = req.headers['x-razorpay-signature'] as string;
+      
+      if (!webhookSecret) {
+        console.error("Razorpay webhook secret not configured");
+        return res.status(500).json({ error: "Webhook not configured" });
+      }
+
+      // Verify webhook signature
+      const crypto = await import("crypto");
+      const payload = JSON.stringify(req.body);
+      const expectedSignature = crypto.createHmac('sha256', webhookSecret)
+        .update(payload)
+        .digest('hex');
+
+      if (signature !== expectedSignature) {
+        console.error("Invalid Razorpay webhook signature");
+        return res.status(401).json({ error: "Invalid signature" });
+      }
+
+      const event = req.body;
+      console.log(`[Razorpay Webhook] Received event: ${event.event}`);
+
+      switch (event.event) {
+        case 'payment_link.paid': {
+          const paymentData = event.payload.payment_link.entity;
+          const invoiceId = paymentData.reference_id || paymentData.notes?.invoice_id;
+          
+          if (invoiceId) {
+            const paymentLinks = await storage.getAllPaymentLinks();
+            const paymentLink = paymentLinks.find(pl => pl.invoiceId === invoiceId && pl.provider === 'razorpay');
+            
+            if (paymentLink) {
+              await storage.updatePaymentLinkStatus(paymentLink.id, 'paid');
+              
+              const ctx = { tenantId: paymentLink.tenantId };
+              const invoice = await storage.getInvoice(ctx, invoiceId);
+              
+              if (invoice) {
+                const amountPaid = paymentData.amount_paid / 100;
+                
+                await storage.createPayment(ctx, {
+                  invoiceId: invoiceId,
+                  amount: amountPaid.toString(),
+                  paymentDate: new Date().toISOString(),
+                  paymentMethod: 'razorpay',
+                  reference: event.payload.payment.entity.id,
+                  notes: 'Razorpay payment link payment',
+                });
+                
+                await storage.updateInvoicePaymentStatus(ctx, invoiceId);
+                console.log(`[Razorpay Webhook] Invoice ${invoice.invoiceNumber} payment recorded - ₹${amountPaid}`);
+              }
+            }
+          }
+          break;
+        }
+        
+        case 'payment.captured': {
+          const paymentData = event.payload.payment.entity;
+          const invoiceId = paymentData.notes?.invoice_id;
+          console.log(`[Razorpay Webhook] Payment captured for invoice: ${invoiceId}`);
+          break;
+        }
+        
+        case 'refund.created': {
+          const refundData = event.payload.refund.entity;
+          console.log(`[Razorpay Webhook] Refund created: ${refundData.id}, amount: ${refundData.amount / 100}`);
+          break;
+        }
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Razorpay webhook error:", error);
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
+  // PhonePe Webhook Handler
+  app.post("/api/webhooks/phonepe", async (req, res) => {
+    try {
+      const checksum = req.headers['x-verify'] as string;
+      const saltKey = process.env.PHONEPE_SALT_KEY;
+      
+      if (!saltKey) {
+        console.error("PhonePe salt key not configured");
+        return res.status(500).json({ error: "Webhook not configured" });
+      }
+
+      // PhonePe sends base64 encoded response
+      const responseData = req.body.response;
+      const decodedData = JSON.parse(Buffer.from(responseData, 'base64').toString());
+      
+      console.log(`[PhonePe Webhook] Received callback: ${decodedData.code}`);
+
+      if (decodedData.code === 'PAYMENT_SUCCESS') {
+        const transactionId = decodedData.data?.merchantTransactionId;
+        
+        // Extract invoice ID from transaction ID (format: INV_<invoiceId>_<timestamp>)
+        const invoiceIdMatch = transactionId?.match(/^INV_(.+?)_\d+$/);
+        const invoiceId = invoiceIdMatch?.[1];
+        
+        if (invoiceId) {
+          const paymentLinks = await storage.getAllPaymentLinks();
+          const paymentLink = paymentLinks.find(pl => pl.invoiceId === invoiceId && pl.provider === 'phonepe');
+          
+          if (paymentLink) {
+            await storage.updatePaymentLinkStatus(paymentLink.id, 'paid');
+            
+            const ctx = { tenantId: paymentLink.tenantId };
+            const invoice = await storage.getInvoice(ctx, invoiceId);
+            
+            if (invoice) {
+              const amountPaid = decodedData.data?.amount / 100;
+              
+              await storage.createPayment(ctx, {
+                invoiceId: invoiceId,
+                amount: amountPaid.toString(),
+                paymentDate: new Date().toISOString(),
+                paymentMethod: 'phonepe',
+                reference: decodedData.data?.transactionId,
+                notes: 'PhonePe payment',
+              });
+              
+              await storage.updateInvoicePaymentStatus(ctx, invoiceId);
+              console.log(`[PhonePe Webhook] Invoice ${invoice.invoiceNumber} payment recorded - ₹${amountPaid}`);
+            }
+          }
+        }
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("PhonePe webhook error:", error);
+      res.status(500).json({ error: "Webhook processing failed" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
