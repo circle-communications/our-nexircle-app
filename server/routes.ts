@@ -6312,10 +6312,96 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Estimate not found" });
       }
 
-      res.json(estimateData);
+      const companySettings = await storage.getCompanySettings(ctx);
+
+      res.json({
+        ...estimateData,
+        companySettings: companySettings ? {
+          name: companySettings.name,
+          email: companySettings.email,
+          phone: companySettings.phone,
+          address: companySettings.address,
+          city: companySettings.city,
+          state: companySettings.state,
+          zipCode: companySettings.zipCode,
+          country: companySettings.country,
+          logoUrl: companySettings.logoUrl,
+        } : null,
+      });
     } catch (error) {
       console.error("Error fetching portal estimate:", error);
       res.status(500).json({ error: "Failed to fetch estimate" });
+    }
+  });
+
+  // Portal: Download estimate PDF
+  app.get("/api/portal/estimates/:id/pdf", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const result = await storage.getEstimateWithItems(ctx, req.params.id);
+      
+      if (!result || result.estimate.clientId !== portalCtx.clientId) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+
+      const { estimate, items, client } = result;
+      
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const companySettings = await storage.getCompanySettings(ctx);
+      
+      const pdfGeneratorModule = await import("./services/pdfGenerator");
+      const pdfGenerator = pdfGeneratorModule.pdfGenerator;
+
+      const estimateData = {
+        estimateNumber: estimate.estimateNumber,
+        estimateDate: new Date(estimate.estimateDate),
+        expiryDate: new Date(estimate.validUntil),
+        client: {
+          name: client.name,
+          email: client.email || undefined,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          billingAddress: client.billingAddress || undefined,
+          gstNumber: client.gstNumber || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount || "0",
+          taxRate: item.taxRate || "0",
+          amount: item.amount,
+        })),
+        subtotal: estimate.subtotal,
+        discount: estimate.discount || "0",
+        taxAmount: estimate.taxAmount || "0",
+        total: estimate.total,
+        currency: estimate.currency,
+        reference: estimate.reference || undefined,
+        terms: estimate.terms || undefined,
+        notes: estimate.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateEstimatePdf(estimateData, companySettings);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="estimate-${estimate.estimateNumber}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating portal estimate PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
     }
   });
 
@@ -6380,6 +6466,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching portal payments:", error);
       res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  // Portal: Download payment receipt
+  app.get("/api/portal/payments/:id/receipt", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const payment = await storage.getPayment(ctx, req.params.id);
+      
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
+      // Verify payment belongs to client's invoice
+      const invoice = await storage.getInvoice(ctx, payment.invoiceId);
+      if (!invoice || invoice.clientId !== portalCtx.clientId) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+
+      const client = await storage.getClient(ctx, invoice.clientId);
+      const companySettings = await storage.getCompanySettings(ctx);
+      
+      const pdfGeneratorModule = await import("./services/pdfGenerator");
+      const pdfGenerator = pdfGeneratorModule.pdfGenerator;
+
+      const receiptData = {
+        receiptNumber: `RCP-${payment.id.slice(0, 8).toUpperCase()}`,
+        paymentDate: new Date(payment.paymentDate),
+        invoiceNumber: invoice.invoiceNumber,
+        client: client ? {
+          name: client.name,
+          email: client.email || undefined,
+          company: client.company || undefined,
+        } : { name: "Unknown" },
+        paymentAmount: payment.amount,
+        paymentMethod: payment.paymentMethod,
+        currency: invoice.currency,
+        notes: payment.reference || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generatePaymentReceiptPdf(receiptData, companySettings);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="receipt-${invoice.invoiceNumber}-${payment.id.slice(0, 8)}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating portal payment receipt:", error);
+      res.status(500).json({ error: "Failed to generate receipt" });
+    }
+  });
+
+  // Portal: Get client profile
+  app.get("/api/portal/profile", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const client = await storage.getClient(ctx, portalCtx.clientId);
+      
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      res.json({
+        id: client.id,
+        name: client.name,
+        email: client.email,
+        phone: client.phone,
+        company: client.company,
+        billingAddress: client.billingAddress,
+        shippingAddress: client.shippingAddress,
+        preferences: client.portalPreferences || {
+          emailNotifications: true,
+          paymentReminders: true,
+        },
+      });
+    } catch (error) {
+      console.error("Error fetching portal profile:", error);
+      res.status(500).json({ error: "Failed to fetch profile" });
+    }
+  });
+
+  // Portal: Update client profile
+  app.put("/api/portal/profile", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const { name, email, phone, company, billingAddress, shippingAddress, emailNotifications, paymentReminders } = req.body;
+
+      const updatedClient = await storage.updateClient(ctx, portalCtx.clientId, {
+        name,
+        email,
+        phone: phone || null,
+        company: company || null,
+        billingAddress: billingAddress || null,
+        shippingAddress: shippingAddress || null,
+        portalPreferences: {
+          emailNotifications: emailNotifications ?? true,
+          paymentReminders: paymentReminders ?? true,
+        },
+      });
+
+      if (!updatedClient) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      res.json({ success: true, client: updatedClient });
+    } catch (error) {
+      console.error("Error updating portal profile:", error);
+      res.status(500).json({ error: "Failed to update profile" });
     }
   });
 

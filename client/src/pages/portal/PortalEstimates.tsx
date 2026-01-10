@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { ArrowLeft, FileCheck, Check, X } from "lucide-react";
+import { ArrowLeft, FileCheck, Check, X, Eye } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -207,15 +207,17 @@ export default function PortalEstimates() {
                         <TableCell className="text-right font-medium">{formatCurrency(parseFloat(estimate.total))}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
+                            <Link href={`/client-portal/estimates/${estimate.id}`}>
+                              <Button size="sm" variant="ghost" data-testid={`button-view-${estimate.id}`}>
+                                <Eye className="w-4 h-4 mr-1" />
+                                View
+                              </Button>
+                            </Link>
                             {estimate.status === "sent" && (
                               <>
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
-                                    <Button
-                                      size="sm"
-                                      variant="default"
-                                      data-testid={`button-approve-${estimate.id}`}
-                                    >
+                                    <Button size="sm" variant="default" data-testid={`button-approve-${estimate.id}`}>
                                       <Check className="w-4 h-4 mr-1" />
                                       Approve
                                     </Button>
@@ -230,10 +232,7 @@ export default function PortalEstimates() {
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
                                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                      <AlertDialogAction
-                                        onClick={() => approveMutation.mutate(estimate.id)}
-                                        disabled={approveMutation.isPending}
-                                      >
+                                      <AlertDialogAction onClick={() => approveMutation.mutate(estimate.id)} disabled={approveMutation.isPending}>
                                         {approveMutation.isPending ? "Approving..." : "Approve"}
                                       </AlertDialogAction>
                                     </AlertDialogFooter>
@@ -242,11 +241,7 @@ export default function PortalEstimates() {
 
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      data-testid={`button-decline-${estimate.id}`}
-                                    >
+                                    <Button size="sm" variant="outline" data-testid={`button-decline-${estimate.id}`}>
                                       <X className="w-4 h-4 mr-1" />
                                       Decline
                                     </Button>
@@ -261,25 +256,13 @@ export default function PortalEstimates() {
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
                                       <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                      <AlertDialogAction
-                                        onClick={() => declineMutation.mutate(estimate.id)}
-                                        disabled={declineMutation.isPending}
-                                        className="bg-destructive hover:bg-destructive/90"
-                                      >
+                                      <AlertDialogAction onClick={() => declineMutation.mutate(estimate.id)} disabled={declineMutation.isPending} className="bg-destructive hover:bg-destructive/90">
                                         {declineMutation.isPending ? "Declining..." : "Decline"}
                                       </AlertDialogAction>
                                     </AlertDialogFooter>
                                   </AlertDialogContent>
                                 </AlertDialog>
                               </>
-                            )}
-                            {estimate.status !== "sent" && (
-                              <span className="text-sm text-muted-foreground px-2">
-                                {estimate.status === "approved" && "Approved"}
-                                {estimate.status === "declined" && "Declined"}
-                                {estimate.status === "converted" && "Converted to Invoice"}
-                                {estimate.status === "expired" && "Expired"}
-                              </span>
                             )}
                           </div>
                         </TableCell>

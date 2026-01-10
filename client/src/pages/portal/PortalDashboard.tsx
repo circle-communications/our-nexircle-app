@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { FileText, FileCheck, Receipt, LogOut, DollarSign, AlertCircle } from "lucide-react";
+import { FileText, FileCheck, Receipt, LogOut, DollarSign, AlertCircle, User } from "lucide-react";
 
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -94,10 +94,18 @@ export default function PortalDashboard() {
               <p className="text-sm md:text-base text-muted-foreground">{summary.client.company}</p>
             )}
           </div>
-          <Button variant="outline" onClick={handleLogout} data-testid="button-logout">
-            <LogOut className="w-4 h-4 mr-2" />
-            Logout
-          </Button>
+          <div className="flex gap-2">
+            <Link href="/client-portal/profile">
+              <Button variant="outline" data-testid="button-profile">
+                <User className="w-4 h-4 mr-2" />
+                Profile
+              </Button>
+            </Link>
+            <Button variant="outline" onClick={handleLogout} data-testid="button-logout">
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
@@ -238,9 +246,13 @@ export default function PortalDashboard() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <p className="text-sm text-muted-foreground text-center py-8">
-                  Payment history feature coming soon
-                </p>
+                <div className="text-center py-8">
+                  <Link href="/client-portal/payments">
+                    <Button data-testid="button-view-payments">
+                      View Payment History
+                    </Button>
+                  </Link>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

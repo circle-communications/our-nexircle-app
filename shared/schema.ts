@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum, index, uniqueIndex, check } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean, pgEnum, index, uniqueIndex, check, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -197,6 +197,7 @@ export const clients = pgTable("clients", {
   portalEnabled: boolean("portal_enabled").default(false),
   portalLoginEmail: text("portal_login_email"),
   portalLastAccessed: timestamp("portal_last_accessed"),
+  portalPreferences: jsonb("portal_preferences").$type<{ emailNotifications: boolean; paymentReminders: boolean }>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
