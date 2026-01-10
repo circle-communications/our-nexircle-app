@@ -640,6 +640,7 @@ export const integrationProviderEnum = pgEnum("integration_provider", [
   "stripe",
   "paypal",
   "razorpay",
+  "phonepe",
   "gmail",
   "outlook",
   "sendgrid",
@@ -1308,6 +1309,7 @@ export const paymentProviderEnum = pgEnum("payment_provider", [
   "stripe",
   "paypal",
   "razorpay",
+  "phonepe",
   "square"
 ]);
 

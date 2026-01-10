@@ -35,6 +35,8 @@ export class PaymentLinkService {
           return await this.generatePayPalLink(options);
         case "razorpay":
           return await this.generateRazorpayLink(options);
+        case "phonepe":
+          return await this.generatePhonePeLink(options);
         default:
           throw new Error(`Unsupported payment provider: ${this.provider}`);
       }
@@ -167,6 +169,62 @@ export class PaymentLinkService {
       qrCodeUrl: data.short_url,
     };
   }
+
+  private async generatePhonePeLink(options: PaymentLinkOptions): Promise<PaymentLinkResult> {
+    // PhonePe Payment Gateway API
+    // Uses PhonePe's Standard Checkout integration
+    const crypto = await import("crypto");
+    
+    const merchantId = this.apiKey;
+    const saltKey = this.apiSecret || "";
+    const saltIndex = "1"; // Default salt index
+    
+    const transactionId = `INV_${options.invoice.id}_${Date.now()}`;
+    const amountInPaise = Math.round(options.amount * 100);
+    
+    const payload = {
+      merchantId: merchantId,
+      merchantTransactionId: transactionId,
+      merchantUserId: options.invoice.clientId || "GUEST",
+      amount: amountInPaise,
+      redirectUrl: `${process.env.APP_URL || 'https://app.nexircle.com'}/payment/success?txnId=${transactionId}`,
+      redirectMode: "REDIRECT",
+      callbackUrl: `${process.env.APP_URL || 'https://app.nexircle.com'}/api/webhooks/phonepe`,
+      paymentInstrument: {
+        type: "PAY_PAGE"
+      }
+    };
+    
+    const payloadBase64 = Buffer.from(JSON.stringify(payload)).toString("base64");
+    const checksum = crypto.createHash("sha256")
+      .update(payloadBase64 + "/pg/v1/pay" + saltKey)
+      .digest("hex") + "###" + saltIndex;
+    
+    const response = await fetch("https://api.phonepe.com/apis/hermes/pg/v1/pay", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-VERIFY": checksum,
+      },
+      body: JSON.stringify({
+        request: payloadBase64
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || "Failed to create PhonePe payment link");
+    }
+
+    const paymentUrl = data.data?.instrumentResponse?.redirectInfo?.url;
+    
+    return {
+      success: true,
+      paymentUrl: paymentUrl,
+      qrCodeUrl: paymentUrl,
+    };
+  }
 }
 
 // Helper function to get active payment integration
@@ -182,7 +240,7 @@ export async function getActivePaymentIntegration(storage: any, provider?: strin
   
   // Get any active payment provider
   return integrations.find((int: Integration) => 
-    (int.provider === "stripe" || int.provider === "paypal" || int.provider === "razorpay") && 
+    (int.provider === "stripe" || int.provider === "paypal" || int.provider === "razorpay" || int.provider === "phonepe") && 
     int.isEnabled
   ) || null;
 }
