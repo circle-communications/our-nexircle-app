@@ -99,7 +99,7 @@ export default function ExpenseDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
           <Link href="/expenses">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -107,11 +107,11 @@ export default function ExpenseDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">Expense Details</h1>
-            <p className="text-muted-foreground">{expense.category}</p>
+            <h1 className="text-2xl md:text-3xl font-bold">Expense Details</h1>
+            <p className="text-sm md:text-base text-muted-foreground">{expense.category}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
             {isDownloadingPDF ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

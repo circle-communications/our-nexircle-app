@@ -100,8 +100,8 @@ export default function ItemForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "New"} Item</h1>
-          <p className="text-muted-foreground">{isEditing ? "Update item information" : "Add a new product or service to your catalog"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditing ? "Edit" : "New"} Item</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditing ? "Update item information" : "Add a new product or service to your catalog"}</p>
         </div>
       </div>
 

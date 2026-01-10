@@ -322,8 +322,8 @@ export default function InvoiceForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Invoice" : "New Invoice"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update invoice details" : "Create a new invoice for your client"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Invoice" : "New Invoice"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update invoice details" : "Create a new invoice for your client"}</p>
         </div>
       </div>
 

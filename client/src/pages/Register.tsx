@@ -259,7 +259,7 @@ export default function Register() {
           <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary text-primary-foreground">
             <FileText className="w-7 h-7" />
           </div>
-          <h1 className="text-3xl font-bold">Nexircle</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">Nexircle</h1>
         </div>
 
         <Card>

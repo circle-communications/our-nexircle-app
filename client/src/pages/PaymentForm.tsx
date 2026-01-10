@@ -118,8 +118,8 @@ export default function PaymentForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Payment" : "Record Payment"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update payment details" : "Record a payment received from a client"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Payment" : "Record Payment"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update payment details" : "Record a payment received from a client"}</p>
         </div>
       </div>
 

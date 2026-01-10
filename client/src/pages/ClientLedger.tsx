@@ -91,7 +91,7 @@ export default function ClientLedger() {
 
   return (
     <div className="space-y-6 p-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/clients">
             <Button variant="ghost" size="icon" data-testid="button-back">
@@ -99,8 +99,8 @@ export default function ClientLedger() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold" data-testid="text-client-name">{ledger.client.name}</h1>
-            <p className="text-muted-foreground">Account Ledger & Balance Sheet</p>
+            <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-client-name">{ledger.client.name}</h1>
+            <p className="text-sm md:text-base text-muted-foreground">Account Ledger & Balance Sheet</p>
           </div>
         </div>
       </div>

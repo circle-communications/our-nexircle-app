@@ -90,7 +90,7 @@ export default function RecurringInvoiceDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
           <Link href="/recurring-invoices">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -98,11 +98,11 @@ export default function RecurringInvoiceDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">{recurringInvoice.recurringNumber}</h1>
-            <p className="text-muted-foreground">Recurring Invoice Details</p>
+            <h1 className="text-2xl md:text-3xl font-bold">{recurringInvoice.recurringNumber}</h1>
+            <p className="text-sm md:text-base text-muted-foreground">Recurring Invoice Details</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/recurring-invoices/${params.id}/edit`}>
             <Button data-testid="button-edit">
               <Edit className="mr-2 h-4 w-4" />

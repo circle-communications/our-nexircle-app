@@ -202,7 +202,7 @@ export default function DeliveryNoteDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/delivery-notes">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -210,11 +210,11 @@ export default function DeliveryNoteDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-semibold">{deliveryNote.deliveryNoteNumber}</h1>
-            <p className="text-muted-foreground">Delivery note details and tracking</p>
+            <h1 className="text-2xl md:text-3xl font-semibold">{deliveryNote.deliveryNoteNumber}</h1>
+            <p className="text-sm md:text-base text-muted-foreground">Delivery note details and tracking</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {getNextStatusActions().map((action) => (
             <Button
               key={action.status}

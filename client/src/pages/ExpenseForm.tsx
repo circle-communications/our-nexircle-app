@@ -102,8 +102,8 @@ export default function ExpenseForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Expense" : "Record Expense"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update expense details" : "Add a new business expense to your records"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Expense" : "Record Expense"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update expense details" : "Add a new business expense to your records"}</p>
         </div>
       </div>
 

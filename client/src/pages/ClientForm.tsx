@@ -105,8 +105,8 @@ export default function ClientForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "New"} Client</h1>
-          <p className="text-muted-foreground">{isEditing ? "Update client information" : "Add a new client to your system"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditing ? "Edit" : "New"} Client</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditing ? "Update client information" : "Add a new client to your system"}</p>
         </div>
       </div>
 

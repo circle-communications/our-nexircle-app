@@ -152,10 +152,10 @@ export default function AuditTrail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">Audit Trail & Security</h1>
-          <p className="text-muted-foreground">Monitor activity and detect anomalies</p>
+          <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Audit Trail & Security</h1>
+          <p className="text-sm md:text-base text-muted-foreground">Monitor activity and detect anomalies</p>
         </div>
         <Button
           onClick={() => detectAnomaliesMutation.mutate()}

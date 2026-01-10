@@ -85,13 +85,13 @@ export default function PortalDashboard() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
       <div className="max-w-7xl mx-auto p-6">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold" data-testid="text-dashboard-title">
+            <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-dashboard-title">
               Welcome, {clientName}
             </h1>
             {summary?.client.company && (
-              <p className="text-muted-foreground">{summary.client.company}</p>
+              <p className="text-sm md:text-base text-muted-foreground">{summary.client.company}</p>
             )}
           </div>
           <Button variant="outline" onClick={handleLogout} data-testid="button-logout">

@@ -69,7 +69,7 @@ export default function RecurringExpenseDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
           <Link href="/recurring-expenses">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -77,16 +77,16 @@ export default function RecurringExpenseDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold">Recurring Expense Details</h1>
+            <h1 className="text-2xl md:text-3xl font-bold">Recurring Expense Details</h1>
             <div className="flex items-center gap-2 mt-1">
-              <p className="text-muted-foreground">{recurringExpense.recurringNumber}</p>
+              <p className="text-sm md:text-base text-muted-foreground">{recurringExpense.recurringNumber}</p>
               <Badge variant={recurringExpense.isActive ? "default" : "secondary"} data-testid="badge-status">
                 {recurringExpense.isActive ? "Active" : "Paused"}
               </Badge>
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/recurring-expenses/${params.id}/edit`}>
             <Button data-testid="button-edit">
               <Edit className="mr-2 h-4 w-4" />

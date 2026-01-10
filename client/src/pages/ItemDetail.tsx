@@ -48,7 +48,7 @@ export default function ItemDetail() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/items">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -56,13 +56,13 @@ export default function ItemDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-semibold" data-testid="text-item-name">{item.name}</h1>
+            <h1 className="text-2xl md:text-3xl font-semibold" data-testid="text-item-name">{item.name}</h1>
             {item.sku && (
-              <p className="text-muted-foreground">SKU: {item.sku}</p>
+              <p className="text-sm md:text-base text-muted-foreground">SKU: {item.sku}</p>
             )}
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href={`/items/${item.id}/edit`}>
             <Button data-testid="button-edit-item">
               <Edit className="mr-2 h-4 w-4" />

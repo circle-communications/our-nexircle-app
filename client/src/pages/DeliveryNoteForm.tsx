@@ -356,8 +356,8 @@ export default function DeliveryNoteForm() {
           </Button>
         </Link>
         <div className="flex-1">
-          <h1 className="text-3xl font-semibold">{isEditing ? "Edit" : "Create"} Delivery Note</h1>
-          <p className="text-muted-foreground">{isEditing ? "Update" : "Create a new"} delivery note for your shipments</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditing ? "Edit" : "Create"} Delivery Note</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditing ? "Update" : "Create a new"} delivery note for your shipments</p>
         </div>
         <Button type="submit" disabled={saveDeliveryNoteMutation.isPending} data-testid="button-save-delivery-note">
           {saveDeliveryNoteMutation.isPending ? "Saving..." : isEditing ? "Update Delivery Note" : "Create Delivery Note"}

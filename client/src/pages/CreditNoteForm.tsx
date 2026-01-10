@@ -283,8 +283,8 @@ export default function CreditNoteForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Credit Note" : "New Credit Note"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update credit note details" : "Create a new credit note for your client"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Credit Note" : "New Credit Note"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update credit note details" : "Create a new credit note for your client"}</p>
         </div>
       </div>
 

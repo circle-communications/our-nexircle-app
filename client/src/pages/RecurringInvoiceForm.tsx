@@ -322,8 +322,8 @@ export default function RecurringInvoiceForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Recurring Invoice" : "New Recurring Invoice"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update recurring invoice template" : "Set up automatic invoice generation at regular intervals"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Recurring Invoice" : "New Recurring Invoice"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update recurring invoice template" : "Set up automatic invoice generation at regular intervals"}</p>
         </div>
       </div>
 

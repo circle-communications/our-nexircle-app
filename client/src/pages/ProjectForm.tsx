@@ -138,8 +138,8 @@ export default function ProjectForm() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">{isEditing ? "Edit Project" : "Create Project"}</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl md:text-3xl font-bold">{isEditing ? "Edit Project" : "Create Project"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
             {isEditing ? "Update project details" : "Add a new project to track time"}
           </p>
         </div>

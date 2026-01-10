@@ -107,8 +107,8 @@ export default function RecurringExpenseForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Recurring Expense" : "Create Recurring Expense"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update recurring expense details" : "Set up a new recurring expense"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Recurring Expense" : "Create Recurring Expense"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update recurring expense details" : "Set up a new recurring expense"}</p>
         </div>
       </div>
 

@@ -316,8 +316,8 @@ export default function EstimateForm() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-semibold">{isEditMode ? "Edit Estimate" : "New Estimate"}</h1>
-          <p className="text-muted-foreground">{isEditMode ? "Update estimate details" : "Create a new estimate for your client"}</p>
+          <h1 className="text-2xl md:text-3xl font-semibold">{isEditMode ? "Edit Estimate" : "New Estimate"}</h1>
+          <p className="text-sm md:text-base text-muted-foreground">{isEditMode ? "Update estimate details" : "Create a new estimate for your client"}</p>
         </div>
       </div>
 

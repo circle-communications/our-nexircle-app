@@ -168,7 +168,7 @@ export default function CreditNoteDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
           <Link href="/credit-notes">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -176,11 +176,11 @@ export default function CreditNoteDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-bold" data-testid="text-credit-note-number">{creditNote.creditNoteNumber}</h1>
-            <p className="text-muted-foreground">Credit Note Details</p>
+            <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-credit-note-number">{creditNote.creditNoteNumber}</h1>
+            <p className="text-sm md:text-base text-muted-foreground">Credit Note Details</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button onClick={handleDownloadPDF} variant="outline" disabled={isDownloadingPDF} data-testid="button-download-pdf">
             {isDownloadingPDF ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -347,8 +347,8 @@ export default function Reports() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-semibold mb-2">Reports & Analytics</h1>
-            <p className="text-muted-foreground">Business insights and financial overview</p>
+            <h1 className="text-2xl md:text-3xl font-semibold mb-2">Reports & Analytics</h1>
+            <p className="text-sm md:text-base text-muted-foreground">Business insights and financial overview</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <DropdownMenu>

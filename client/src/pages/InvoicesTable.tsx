@@ -151,7 +151,7 @@ export default function InvoicesTable() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold mb-2">Invoices (Table View)</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold mb-2">Invoices (Table View)</h1>
           <p className="text-muted-foreground">Advanced data table with pagination and filtering</p>
         </div>
         <Link href="/invoices/new">

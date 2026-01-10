@@ -126,7 +126,7 @@ export default function ClientDetail() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <Link href="/clients">
             <Button variant="outline" size="icon" data-testid="button-back">
@@ -134,11 +134,11 @@ export default function ClientDetail() {
             </Button>
           </Link>
           <div>
-            <h1 className="text-3xl font-semibold" data-testid="text-client-name">{client.name}</h1>
-            <p className="text-muted-foreground">{client.company}</p>
+            <h1 className="text-2xl md:text-3xl font-semibold" data-testid="text-client-name">{client.name}</h1>
+            <p className="text-sm md:text-base text-muted-foreground">{client.company}</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Link href={`/clients/${client.id}/ledger`}>
             <Button variant="outline" data-testid="button-view-ledger">
               <FileText className="mr-2 h-4 w-4" />
