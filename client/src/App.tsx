@@ -72,6 +72,7 @@ import PortalEstimates from "@/pages/portal/PortalEstimates";
 import PortalEstimateDetail from "@/pages/portal/PortalEstimateDetail";
 import PortalPayments from "@/pages/portal/PortalPayments";
 import PortalProfile from "@/pages/portal/PortalProfile";
+import PortalSupport from "@/pages/portal/PortalSupport";
 
 import SuperAdminLogin from "@/pages/superadmin/SuperAdminLogin";
 import SuperAdminDashboard from "@/pages/superadmin/SuperAdminDashboard";
@@ -180,6 +181,7 @@ function Router() {
       <Route path="/client-portal/estimates/:id" component={PortalEstimateDetail} />
       <Route path="/client-portal/payments" component={PortalPayments} />
       <Route path="/client-portal/profile" component={PortalProfile} />
+      <Route path="/client-portal/support" component={PortalSupport} />
       
       {/* Super Admin routes (standalone auth system) */}
       <Route path="/superadmin/login" component={SuperAdminLogin} />

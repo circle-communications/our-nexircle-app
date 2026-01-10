@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { FileText, FileCheck, Receipt, LogOut, DollarSign, AlertCircle, User } from "lucide-react";
+import { FileText, FileCheck, Receipt, LogOut, DollarSign, AlertCircle, User, MessageSquare } from "lucide-react";
 
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -95,6 +95,12 @@ export default function PortalDashboard() {
             )}
           </div>
           <div className="flex gap-2">
+            <Link href="/client-portal/support">
+              <Button variant="outline" data-testid="button-support">
+                <MessageSquare className="w-4 h-4 mr-2" />
+                Support
+              </Button>
+            </Link>
             <Link href="/client-portal/profile">
               <Button variant="outline" data-testid="button-profile">
                 <User className="w-4 h-4 mr-2" />

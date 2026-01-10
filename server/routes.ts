@@ -6596,6 +6596,198 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Portal: Get support tickets
+  app.get("/api/portal/support-tickets", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const result = await db.execute(sql`
+        SELECT 
+          st.*,
+          (SELECT COUNT(*) FROM support_ticket_messages WHERE ticket_id = st.id) as message_count
+        FROM support_tickets st
+        WHERE st.tenant_id = ${portalCtx.tenantId} AND st.client_id = ${portalCtx.clientId}
+        ORDER BY st.created_at DESC
+      `);
+
+      const tickets = result.rows.map((row: any) => ({
+        id: row.id,
+        ticketNumber: row.ticket_number,
+        subject: row.subject,
+        description: row.description,
+        status: row.status,
+        priority: row.priority,
+        category: row.category,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        messageCount: parseInt(row.message_count) || 0,
+      }));
+
+      res.json(tickets);
+    } catch (error) {
+      console.error("Error fetching portal support tickets:", error);
+      res.status(500).json({ error: "Failed to fetch support tickets" });
+    }
+  });
+
+  // Portal: Get single support ticket with messages
+  app.get("/api/portal/support-tickets/:id", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ticketResult = await db.execute(sql`
+        SELECT * FROM support_tickets 
+        WHERE id = ${req.params.id} 
+          AND tenant_id = ${portalCtx.tenantId} 
+          AND client_id = ${portalCtx.clientId}
+      `);
+
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: "Ticket not found" });
+      }
+
+      const ticket = ticketResult.rows[0] as any;
+
+      const messagesResult = await db.execute(sql`
+        SELECT * FROM support_ticket_messages 
+        WHERE ticket_id = ${req.params.id} AND is_internal = false
+        ORDER BY created_at ASC
+      `);
+
+      const messages = messagesResult.rows.map((row: any) => ({
+        id: row.id,
+        senderType: row.sender_type,
+        senderName: row.sender_name,
+        message: row.message,
+        createdAt: row.created_at,
+      }));
+
+      res.json({
+        id: ticket.id,
+        ticketNumber: ticket.ticket_number,
+        subject: ticket.subject,
+        description: ticket.description,
+        status: ticket.status,
+        priority: ticket.priority,
+        category: ticket.category,
+        createdAt: ticket.created_at,
+        updatedAt: ticket.updated_at,
+        messages,
+      });
+    } catch (error) {
+      console.error("Error fetching portal support ticket:", error);
+      res.status(500).json({ error: "Failed to fetch support ticket" });
+    }
+  });
+
+  // Portal: Create support ticket
+  app.post("/api/portal/support-tickets", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { subject, description, category } = req.body;
+
+      if (!subject || !description) {
+        return res.status(400).json({ error: "Subject and description are required" });
+      }
+
+      // Generate ticket number
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      const countResult = await db.execute(sql`
+        SELECT COUNT(*) as count FROM support_tickets 
+        WHERE tenant_id = ${portalCtx.tenantId} 
+        AND DATE(created_at) = CURRENT_DATE
+      `);
+      const count = parseInt((countResult.rows[0] as any).count) + 1;
+      const ticketNumber = `TKT-${dateStr}-${String(count).padStart(3, '0')}`;
+
+      const result = await db.execute(sql`
+        INSERT INTO support_tickets (tenant_id, client_id, ticket_number, subject, description, category, status, priority)
+        VALUES (${portalCtx.tenantId}, ${portalCtx.clientId}, ${ticketNumber}, ${subject}, ${description}, ${category || 'general'}, 'open', 'medium')
+        RETURNING *
+      `);
+
+      const ticket = result.rows[0] as any;
+
+      res.json({
+        success: true,
+        ticket: {
+          id: ticket.id,
+          ticketNumber: ticket.ticket_number,
+          subject: ticket.subject,
+          status: ticket.status,
+        },
+      });
+    } catch (error) {
+      console.error("Error creating portal support ticket:", error);
+      res.status(500).json({ error: "Failed to create support ticket" });
+    }
+  });
+
+  // Portal: Add message to support ticket
+  app.post("/api/portal/support-tickets/:id/messages", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const { message } = req.body;
+
+      if (!message) {
+        return res.status(400).json({ error: "Message is required" });
+      }
+
+      // Verify ticket belongs to client
+      const ticketResult = await db.execute(sql`
+        SELECT * FROM support_tickets 
+        WHERE id = ${req.params.id} 
+          AND tenant_id = ${portalCtx.tenantId} 
+          AND client_id = ${portalCtx.clientId}
+      `);
+
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: "Ticket not found" });
+      }
+
+      // Get client name from database
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const client = await storage.getClient(ctx, portalCtx.clientId);
+
+      await db.execute(sql`
+        INSERT INTO support_ticket_messages (ticket_id, sender_type, sender_id, sender_name, message, is_internal)
+        VALUES (${req.params.id}, 'client', ${portalCtx.clientId}, ${client?.name || 'Client'}, ${message}, false)
+      `);
+
+      // Update ticket status to indicate customer responded
+      await db.execute(sql`
+        UPDATE support_tickets 
+        SET updated_at = NOW(),
+            status = CASE WHEN status = 'waiting_customer' THEN 'open' ELSE status END
+        WHERE id = ${req.params.id}
+      `);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error adding message to portal support ticket:", error);
+      res.status(500).json({ error: "Failed to add message" });
+    }
+  });
+
   // Admin: Enable portal for client
   app.post("/api/clients/:id/enable-portal", async (req, res) => {
     try {

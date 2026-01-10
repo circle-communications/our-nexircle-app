@@ -2627,3 +2627,77 @@ export const insertAnomalyAlertSchema = createInsertSchema(anomalyAlerts).omit({
 
 export type InsertAnomalyAlert = z.infer<typeof insertAnomalyAlertSchema>;
 export type AnomalyAlert = typeof anomalyAlerts.$inferSelect;
+
+// ===== SUPPORT TICKETS (Client Portal) =====
+
+export const supportTicketStatusEnum = pgEnum("support_ticket_status", [
+  "open",
+  "in_progress",
+  "waiting_customer",
+  "resolved",
+  "closed"
+]);
+
+export const supportTicketPriorityEnum = pgEnum("support_ticket_priority", [
+  "low",
+  "medium",
+  "high",
+  "urgent"
+]);
+
+export const supportTickets = pgTable("support_tickets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  ticketNumber: text("ticket_number").notNull(),
+  subject: text("subject").notNull(),
+  description: text("description").notNull(),
+  status: supportTicketStatusEnum("status").default("open").notNull(),
+  priority: supportTicketPriorityEnum("priority").default("medium").notNull(),
+  category: text("category"),
+  assignedTo: varchar("assigned_to").references(() => users.id, { onDelete: "set null" }),
+  resolvedAt: timestamp("resolved_at"),
+  closedAt: timestamp("closed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("support_tickets_tenant_id_idx").on(table.tenantId),
+  clientIdIdx: index("support_tickets_client_id_idx").on(table.clientId),
+  statusIdx: index("support_tickets_status_idx").on(table.status),
+}));
+
+export const insertSupportTicketSchema = createInsertSchema(supportTickets).omit({
+  id: true,
+  tenantId: true,
+  ticketNumber: true,
+  createdAt: true,
+  updatedAt: true,
+  resolvedAt: true,
+  closedAt: true,
+});
+
+export type InsertSupportTicket = z.infer<typeof insertSupportTicketSchema>;
+export type SupportTicket = typeof supportTickets.$inferSelect;
+
+// Support Ticket Messages
+export const supportTicketMessages = pgTable("support_ticket_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ticketId: varchar("ticket_id").references(() => supportTickets.id, { onDelete: "cascade" }).notNull(),
+  senderType: text("sender_type").notNull(), // 'client' or 'staff'
+  senderId: varchar("sender_id").notNull(), // client ID or user ID
+  senderName: text("sender_name").notNull(),
+  message: text("message").notNull(),
+  attachments: text("attachments"), // JSON array of file URLs
+  isInternal: boolean("is_internal").default(false), // Internal staff notes
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  ticketIdIdx: index("support_ticket_messages_ticket_id_idx").on(table.ticketId),
+}));
+
+export const insertSupportTicketMessageSchema = createInsertSchema(supportTicketMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSupportTicketMessage = z.infer<typeof insertSupportTicketMessageSchema>;
+export type SupportTicketMessage = typeof supportTicketMessages.$inferSelect;
