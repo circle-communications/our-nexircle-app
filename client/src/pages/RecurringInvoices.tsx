@@ -25,6 +25,10 @@ interface RecurringInvoiceRow {
   taxAmount: string;
   total: string;
   isActive: boolean;
+  isPaused: boolean;
+  pausedAt: string | null;
+  pausedReason: string | null;
+  skippedDates: string[] | null;
 }
 
 export default function RecurringInvoices() {
@@ -151,6 +155,69 @@ export default function RecurringInvoices() {
     },
   });
 
+  const pauseMutation = useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason?: string }) => {
+      await apiRequest("POST", `/api/recurring-invoices/${id}/pause`, { reason });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      toast({
+        title: "Success",
+        description: "Recurring invoice paused successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to pause recurring invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resumeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("POST", `/api/recurring-invoices/${id}/resume`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      toast({
+        title: "Success",
+        description: "Recurring invoice resumed successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to resume recurring invoice",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const skipNextMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("POST", `/api/recurring-invoices/${id}/skip-next`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/recurring-invoices"] });
+      toast({
+        title: "Success",
+        description: "Next occurrence skipped successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to skip next occurrence",
+        variant: "destructive",
+      });
+    },
+  });
+
   const columns: ColumnDef<RecurringInvoiceRow>[] = [
     {
       key: "recurringNumber",
@@ -223,7 +290,15 @@ export default function RecurringInvoices() {
       key: "isActive",
       label: "Status",
       sortable: true,
-      render: (value) => <StatusBadge status={value ? "active" : "paused"} type="recurring" />,
+      render: (value, row) => {
+        if (row.isPaused) {
+          return <StatusBadge status="paused" type="recurring" />;
+        }
+        if (!value) {
+          return <StatusBadge status="cancelled" type="recurring" />;
+        }
+        return <StatusBadge status="active" type="recurring" />;
+      },
     },
     {
       key: "actions",
@@ -235,8 +310,16 @@ export default function RecurringInvoices() {
           actions={[
             createEditAction(() => setLocation(`/recurring-invoices/${row.id}/edit`)),
             createDeleteAction(() => deleteMutation.mutate(row.id), "recurring invoice"),
+            ...(row.isPaused ? [
+              createStatusChangeAction("Resume", () => resumeMutation.mutate(row.id)),
+            ] : [
+              createStatusChangeAction("Pause", () => pauseMutation.mutate({ id: row.id })),
+            ]),
+            ...(row.isActive && !row.isPaused ? [
+              createStatusChangeAction("Skip Next", () => skipNextMutation.mutate(row.id)),
+            ] : []),
             ...(row.isActive ? [
-              createStatusChangeAction("Pause", () => 
+              createStatusChangeAction("Deactivate", () => 
                 statusChangeMutation.mutate({ id: row.id, isActive: false })
               ),
             ] : [

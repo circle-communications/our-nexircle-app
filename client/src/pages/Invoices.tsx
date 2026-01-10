@@ -12,7 +12,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { invoiceStatsMapper } from "@/lib/statsMappers";
 import { getCurrencySymbol } from "@/lib/currency";
-import { CheckCircle2, Clock, AlertCircle, Eye, Edit, Trash2 } from "lucide-react";
+import { CheckCircle2, Clock, AlertCircle, Eye, Edit, Trash2, Users, Palette, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface InvoiceRow {
   id: string;
@@ -149,6 +150,28 @@ export default function Invoices() {
       toast({
         title: "Error",
         description: "Failed to update invoice status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const applyLateFeeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const response = await apiRequest("POST", `/api/invoices/${id}/apply-late-fee`);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices/paginated"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({
+        title: "Success",
+        description: "Late fee applied successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to apply late fee",
         variant: "destructive",
       });
     },
@@ -352,6 +375,13 @@ export default function Invoices() {
       show: (row) => row.status === "draft",
     },
     {
+      label: "Apply Late Fee",
+      icon: <DollarSign className="w-4 h-4" />,
+      onClick: (row) => applyLateFeeMutation.mutate(row.id),
+      variant: "ghost",
+      show: (row) => row.status === "overdue",
+    },
+    {
       label: "Delete",
       icon: <Trash2 className="w-4 h-4" />,
       onClick: (row) => deleteMutation.mutate(row.id),
@@ -401,6 +431,17 @@ export default function Invoices() {
         useAdvancedExport={true}
         exportDateFieldLabel="Invoice Date"
       />
+
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => setLocation("/invoices/batch")} data-testid="button-batch-invoices">
+          <Users className="h-4 w-4 mr-2" />
+          Batch Create
+        </Button>
+        <Button variant="outline" onClick={() => setLocation("/invoices/templates")} data-testid="button-templates">
+          <Palette className="h-4 w-4 mr-2" />
+          Templates
+        </Button>
+      </div>
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={statusFilter} onValueChange={(value) => {

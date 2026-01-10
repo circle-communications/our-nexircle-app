@@ -25,6 +25,8 @@ import ItemForm from "@/pages/ItemForm";
 import ItemDetail from "@/pages/ItemDetail";
 import Invoices from "@/pages/Invoices";
 import InvoicesTable from "@/pages/InvoicesTable";
+import BatchInvoiceCreate from "@/pages/BatchInvoiceCreate";
+import InvoiceTemplates from "@/pages/InvoiceTemplates";
 import InvoiceForm from "@/pages/InvoiceForm";
 import InvoiceDetail from "@/pages/InvoiceDetail";
 import Estimates from "@/pages/Estimates";
@@ -357,6 +359,22 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <InvoicesTable />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/invoices/batch">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <BatchInvoiceCreate />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/invoices/templates">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <InvoiceTemplates />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
