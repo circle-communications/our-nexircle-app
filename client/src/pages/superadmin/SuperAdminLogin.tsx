@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Shield, Lock, Mail } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
+import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
+import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
 import { queryClient } from "@/lib/queryClient";
 
 export default function SuperAdminLogin() {
@@ -92,12 +94,23 @@ export default function SuperAdminLogin() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-background to-accent/5 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1 text-center">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-            <Shield className="h-8 w-8 text-primary" data-testid="icon-shield" />
+          <div className="mx-auto mb-4 flex items-center justify-center">
+            <img 
+              src={nexircleDarkLogo} 
+              alt="Nexircle" 
+              className="h-12 dark:hidden" 
+              data-testid="logo-dark"
+            />
+            <img 
+              src={nexircleLightLogo} 
+              alt="Nexircle" 
+              className="h-12 hidden dark:block" 
+              data-testid="logo-light"
+            />
           </div>
-          <CardTitle className="text-2xl font-bold">Nexircle Super Admin</CardTitle>
+          <CardTitle className="text-2xl font-bold">Super Admin</CardTitle>
           <CardDescription>
-            Sign in to access the Nexircle platform administration dashboard
+            Sign in to access the platform administration dashboard
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>

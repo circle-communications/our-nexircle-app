@@ -9,7 +9,6 @@ import {
   CreditCard,
   Database,
   FileText,
-  Settings,
   LogOut,
   Menu,
   AlertTriangle,
@@ -20,6 +19,8 @@ import {
 import { useSuperAdminAuth } from "@/hooks/use-super-admin-auth";
 import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
+import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
+import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
 
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -212,11 +213,17 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
             <div className="p-4 md:p-6 border-b">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Settings className="h-6 w-6 text-primary" />
-                  <div>
-                    <h1 className="text-lg font-bold" data-testid="text-super-admin-title">Nexircle Admin</h1>
-                    <p className="text-xs text-muted-foreground">Super Admin Panel</p>
-                  </div>
+                  <img 
+                    src={nexircleDarkLogo} 
+                    alt="Nexircle" 
+                    className="h-8 dark:hidden" 
+                  />
+                  <img 
+                    src={nexircleLightLogo} 
+                    alt="Nexircle" 
+                    className="h-8 hidden dark:block" 
+                  />
+                  <p className="text-xs text-muted-foreground" data-testid="text-super-admin-title">Super Admin</p>
                 </div>
                 {isMobile && (
                   <Button

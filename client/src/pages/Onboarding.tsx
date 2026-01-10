@@ -42,6 +42,8 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { Building2, Globe, CreditCard, FileText } from "lucide-react";
+import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
+import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
 
 const onboardingSchema = z.object({
   companyName: z.string().min(1, "Company name is required"),
@@ -231,11 +233,18 @@ export default function Onboarding() {
         <Card className="w-full max-w-2xl">
           <CardHeader className="text-center">
             <div className="flex justify-center mb-4">
-            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-              <Building2 className="h-6 w-6 text-primary" />
-            </div>
+              <img 
+                src={nexircleDarkLogo} 
+                alt="Nexircle" 
+                className="h-12 dark:hidden" 
+              />
+              <img 
+                src={nexircleLightLogo} 
+                alt="Nexircle" 
+                className="h-12 hidden dark:block" 
+              />
           </div>
-          <CardTitle className="text-2xl">Welcome to Nexircle</CardTitle>
+          <CardTitle className="text-2xl">Welcome!</CardTitle>
           <CardDescription>
             Let's set up your company information to get started
           </CardDescription>

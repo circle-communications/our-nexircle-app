@@ -5,7 +5,9 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { FileText, CheckCircle2, Loader2, AlertCircle, User, Lock, Mail } from "lucide-react";
+import { CheckCircle2, Loader2, AlertCircle, User, Lock, Mail } from "lucide-react";
+import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
+import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -228,11 +230,17 @@ export default function AcceptInvitation() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
       <div className="w-full max-w-lg">
-        <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary text-primary-foreground">
-            <FileText className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold">Nexircle</h1>
+        <div className="flex items-center justify-center mb-8">
+          <img 
+            src={nexircleDarkLogo} 
+            alt="Nexircle" 
+            className="h-12 md:h-14 dark:hidden" 
+          />
+          <img 
+            src={nexircleLightLogo} 
+            alt="Nexircle" 
+            className="h-12 md:h-14 hidden dark:block" 
+          />
         </div>
 
         <Card>

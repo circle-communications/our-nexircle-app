@@ -2,8 +2,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { FileText, Loader2, CheckCircle2, AlertCircle, Check, ArrowLeft } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle, Check, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
+import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -255,11 +257,17 @@ export default function Register() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-muted/30">
       <div className="w-full max-w-md">
-        <div className="flex items-center justify-center gap-3 mb-8">
-          <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-primary text-primary-foreground">
-            <FileText className="w-7 h-7" />
-          </div>
-          <h1 className="text-2xl md:text-3xl font-bold">Nexircle</h1>
+        <div className="flex items-center justify-center mb-8">
+          <img 
+            src={nexircleDarkLogo} 
+            alt="Nexircle" 
+            className="h-12 md:h-14 dark:hidden" 
+          />
+          <img 
+            src={nexircleLightLogo} 
+            alt="Nexircle" 
+            className="h-12 md:h-14 hidden dark:block" 
+          />
         </div>
 
         <Card>

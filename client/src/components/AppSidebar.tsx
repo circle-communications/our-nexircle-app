@@ -25,6 +25,8 @@ import {
   FolderOpen,
   Shield,
 } from "lucide-react";
+import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
+import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
 import {
   Sidebar,
   SidebarContent,
@@ -75,13 +77,16 @@ export default function AppSidebar() {
     <Sidebar>
       <SidebarHeader className="p-5 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-md transition-transform duration-200 hover:scale-105">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">Nexircle</h2>
-            <p className="text-xs text-muted-foreground font-medium">Business Suite</p>
-          </div>
+          <img 
+            src={nexircleDarkLogo} 
+            alt="Nexircle" 
+            className="h-10 dark:hidden" 
+          />
+          <img 
+            src={nexircleLightLogo} 
+            alt="Nexircle" 
+            className="h-10 hidden dark:block" 
+          />
         </div>
       </SidebarHeader>
       <SidebarContent>
