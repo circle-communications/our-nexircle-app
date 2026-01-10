@@ -79,6 +79,33 @@ function hasModuleAccess(userRole: string, module: string): boolean {
   return allowedRoles.includes(userRole);
 }
 
+function calculateNextInvoiceDate(frequency: string, currentDate: Date): Date {
+  const next = new Date(currentDate);
+  switch (frequency) {
+    case 'daily':
+      next.setDate(next.getDate() + 1);
+      break;
+    case 'weekly':
+      next.setDate(next.getDate() + 7);
+      break;
+    case 'biweekly':
+      next.setDate(next.getDate() + 14);
+      break;
+    case 'monthly':
+      next.setMonth(next.getMonth() + 1);
+      break;
+    case 'quarterly':
+      next.setMonth(next.getMonth() + 3);
+      break;
+    case 'yearly':
+      next.setFullYear(next.getFullYear() + 1);
+      break;
+    default:
+      next.setMonth(next.getMonth() + 1);
+  }
+  return next;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   
   // ===== AUTHENTICATION ROUTES =====
@@ -1710,6 +1737,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete invoice" });
+    }
+  });
+
+  app.post("/api/invoices/batch", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { clientIds, invoiceTemplate, items } = req.body;
+      
+      if (!clientIds || !Array.isArray(clientIds) || clientIds.length === 0) {
+        return res.status(400).json({ error: "At least one client must be selected" });
+      }
+      
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Invoice must have at least one item" });
+      }
+      
+      const createdInvoices: any[] = [];
+      const errors: any[] = [];
+      
+      for (const clientId of clientIds) {
+        try {
+          const client = await storage.getClient(ctx, clientId);
+          if (!client) {
+            errors.push({ clientId, error: "Client not found" });
+            continue;
+          }
+          
+          const invoiceData = {
+            ...invoiceTemplate,
+            clientId,
+            invoiceDate: new Date(invoiceTemplate.invoiceDate || new Date()),
+            dueDate: new Date(invoiceTemplate.dueDate || new Date()),
+          };
+          
+          const validatedInvoice = insertInvoiceSchema.parse(invoiceData);
+          const invoice = await storage.createInvoice(ctx, validatedInvoice, items);
+          createdInvoices.push(invoice);
+        } catch (clientError) {
+          errors.push({ clientId, error: clientError instanceof Error ? clientError.message : "Failed to create invoice" });
+        }
+      }
+      
+      res.status(201).json({
+        success: createdInvoices.length,
+        failed: errors.length,
+        invoices: createdInvoices,
+        errors,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create batch invoices" });
+    }
+  });
+
+  app.post("/api/invoices/:id/apply-late-fee", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const invoice = await storage.getInvoice(ctx, req.params.id);
+      if (!invoice) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+      
+      if (invoice.status === "paid") {
+        return res.status(400).json({ error: "Cannot apply late fee to paid invoice" });
+      }
+      
+      const companySettings = await storage.getCompanySettings(ctx);
+      if (!companySettings || !companySettings.lateFeeEnabled) {
+        return res.status(400).json({ error: "Late fees are not enabled" });
+      }
+      
+      const dueDate = new Date(invoice.dueDate);
+      const now = new Date();
+      const daysPastDue = Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+      
+      if (daysPastDue <= (companySettings.lateFeeGracePeriodDays || 0)) {
+        return res.status(400).json({ error: "Invoice is within grace period" });
+      }
+      
+      let lateFee = 0;
+      const amountDue = parseFloat(invoice.amountDue || "0");
+      
+      if (companySettings.lateFeeType === "percentage") {
+        lateFee = amountDue * (parseFloat(companySettings.lateFeeAmount || "0") / 100);
+      } else {
+        lateFee = parseFloat(companySettings.lateFeeAmount || "0");
+      }
+      
+      const newTotal = parseFloat(invoice.total) + lateFee;
+      const newAmountDue = amountDue + lateFee;
+      
+      const updated = await storage.updateInvoice(ctx, req.params.id, {
+        total: newTotal.toFixed(2),
+        amountDue: newAmountDue.toFixed(2),
+        lateFeeApplied: lateFee.toFixed(2),
+        lateFeeAppliedAt: new Date(),
+      });
+      
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to apply late fee" });
     }
   });
 
@@ -4086,6 +4216,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch recurring invoice stats" });
+    }
+  });
+
+  app.post("/api/recurring-invoices/:id/pause", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { reason } = req.body || {};
+      const recurringInvoice = await storage.getRecurringInvoice(ctx, req.params.id);
+      if (!recurringInvoice) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      const updated = await storage.updateRecurringInvoice(ctx, req.params.id, {
+        isPaused: true,
+        pausedAt: new Date(),
+        pausedReason: reason || null,
+      });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to pause recurring invoice" });
+    }
+  });
+
+  app.post("/api/recurring-invoices/:id/resume", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const recurringInvoice = await storage.getRecurringInvoice(ctx, req.params.id);
+      if (!recurringInvoice) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      const updated = await storage.updateRecurringInvoice(ctx, req.params.id, {
+        isPaused: false,
+        pausedAt: null,
+        pausedReason: null,
+      });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to resume recurring invoice" });
+    }
+  });
+
+  app.post("/api/recurring-invoices/:id/skip-next", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const recurringInvoice = await storage.getRecurringInvoice(ctx, req.params.id);
+      if (!recurringInvoice) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      const currentSkipped = recurringInvoice.skippedDates || [];
+      const nextDate = recurringInvoice.nextInvoiceDate.toISOString();
+      if (!currentSkipped.includes(nextDate)) {
+        currentSkipped.push(nextDate);
+      }
+      const newNextDate = calculateNextInvoiceDate(recurringInvoice.frequency, recurringInvoice.nextInvoiceDate);
+      const updated = await storage.updateRecurringInvoice(ctx, req.params.id, {
+        skippedDates: currentSkipped,
+        nextInvoiceDate: newNextDate,
+      });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to skip next occurrence" });
     }
   });
 
