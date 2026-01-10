@@ -416,10 +416,10 @@ export default function PlansManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">Subscription Plans</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Subscription Plans</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
             Configure pricing models, features, and usage limits
           </p>
         </div>

@@ -45,7 +45,7 @@ export default function ModuleHeader({
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8 animate-fade-slide-in">
       <div className="flex-1">
-        <h1 className="text-4xl font-bold tracking-tight mb-2" data-testid="text-module-title">
+        <h1 className="text-2xl md:text-4xl font-bold tracking-tight mb-2" data-testid="text-module-title">
           {title}
         </h1>
         {description && (

@@ -257,8 +257,8 @@ export default function PlatformBillingCenter() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold" data-testid="heading-billing-center">Platform Billing Center</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl md:text-3xl font-bold" data-testid="heading-billing-center">Platform Billing Center</h1>
+        <p className="text-sm md:text-base text-muted-foreground">
           Manage platform invoices and track revenue across all tenants
         </p>
       </div>
@@ -295,19 +295,19 @@ export default function PlatformBillingCenter() {
               </CardTitle>
               <CardDescription>All invoices issued to tenants</CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="relative">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search invoices..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 w-[250px]"
+                  className="pl-8 w-full sm:w-[250px]"
                   data-testid="input-search-invoices"
                 />
               </div>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[150px]" data-testid="select-status-filter">
+                <SelectTrigger className="w-full sm:w-[150px]" data-testid="select-status-filter">
                   <Filter className="h-4 w-4 mr-2" />
                   <SelectValue />
                 </SelectTrigger>
@@ -323,7 +323,7 @@ export default function PlatformBillingCenter() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

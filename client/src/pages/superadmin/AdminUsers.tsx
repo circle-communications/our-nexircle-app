@@ -242,10 +242,10 @@ export default function AdminUsersPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight" data-testid="text-page-title">
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight" data-testid="text-page-title">
               Admin Users
             </h1>
-            <p className="text-muted-foreground">
+            <p className="text-sm md:text-base text-muted-foreground">
               Manage platform administrators and their access levels
             </p>
           </div>

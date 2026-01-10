@@ -139,8 +139,8 @@ export default function AuditLogs() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold" data-testid="heading-audit-logs">Platform Audit Logs</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl md:text-3xl font-bold" data-testid="heading-audit-logs">Platform Audit Logs</h1>
+        <p className="text-sm md:text-base text-muted-foreground">
           Track all super admin actions and platform-wide activity
         </p>
       </div>

@@ -132,8 +132,8 @@ export default function UsageMonitoring() {
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold" data-testid="heading-usage-monitoring">Usage & Resource Monitoring</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl md:text-3xl font-bold" data-testid="heading-usage-monitoring">Usage & Resource Monitoring</h1>
+        <p className="text-sm md:text-base text-muted-foreground">
           Track storage, API usage, and resource consumption across all tenants
         </p>
       </div>
@@ -179,14 +179,14 @@ export default function UsageMonitoring() {
                 placeholder="Search tenants..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 w-[250px]"
+                className="pl-8 w-full sm:w-[250px]"
                 data-testid="input-search-tenants"
               />
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border">
+          <div className="rounded-md border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

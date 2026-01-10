@@ -226,10 +226,10 @@ export default function EnquiriesManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">Enquiries & Leads</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Enquiries & Leads</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
             Manage incoming enquiries and convert them to tenants
           </p>
         </div>
@@ -268,7 +268,7 @@ export default function EnquiriesManagement() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="border rounded-md">
+          <div className="border rounded-md overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

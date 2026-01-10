@@ -407,10 +407,10 @@ export default function TenantsManagement() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-page-title">Tenants Management</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl md:text-3xl font-bold" data-testid="text-page-title">Tenants Management</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
             View and manage all platform tenants
           </p>
         </div>
@@ -434,7 +434,7 @@ export default function TenantsManagement() {
                   placeholder="Search tenants..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 w-64"
+                  className="pl-9 w-full sm:w-64"
                   data-testid="input-search"
                 />
               </div>
@@ -455,7 +455,7 @@ export default function TenantsManagement() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="border rounded-md">
+          <div className="border rounded-md overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
