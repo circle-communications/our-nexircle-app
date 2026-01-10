@@ -67,6 +67,7 @@ import NotFound from "@/pages/not-found";
 import PortalLogin from "@/pages/portal/PortalLogin";
 import PortalDashboard from "@/pages/portal/PortalDashboard";
 import PortalInvoices from "@/pages/portal/PortalInvoices";
+import PortalInvoiceDetail from "@/pages/portal/PortalInvoiceDetail";
 import PortalEstimates from "@/pages/portal/PortalEstimates";
 
 import SuperAdminLogin from "@/pages/superadmin/SuperAdminLogin";
@@ -171,6 +172,7 @@ function Router() {
       <Route path="/client-portal/login" component={PortalLogin} />
       <Route path="/client-portal/dashboard" component={PortalDashboard} />
       <Route path="/client-portal/invoices" component={PortalInvoices} />
+      <Route path="/client-portal/invoices/:id" component={PortalInvoiceDetail} />
       <Route path="/client-portal/estimates" component={PortalEstimates} />
       
       {/* Super Admin routes (standalone auth system) */}

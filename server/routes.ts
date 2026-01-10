@@ -6104,10 +6104,177 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Invoice not found" });
       }
 
-      res.json(invoiceData);
+      // Get company settings for display
+      const companySettings = await storage.getCompanySettings(ctx);
+
+      res.json({
+        ...invoiceData,
+        companySettings: companySettings ? {
+          name: companySettings.name,
+          email: companySettings.email,
+          phone: companySettings.phone,
+          address: companySettings.address,
+          city: companySettings.city,
+          state: companySettings.state,
+          zipCode: companySettings.zipCode,
+          country: companySettings.country,
+          logoUrl: companySettings.logoUrl,
+        } : null,
+      });
     } catch (error) {
       console.error("Error fetching portal invoice:", error);
       res.status(500).json({ error: "Failed to fetch invoice" });
+    }
+  });
+
+  // Portal: Download invoice PDF
+  app.get("/api/portal/invoices/:id/pdf", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const result = await storage.getInvoiceWithItems(ctx, req.params.id);
+      
+      if (!result || result.invoice.clientId !== portalCtx.clientId) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const { invoice, items, client } = result;
+      
+      if (!client) {
+        return res.status(404).json({ error: "Client not found" });
+      }
+
+      const companySettings = await storage.getCompanySettings(ctx);
+      const documentTemplate = await storage.getDefaultDocumentTemplate(ctx, "invoice");
+      
+      const pdfGeneratorModule = await import("./services/pdfGenerator");
+      const pdfGenerator = pdfGeneratorModule.pdfGenerator;
+
+      const invoiceData = {
+        invoiceNumber: invoice.invoiceNumber,
+        invoiceDate: new Date(invoice.invoiceDate),
+        dueDate: new Date(invoice.dueDate),
+        client: {
+          name: client.name,
+          email: client.email || undefined,
+          phone: client.phone || undefined,
+          company: client.company || undefined,
+          billingAddress: client.billingAddress || undefined,
+          gstNumber: client.gstNumber || undefined,
+        },
+        items: items.map(item => ({
+          itemName: item.itemName,
+          description: item.description || undefined,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount || "0",
+          taxRate: item.taxRate || "0",
+          amount: item.amount,
+        })),
+        subtotal: invoice.subtotal,
+        discount: invoice.discount || "0",
+        taxAmount: invoice.taxAmount || "0",
+        shippingCost: invoice.shippingCost || "0",
+        adjustment: invoice.adjustment || "0",
+        total: invoice.total,
+        amountPaid: invoice.amountPaid || "0",
+        amountDue: invoice.amountDue,
+        currency: invoice.currency,
+        reference: invoice.reference || undefined,
+        terms: invoice.terms || undefined,
+        notes: invoice.notes || undefined,
+      };
+
+      const pdfBuffer = await pdfGenerator.generateInvoicePdf(invoiceData, companySettings, undefined, documentTemplate);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="invoice-${invoice.invoiceNumber}.pdf"`);
+      res.setHeader('Content-Length', pdfBuffer.length);
+      
+      res.send(pdfBuffer);
+    } catch (error) {
+      console.error("Error generating portal invoice PDF:", error);
+      res.status(500).json({ error: "Failed to generate PDF" });
+    }
+  });
+
+  // Portal: Create Stripe checkout session for invoice payment
+  app.post("/api/portal/invoices/:id/pay", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const ctx = { user: null, tenant: portalCtx.tenantId };
+      const result = await storage.getInvoiceWithItems(ctx, req.params.id);
+      
+      if (!result || result.invoice.clientId !== portalCtx.clientId) {
+        return res.status(404).json({ error: "Invoice not found" });
+      }
+
+      const { invoice, client } = result;
+      const amountDue = parseFloat(invoice.amountDue);
+      
+      if (amountDue <= 0 || invoice.status === "paid") {
+        return res.status(400).json({ error: "Invoice is already paid" });
+      }
+
+      // Get Stripe integration
+      const integrations = await storage.getIntegrationsByType(ctx, "payment");
+      const stripeIntegration = integrations.find(i => i.provider === "stripe" && i.isEnabled);
+      
+      if (!stripeIntegration) {
+        return res.status(400).json({ error: "Online payment is not available. Please contact the business for payment options." });
+      }
+
+      const stripeConfig = stripeIntegration.config as { apiKey?: string };
+      if (!stripeConfig?.apiKey) {
+        return res.status(400).json({ error: "Payment gateway is not properly configured" });
+      }
+
+      // Create Stripe checkout session
+      const Stripe = (await import("stripe")).default;
+      const stripe = new Stripe(stripeConfig.apiKey, { apiVersion: "2025-04-30.basil" });
+
+      // Convert amount to cents
+      const amountInCents = Math.round(amountDue * 100);
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ["card"],
+        line_items: [{
+          price_data: {
+            currency: invoice.currency.toLowerCase(),
+            product_data: {
+              name: `Invoice ${invoice.invoiceNumber}`,
+              description: `Payment for invoice ${invoice.invoiceNumber}`,
+            },
+            unit_amount: amountInCents,
+          },
+          quantity: 1,
+        }],
+        mode: "payment",
+        success_url: `${req.protocol}://${req.get("host")}/client-portal/invoices/${invoice.id}?payment=success`,
+        cancel_url: `${req.protocol}://${req.get("host")}/client-portal/invoices/${invoice.id}?payment=cancelled`,
+        customer_email: client?.email || undefined,
+        metadata: {
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+          tenantId: portalCtx.tenantId,
+          clientId: portalCtx.clientId,
+        },
+      });
+
+      res.json({ paymentUrl: session.url });
+    } catch (error) {
+      console.error("Error creating payment session:", error);
+      res.status(500).json({ error: "Failed to create payment session" });
     }
   });
 

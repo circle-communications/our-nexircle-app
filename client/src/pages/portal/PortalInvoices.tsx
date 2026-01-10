@@ -135,15 +135,16 @@ export default function PortalInvoices() {
                         <TableCell className="text-right">{formatCurrency(parseFloat(invoice.total))}</TableCell>
                         <TableCell className="text-right font-medium">{formatCurrency(parseFloat(invoice.amountDue))}</TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            data-testid={`button-view-${invoice.id}`}
-                            disabled
-                          >
-                            <Eye className="w-4 h-4 mr-1" />
-                            View
-                          </Button>
+                          <Link href={`/client-portal/invoices/${invoice.id}`}>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              data-testid={`button-view-${invoice.id}`}
+                            >
+                              <Eye className="w-4 h-4 mr-1" />
+                              View
+                            </Button>
+                          </Link>
                         </TableCell>
                       </TableRow>
                     ))}
