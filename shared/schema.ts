@@ -271,6 +271,8 @@ export const invoices = pgTable("invoices", {
   terms: text("terms"),
   notes: text("notes"),
   attachments: text("attachments").array(),
+  lateFeeApplied: decimal("late_fee_applied", { precision: 10, scale: 2 }).default("0"),
+  lateFeeAppliedAt: timestamp("late_fee_applied_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -572,6 +574,10 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   endDate: timestamp("end_date"),
   nextInvoiceDate: timestamp("next_invoice_date").notNull(),
   isActive: boolean("is_active").default(true).notNull(),
+  isPaused: boolean("is_paused").default(false).notNull(),
+  pausedAt: timestamp("paused_at"),
+  pausedReason: text("paused_reason"),
+  skippedDates: text("skipped_dates").array(),
   // Invoice template fields
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
@@ -1127,6 +1133,10 @@ export const companySettings = pgTable("company_settings", {
   taxId: text("tax_id"),
   logoUrl: text("logo_url"),
   currency: varchar("currency", { length: 3 }).default("USD").notNull(),
+  lateFeeEnabled: boolean("late_fee_enabled").default(false),
+  lateFeeType: text("late_fee_type").default("percentage"),
+  lateFeeAmount: decimal("late_fee_amount", { precision: 10, scale: 2 }).default("0"),
+  lateFeeGracePeriodDays: integer("late_fee_grace_period_days").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
