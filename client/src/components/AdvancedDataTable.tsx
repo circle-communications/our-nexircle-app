@@ -712,7 +712,7 @@ export function AdvancedDataTable<T = any>({
                           }
                         }}
                       >
-                        <div className={`flex items-center justify-end gap-1 transition-opacity duration-200 ${isHovered ? 'opacity-100' : 'opacity-0'}`}>
+                        <div className={`flex items-center justify-end gap-1 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100 opacity-100`}>
                           {visibleActions.map((action, actionIndex) => (
                             <Button
                               key={actionIndex}
@@ -743,15 +743,15 @@ export function AdvancedDataTable<T = any>({
       {/* Pagination */}
       {showPagination && (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-sm text-muted-foreground" data-testid="text-pagination-info">
+          <div className="text-sm text-muted-foreground text-center sm:text-left" data-testid="text-pagination-info">
             Showing {data.length === 0 ? 0 : (pagination.page - 1) * pagination.perPage + 1} to{" "}
             {Math.min(pagination.page * pagination.perPage, pagination.total)} of{" "}
             {pagination.total} results
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
             <div className="flex items-center gap-2">
-              <span className="text-sm">Rows per page:</span>
+              <span className="text-sm hidden sm:inline">Rows per page:</span>
               <Select
                 value={pagination.perPage.toString()}
                 onValueChange={(value) => onPerPageChange?.(parseInt(value))}
@@ -775,6 +775,7 @@ export function AdvancedDataTable<T = any>({
                 onClick={() => onPageChange?.(1)}
                 disabled={pagination.page === 1 || isLoading}
                 data-testid="button-first-page"
+                className="hidden sm:flex"
               >
                 <ChevronsLeft className="h-4 w-4" />
               </Button>
@@ -788,9 +789,9 @@ export function AdvancedDataTable<T = any>({
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               
-              <div className="flex items-center gap-2 px-4">
+              <div className="flex items-center gap-2 px-2 sm:px-4">
                 <span className="text-sm" data-testid="text-current-page">
-                  Page {pagination.page} of {pagination.totalPages || 1}
+                  {pagination.page} / {pagination.totalPages || 1}
                 </span>
               </div>
 
@@ -809,6 +810,7 @@ export function AdvancedDataTable<T = any>({
                 onClick={() => onPageChange?.(pagination.totalPages)}
                 disabled={pagination.page >= pagination.totalPages || isLoading}
                 data-testid="button-last-page"
+                className="hidden sm:flex"
               >
                 <ChevronsRight className="h-4 w-4" />
               </Button>
