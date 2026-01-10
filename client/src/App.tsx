@@ -27,6 +27,7 @@ import Invoices from "@/pages/Invoices";
 import InvoicesTable from "@/pages/InvoicesTable";
 import BatchInvoiceCreate from "@/pages/BatchInvoiceCreate";
 import InvoiceTemplates from "@/pages/InvoiceTemplates";
+import TemplateVisualEditor from "@/pages/TemplateVisualEditor";
 import InvoiceForm from "@/pages/InvoiceForm";
 import InvoiceDetail from "@/pages/InvoiceDetail";
 import Estimates from "@/pages/Estimates";
@@ -376,6 +377,18 @@ function Router() {
           <AuthenticatedLayout>
             <InvoiceTemplates />
           </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/invoices/templates/new">
+        <ProtectedRoute>
+          <TemplateVisualEditor />
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/invoices/templates/:id/edit">
+        <ProtectedRoute>
+          <TemplateVisualEditor />
         </ProtectedRoute>
       </Route>
       

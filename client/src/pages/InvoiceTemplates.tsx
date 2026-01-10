@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, Plus, Palette, FileText, Loader2, Star, Trash2, Edit, Eye, Check } from "lucide-react";
+import { ArrowLeft, Plus, Palette, FileText, Loader2, Star, Trash2, Edit, Eye, Check, PenTool } from "lucide-react";
 
 interface DocumentTemplate {
   id: string;
@@ -237,19 +237,24 @@ export default function InvoiceTemplates() {
             <p className="text-muted-foreground">Customize your invoice appearance</p>
           </div>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={(open) => {
-          setIsDialogOpen(open);
-          if (!open) {
-            setEditingTemplate(null);
-            resetForm();
-          }
-        }}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-new-template">
-              <Plus className="h-4 w-4 mr-2" />
-              New Template
-            </Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setLocation("/invoices/templates/new")} data-testid="button-new-template">
+            <PenTool className="h-4 w-4 mr-2" />
+            Visual Editor
+          </Button>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) {
+              setEditingTemplate(null);
+              resetForm();
+            }
+          }}>
+            <DialogTrigger asChild>
+              <Button variant="outline" data-testid="button-quick-create">
+                <Plus className="h-4 w-4 mr-2" />
+                Quick Create
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingTemplate ? "Edit Template" : "Create New Template"}</DialogTitle>
@@ -524,7 +529,8 @@ export default function InvoiceTemplates() {
               </Button>
             </DialogFooter>
           </DialogContent>
-        </Dialog>
+          </Dialog>
+        </div>
       </div>
 
       {isLoading ? (
@@ -539,8 +545,8 @@ export default function InvoiceTemplates() {
             <p className="text-muted-foreground text-center mb-4">
               Create your first template to customize how your invoices look
             </p>
-            <Button onClick={() => setIsDialogOpen(true)} data-testid="button-create-first">
-              <Plus className="h-4 w-4 mr-2" />
+            <Button onClick={() => setLocation("/invoices/templates/new")} data-testid="button-create-first">
+              <PenTool className="h-4 w-4 mr-2" />
               Create Template
             </Button>
           </CardContent>
@@ -592,7 +598,17 @@ export default function InvoiceTemplates() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      onClick={() => setLocation(`/invoices/templates/${template.id}/edit`)}
+                      title="Open in Visual Editor"
+                      data-testid={`button-visual-edit-${template.id}`}
+                    >
+                      <PenTool className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={() => handleEdit(template)}
+                      title="Quick Edit"
                       data-testid={`button-edit-${template.id}`}
                     >
                       <Edit className="h-4 w-4" />
