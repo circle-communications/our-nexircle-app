@@ -89,6 +89,26 @@ interface DateRange {
   to: Date | undefined;
 }
 
+interface PaymentReconciliationData {
+  summary: {
+    totalReceived: string;
+    totalRefunded: string;
+    pendingRefunds: string;
+    netRevenue: string;
+    paymentCount: number;
+    refundCount: number;
+  };
+  byPaymentMethod: Record<string, { received: number; refunded: number; net: number; count: number }>;
+  paymentLinks: {
+    total: number;
+    pending: number;
+    paid: number;
+    pendingAmount: string;
+  };
+  recentPayments: any[];
+  recentRefunds: any[];
+}
+
 type DurationPreset = 'today' | 'yesterday' | 'thisWeek' | 'lastWeek' | 'thisMonth' | 'lastMonth' | 'thisQuarter' | 'lastQuarter' | 'thisYear' | 'lastYear' | 'last7Days' | 'last30Days' | 'last90Days' | 'allTime' | 'custom';
 
 const durationPresets: { label: string; value: DurationPreset }[] = [
@@ -199,6 +219,17 @@ export default function Reports() {
 
   const { data: taxSummary, isLoading: isLoadingTax } = useQuery<TaxSummaryData>({
     queryKey: ["/api/reports/tax-summary", { year: taxYear, quarter: taxQuarter }],
+  });
+
+  const buildReconciliationParams = () => {
+    const params = new URLSearchParams();
+    if (dateRange.from) params.set('startDate', dateRange.from.toISOString());
+    if (dateRange.to) params.set('endDate', dateRange.to.toISOString());
+    return params.toString();
+  };
+
+  const { data: reconciliation, isLoading: isLoadingReconciliation } = useQuery<PaymentReconciliationData>({
+    queryKey: ["/api/reports/payment-reconciliation", buildReconciliationParams()],
   });
 
   const { data: companySettings } = useQuery({
@@ -537,6 +568,7 @@ export default function Reports() {
           <TabsTrigger value="aging" data-testid="tab-aging">Aging Report</TabsTrigger>
           <TabsTrigger value="profit" data-testid="tab-profit">Profit Margins</TabsTrigger>
           <TabsTrigger value="tax" data-testid="tab-tax">Tax Reports</TabsTrigger>
+          <TabsTrigger value="reconciliation" data-testid="tab-reconciliation">Payment Reconciliation</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -1121,6 +1153,148 @@ export default function Reports() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="reconciliation" className="space-y-6">
+          {isLoadingReconciliation ? (
+            <div className="flex items-center justify-center h-[200px]">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : reconciliation ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground mb-1">Total Received</p>
+                    <p className="text-2xl font-bold text-status-online" data-testid="text-reconciliation-received">
+                      {currencySymbol}{parseFloat(reconciliation.summary?.totalReceived || "0").toLocaleString()}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {reconciliation.summary?.paymentCount || 0} payments
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground mb-1">Total Refunded</p>
+                    <p className="text-2xl font-bold text-destructive" data-testid="text-reconciliation-refunded">
+                      {currencySymbol}{parseFloat(reconciliation.summary?.totalRefunded || "0").toLocaleString()}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {reconciliation.summary?.refundCount || 0} refunds
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground mb-1">Pending Refunds</p>
+                    <p className="text-2xl font-bold text-amber-600" data-testid="text-reconciliation-pending">
+                      {currencySymbol}{parseFloat(reconciliation.summary?.pendingRefunds || "0").toLocaleString()}
+                    </p>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="p-4">
+                    <p className="text-sm text-muted-foreground mb-1">Net Revenue</p>
+                    <p className="text-2xl font-bold" data-testid="text-reconciliation-net">
+                      {currencySymbol}{parseFloat(reconciliation.summary?.netRevenue || "0").toLocaleString()}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Breakdown by Payment Method</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {reconciliation.byPaymentMethod && Object.keys(reconciliation.byPaymentMethod).length > 0 ? (
+                    <div className="overflow-x-auto">
+                      <div className="border rounded-md">
+                        <div className="grid grid-cols-5 gap-4 p-3 bg-muted font-medium text-sm">
+                          <div>Method</div>
+                          <div className="text-right">Received</div>
+                          <div className="text-right">Refunded</div>
+                          <div className="text-right">Net</div>
+                          <div className="text-right">Count</div>
+                        </div>
+                        {Object.entries(reconciliation.byPaymentMethod).map(([method, data], index) => (
+                          <div key={method} className="grid grid-cols-5 gap-4 p-3 border-t" data-testid={`row-method-${index}`}>
+                            <div className="font-medium capitalize">{method}</div>
+                            <div className="text-right text-status-online">{currencySymbol}{(data.received || 0).toLocaleString()}</div>
+                            <div className="text-right text-destructive">{currencySymbol}{(data.refunded || 0).toLocaleString()}</div>
+                            <div className="text-right font-semibold">{currencySymbol}{(data.net || 0).toLocaleString()}</div>
+                            <div className="text-right text-muted-foreground">{data.count || 0}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-center text-muted-foreground py-8">No payment data available for selected period</p>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Payment Links Status</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Total Links</span>
+                        <span className="font-semibold" data-testid="text-links-total">{reconciliation.paymentLinks?.total || 0}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Pending</span>
+                        <span className="font-semibold text-amber-600" data-testid="text-links-pending">{reconciliation.paymentLinks?.pending || 0}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Paid</span>
+                        <span className="font-semibold text-status-online" data-testid="text-links-paid">{reconciliation.paymentLinks?.paid || 0}</span>
+                      </div>
+                      <div className="flex items-center justify-between border-t pt-4">
+                        <span className="text-muted-foreground">Pending Amount</span>
+                        <span className="font-semibold" data-testid="text-links-pending-amount">
+                          {currencySymbol}{parseFloat(reconciliation.paymentLinks?.pendingAmount || "0").toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Recent Payments</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {(reconciliation.recentPayments?.length || 0) > 0 ? (
+                      <div className="space-y-3">
+                        {reconciliation.recentPayments.slice(0, 5).map((payment: any, index: number) => (
+                          <div key={payment.id} className="flex items-center justify-between border-b pb-2 last:border-b-0" data-testid={`row-recent-payment-${index}`}>
+                            <div>
+                              <p className="text-sm font-medium">{payment.paymentMethod}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {new Date(payment.paymentDate).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <span className="font-semibold text-status-online">
+                              {currencySymbol}{parseFloat(payment.amount).toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-center text-muted-foreground py-4">No recent payments</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </>
+          ) : (
+            <p className="text-center text-muted-foreground py-12">No payment reconciliation data available</p>
+          )}
         </TabsContent>
       </Tabs>
     </div>

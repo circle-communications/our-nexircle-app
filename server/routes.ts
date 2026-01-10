@@ -2484,26 +2484,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Original payment not found" });
       }
       
-      // Mark refund as processing
-      const updatedRefund = await storage.processRefund(ctx, req.params.id, userId);
-      
-      // TODO: Integrate with actual payment provider APIs
-      // For now, we just update the status
-      
-      // Simulate processing and mark as completed
+      // Mark refund as processing (first transition: pending → processing)
       await storage.updateRefund(ctx, req.params.id, {
-        status: 'completed',
-        processedAt: new Date(),
+        status: 'processing',
+        processedBy: userId,
       });
       
+      // Get updated refund to return immediately
+      const processingRefund = await storage.getRefund(ctx, req.params.id);
+      
+      // NOTE: In production, integrate with payment provider APIs:
+      // - Stripe: stripe.refunds.create({ payment_intent: payment.providerTransactionId, amount: refund.amount })
+      // - Razorpay: razorpay.payments.refund(payment.providerTransactionId, { amount: refund.amount })
+      // - PhonePe: POST to /pg/v1/refund with merchantRefundId
+      // Provider webhooks should call /api/refunds/:id/complete to finalize
+      
+      // For development/demo: Auto-complete after brief delay
+      // In production: Remove this and rely on provider webhooks
+      if (process.env.NODE_ENV !== 'production') {
+        setTimeout(async () => {
+          try {
+            const currentRefund = await storage.getRefund(ctx, req.params.id);
+            // Only complete if still in processing state (prevents race conditions)
+            if (currentRefund && currentRefund.status === 'processing') {
+              await storage.updateRefund(ctx, req.params.id, {
+                status: 'completed',
+                processedAt: new Date(),
+              });
+              console.log(`[DEV] Auto-completed refund ${req.params.id}`);
+            }
+          } catch (e) {
+            console.error("Failed to auto-complete refund:", e);
+          }
+        }, 500);
+      }
+      
+      // Return processing state - client should poll or await webhook
       res.json({ 
         success: true, 
-        refund: await storage.getRefund(ctx, req.params.id),
-        message: "Refund processed successfully" 
+        refund: processingRefund,
+        message: process.env.NODE_ENV === 'production' 
+          ? "Refund submitted to payment provider" 
+          : "Refund is being processed (dev mode: auto-completes)"
       });
     } catch (error) {
       console.error("Refund processing error:", error);
       res.status(500).json({ error: "Failed to process refund" });
+    }
+  });
+
+  // Complete refund (called by webhooks or admin after provider confirmation)
+  app.post("/api/refunds/:id/complete", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { role } = req.user;
+      
+      if (role !== 'admin' && role !== 'manager') {
+        return res.status(403).json({ error: "Access denied - admin privileges required" });
+      }
+      
+      const refund = await storage.getRefund(ctx, req.params.id);
+      if (!refund) {
+        return res.status(404).json({ error: "Refund not found" });
+      }
+      
+      // Can only complete from processing state
+      if (refund.status !== 'processing') {
+        return res.status(400).json({ 
+          error: `Cannot complete refund: current status is '${refund.status}'`,
+          validStatuses: ['processing']
+        });
+      }
+      
+      const { providerRefundId, failureReason } = req.body;
+      const success = !failureReason;
+      
+      if (success) {
+        await storage.updateRefund(ctx, req.params.id, {
+          status: 'completed',
+          processedAt: new Date(),
+          providerRefundId: providerRefundId || null,
+        });
+      } else {
+        await storage.updateRefund(ctx, req.params.id, {
+          status: 'failed',
+          failureReason,
+        });
+      }
+      
+      res.json(await storage.getRefund(ctx, req.params.id));
+    } catch (error) {
+      console.error("Refund completion error:", error);
+      res.status(500).json({ error: "Failed to complete refund" });
     }
   });
 
@@ -2522,8 +2594,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Refund not found" });
       }
       
-      if (refund.status !== 'pending') {
-        return res.status(400).json({ error: "Only pending refunds can be cancelled" });
+      if (refund.status !== 'pending' && refund.status !== 'processing') {
+        return res.status(400).json({ error: "Only pending or processing refunds can be cancelled" });
       }
       
       const updatedRefund = await storage.updateRefund(ctx, req.params.id, {
@@ -2542,10 +2614,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const ctx = createRLSContext(req.user);
       const { startDate, endDate, provider } = req.query;
       
-      // Get all payments
-      const allPayments = await storage.getAllPayments(ctx);
-      const allRefunds = await storage.getAllRefunds(ctx);
-      const paymentLinks = await storage.getAllPaymentLinks(ctx);
+      // Get all payments with null-safe defaults
+      const allPayments = (await storage.getAllPayments(ctx)) || [];
+      const allRefunds = (await storage.getAllRefunds(ctx)) || [];
+      const paymentLinks = (await storage.getAllPaymentLinks(ctx)) || [];
       
       // Filter by date range if provided
       let filteredPayments = allPayments;
