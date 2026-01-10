@@ -49,42 +49,42 @@ export default function EnhancedKPICard({
       style={{ animationDelay: `${delay}ms` }}
     >
       <CardContent className="p-4 sm:p-6">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 sm:gap-3 mb-2 sm:mb-3">
-              <div className={`flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl ${iconBgColor} transition-transform duration-300 group-hover:scale-110`}>
-                <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${iconColor}`} />
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="w-full sm:flex-1 sm:min-w-0">
+            <div className="flex items-start gap-3 mb-3">
+              <div className={`flex-shrink-0 flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl ${iconBgColor} transition-transform duration-300 group-hover:scale-110`}>
+                <Icon className={`w-5 h-5 ${iconColor}`} />
               </div>
-              <p className="text-sm font-medium text-muted-foreground">{title}</p>
-            </div>
-            
-            <div className="text-2xl sm:text-2xl md:text-3xl font-bold tracking-tight mb-1 sm:mb-2" data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}>
-              <AnimatedCounter
-                value={value}
-                prefix={prefix}
-                suffix={suffix}
-                decimals={decimals}
-                duration={1800}
-              />
-            </div>
-
-            {trend && (
-              <div className={`flex items-center gap-1.5 text-sm font-medium ${hasPositiveTrend ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
-                {hasPositiveTrend ? (
-                  <ArrowUpRight className="w-4 h-4" />
-                ) : (
-                  <ArrowDownRight className="w-4 h-4" />
-                )}
-                <span>{Math.abs(trend.value).toFixed(1)}%</span>
-                {trend.label && (
-                  <span className="text-muted-foreground font-normal hidden sm:inline">{trend.label}</span>
+              <div className="flex flex-col items-start">
+                <p className="text-sm font-medium text-muted-foreground leading-tight">{title}</p>
+                <div className="text-2xl md:text-3xl font-bold tracking-tight mt-1" data-testid={`kpi-${title.toLowerCase().replace(/\s+/g, '-')}`}>
+                  <AnimatedCounter
+                    value={value}
+                    prefix={prefix}
+                    suffix={suffix}
+                    decimals={decimals}
+                    duration={1800}
+                  />
+                </div>
+                {trend && (
+                  <div className={`flex items-center gap-1.5 text-sm font-medium mt-1 ${hasPositiveTrend ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}>
+                    {hasPositiveTrend ? (
+                      <ArrowUpRight className="w-4 h-4" />
+                    ) : (
+                      <ArrowDownRight className="w-4 h-4" />
+                    )}
+                    <span>{Math.abs(trend.value).toFixed(1)}%</span>
+                    {trend.label && (
+                      <span className="text-muted-foreground font-normal hidden sm:inline">{trend.label}</span>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+            </div>
           </div>
 
           {sparklineData && sparklineData.length > 1 && (
-            <div className="w-full h-12 sm:w-28 sm:h-16 hidden sm:block">
+            <div className="w-28 h-16 flex-shrink-0 hidden sm:block">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData}>
                   <defs>
