@@ -150,7 +150,17 @@ export interface IStorage {
 
   createPaymentLink(ctx: RLSContext, link: any): Promise<any>;
   getPaymentLinksByInvoice(ctx: RLSContext, invoiceId: string): Promise<any[]>;
-  getAllPaymentLinks(ctx: RLSContext): Promise<any[]>;
+  getAllPaymentLinks(ctx?: RLSContext): Promise<any[]>;
+  updatePaymentLinkStatus(id: string, status: string): Promise<any>;
+
+  // Refunds - Tenant-scoped CRUD
+  getAllRefunds(ctx: RLSContext): Promise<any[]>;
+  getRefund(ctx: RLSContext, id: string): Promise<any | undefined>;
+  getRefundsByPayment(ctx: RLSContext, paymentId: string): Promise<any[]>;
+  getRefundsByInvoice(ctx: RLSContext, invoiceId: string): Promise<any[]>;
+  createRefund(ctx: RLSContext, refund: any): Promise<any>;
+  updateRefund(ctx: RLSContext, id: string, refund: Partial<any>): Promise<any | undefined>;
+  processRefund(ctx: RLSContext, id: string, userId: string): Promise<any>;
 
   getAllExpenses(ctx: RLSContext): Promise<Expense[]>;
   getExpense(ctx: RLSContext, id: string): Promise<Expense | undefined>;
@@ -1319,11 +1329,98 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(schema.paymentLinks.createdAt));
   }
 
-  async getAllPaymentLinks(ctx: RLSContext): Promise<any[]> {
-    const tenantId = requireTenant(ctx);
+  async getAllPaymentLinks(ctx?: RLSContext): Promise<any[]> {
+    // For webhook handlers, we need to access all payment links without tenant context
+    if (ctx?.tenantId) {
+      const tenantId = requireTenant(ctx);
+      return await db.select().from(schema.paymentLinks)
+        .where(eq(schema.paymentLinks.tenantId, tenantId))
+        .orderBy(desc(schema.paymentLinks.createdAt));
+    }
+    // Global access for webhooks
     return await db.select().from(schema.paymentLinks)
-      .where(eq(schema.paymentLinks.tenantId, tenantId))
       .orderBy(desc(schema.paymentLinks.createdAt));
+  }
+
+  async updatePaymentLinkStatus(id: string, status: string): Promise<any> {
+    const result = await db.update(schema.paymentLinks)
+      .set({ status: status as any, updatedAt: new Date(), paidAt: status === 'paid' ? new Date() : undefined })
+      .where(eq(schema.paymentLinks.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // Refund methods
+  async getAllRefunds(ctx: RLSContext): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.refunds)
+      .where(eq(schema.refunds.tenantId, tenantId))
+      .orderBy(desc(schema.refunds.createdAt));
+  }
+
+  async getRefund(ctx: RLSContext, id: string): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.refunds)
+      .where(and(
+        eq(schema.refunds.id, id),
+        eq(schema.refunds.tenantId, tenantId)
+      ));
+    return result[0];
+  }
+
+  async getRefundsByPayment(ctx: RLSContext, paymentId: string): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.refunds)
+      .where(and(
+        eq(schema.refunds.paymentId, paymentId),
+        eq(schema.refunds.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.refunds.createdAt));
+  }
+
+  async getRefundsByInvoice(ctx: RLSContext, invoiceId: string): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.refunds)
+      .where(and(
+        eq(schema.refunds.invoiceId, invoiceId),
+        eq(schema.refunds.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.refunds.createdAt));
+  }
+
+  async createRefund(ctx: RLSContext, refund: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.refunds).values({ ...refund, tenantId }).returning();
+    return result[0];
+  }
+
+  async updateRefund(ctx: RLSContext, id: string, refund: Partial<any>): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.refunds)
+      .set({ ...refund, updatedAt: new Date() })
+      .where(and(
+        eq(schema.refunds.id, id),
+        eq(schema.refunds.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async processRefund(ctx: RLSContext, id: string, userId: string): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.refunds)
+      .set({ 
+        status: 'processing',
+        processedBy: userId,
+        processedAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(and(
+        eq(schema.refunds.id, id),
+        eq(schema.refunds.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
   }
 
   async getClientStats(ctx: RLSContext): Promise<{

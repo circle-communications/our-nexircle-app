@@ -1350,6 +1350,48 @@ export const insertPaymentLinkSchema = createInsertSchema(paymentLinks).omit({
 export type InsertPaymentLink = z.infer<typeof insertPaymentLinkSchema>;
 export type PaymentLink = typeof paymentLinks.$inferSelect;
 
+// Payment Refunds
+export const refundStatusEnum = pgEnum("refund_status", [
+  "pending",
+  "processing",
+  "completed",
+  "failed",
+  "cancelled"
+]);
+
+export const refunds = pgTable("refunds", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  paymentId: varchar("payment_id").references(() => payments.id, { onDelete: "cascade" }).notNull(),
+  invoiceId: varchar("invoice_id").references(() => invoices.id, { onDelete: "cascade" }).notNull(),
+  provider: paymentProviderEnum("provider").notNull(),
+  providerRefundId: text("provider_refund_id"), // External refund ID from payment provider
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("USD").notNull(),
+  reason: text("reason"),
+  status: refundStatusEnum("status").default("pending").notNull(),
+  processedBy: varchar("processed_by").references(() => users.id, { onDelete: "set null" }),
+  processedAt: timestamp("processed_at"),
+  failureReason: text("failure_reason"),
+  metadata: text("metadata"), // JSON with provider-specific data
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("refunds_tenant_id_idx").on(table.tenantId),
+  paymentIdIdx: index("refunds_payment_id_idx").on(table.paymentId),
+  statusIdx: index("refunds_status_idx").on(table.status),
+}));
+
+export const insertRefundSchema = createInsertSchema(refunds).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertRefund = z.infer<typeof insertRefundSchema>;
+export type Refund = typeof refunds.$inferSelect;
+
 // Currencies for Multi-Currency Support
 export const currencies = pgTable("currencies", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

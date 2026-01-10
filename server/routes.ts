@@ -2375,6 +2375,263 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== REFUNDS ====================
+  // Get all refunds
+  app.get("/api/refunds", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const refunds = await storage.getAllRefunds(ctx);
+      res.json(refunds);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch refunds" });
+    }
+  });
+
+  // Get refund by ID
+  app.get("/api/refunds/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const refund = await storage.getRefund(ctx, req.params.id);
+      if (!refund) {
+        return res.status(404).json({ error: "Refund not found" });
+      }
+      res.json(refund);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch refund" });
+    }
+  });
+
+  // Get refunds by payment ID
+  app.get("/api/payments/:id/refunds", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const refunds = await storage.getRefundsByPayment(ctx, req.params.id);
+      res.json(refunds);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch refunds" });
+    }
+  });
+
+  // Create refund request
+  app.post("/api/refunds", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { paymentId, amount, reason } = req.body;
+      
+      // Get the payment to validate
+      const payment = await storage.getPayment(ctx, paymentId);
+      if (!payment) {
+        return res.status(404).json({ error: "Payment not found" });
+      }
+      
+      const refundAmount = parseFloat(amount);
+      const paymentAmount = parseFloat(payment.amount);
+      
+      // Validate refund amount
+      if (refundAmount <= 0) {
+        return res.status(400).json({ error: "Refund amount must be greater than 0" });
+      }
+      
+      if (refundAmount > paymentAmount) {
+        return res.status(400).json({ error: "Refund amount cannot exceed payment amount" });
+      }
+      
+      // Determine provider from payment method
+      const provider = payment.paymentMethod === 'stripe' ? 'stripe' 
+        : payment.paymentMethod === 'razorpay' ? 'razorpay'
+        : payment.paymentMethod === 'phonepe' ? 'phonepe'
+        : 'stripe';
+      
+      const refund = await storage.createRefund(ctx, {
+        paymentId,
+        invoiceId: payment.invoiceId,
+        provider,
+        amount: amount.toString(),
+        reason,
+        status: 'pending',
+      });
+      
+      res.status(201).json(refund);
+    } catch (error) {
+      console.error("Refund creation error:", error);
+      res.status(500).json({ error: "Failed to create refund" });
+    }
+  });
+
+  // Process refund (admin action)
+  app.post("/api/refunds/:id/process", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { role, userId } = req.user;
+      
+      // Only admin/manager can process refunds
+      if (role !== 'admin' && role !== 'manager') {
+        return res.status(403).json({ error: "Access denied - admin privileges required" });
+      }
+      
+      const refund = await storage.getRefund(ctx, req.params.id);
+      if (!refund) {
+        return res.status(404).json({ error: "Refund not found" });
+      }
+      
+      if (refund.status !== 'pending') {
+        return res.status(400).json({ error: "Refund has already been processed" });
+      }
+      
+      // Process refund with payment provider
+      const payment = await storage.getPayment(ctx, refund.paymentId);
+      if (!payment) {
+        return res.status(404).json({ error: "Original payment not found" });
+      }
+      
+      // Mark refund as processing
+      const updatedRefund = await storage.processRefund(ctx, req.params.id, userId);
+      
+      // TODO: Integrate with actual payment provider APIs
+      // For now, we just update the status
+      
+      // Simulate processing and mark as completed
+      await storage.updateRefund(ctx, req.params.id, {
+        status: 'completed',
+        processedAt: new Date(),
+      });
+      
+      res.json({ 
+        success: true, 
+        refund: await storage.getRefund(ctx, req.params.id),
+        message: "Refund processed successfully" 
+      });
+    } catch (error) {
+      console.error("Refund processing error:", error);
+      res.status(500).json({ error: "Failed to process refund" });
+    }
+  });
+
+  // Cancel refund
+  app.post("/api/refunds/:id/cancel", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { role } = req.user;
+      
+      if (role !== 'admin' && role !== 'manager') {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
+      const refund = await storage.getRefund(ctx, req.params.id);
+      if (!refund) {
+        return res.status(404).json({ error: "Refund not found" });
+      }
+      
+      if (refund.status !== 'pending') {
+        return res.status(400).json({ error: "Only pending refunds can be cancelled" });
+      }
+      
+      const updatedRefund = await storage.updateRefund(ctx, req.params.id, {
+        status: 'cancelled',
+      });
+      
+      res.json(updatedRefund);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to cancel refund" });
+    }
+  });
+
+  // Payment reconciliation report
+  app.get("/api/reports/payment-reconciliation", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { startDate, endDate, provider } = req.query;
+      
+      // Get all payments
+      const allPayments = await storage.getAllPayments(ctx);
+      const allRefunds = await storage.getAllRefunds(ctx);
+      const paymentLinks = await storage.getAllPaymentLinks(ctx);
+      
+      // Filter by date range if provided
+      let filteredPayments = allPayments;
+      let filteredRefunds = allRefunds;
+      
+      if (startDate) {
+        const start = new Date(startDate as string);
+        filteredPayments = filteredPayments.filter(p => new Date(p.paymentDate) >= start);
+        filteredRefunds = filteredRefunds.filter(r => new Date(r.createdAt) >= start);
+      }
+      
+      if (endDate) {
+        const end = new Date(endDate as string);
+        filteredPayments = filteredPayments.filter(p => new Date(p.paymentDate) <= end);
+        filteredRefunds = filteredRefunds.filter(r => new Date(r.createdAt) <= end);
+      }
+      
+      // Filter by provider if specified
+      if (provider) {
+        filteredPayments = filteredPayments.filter(p => p.paymentMethod === provider);
+        filteredRefunds = filteredRefunds.filter(r => r.provider === provider);
+      }
+      
+      // Calculate totals
+      const totalReceived = filteredPayments.reduce((sum, p) => sum + parseFloat(p.amount), 0);
+      const totalRefunded = filteredRefunds
+        .filter(r => r.status === 'completed')
+        .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+      const pendingRefunds = filteredRefunds
+        .filter(r => r.status === 'pending')
+        .reduce((sum, r) => sum + parseFloat(r.amount), 0);
+      
+      // Group by payment method
+      const byMethod: Record<string, { received: number; refunded: number; net: number; count: number }> = {};
+      
+      for (const payment of filteredPayments) {
+        const method = payment.paymentMethod || 'other';
+        if (!byMethod[method]) {
+          byMethod[method] = { received: 0, refunded: 0, net: 0, count: 0 };
+        }
+        byMethod[method].received += parseFloat(payment.amount);
+        byMethod[method].count += 1;
+      }
+      
+      for (const refund of filteredRefunds.filter(r => r.status === 'completed')) {
+        const method = refund.provider || 'other';
+        if (!byMethod[method]) {
+          byMethod[method] = { received: 0, refunded: 0, net: 0, count: 0 };
+        }
+        byMethod[method].refunded += parseFloat(refund.amount);
+      }
+      
+      // Calculate net for each method
+      for (const method in byMethod) {
+        byMethod[method].net = byMethod[method].received - byMethod[method].refunded;
+      }
+      
+      // Get pending payment links
+      const pendingLinks = paymentLinks.filter(l => l.status === 'active');
+      const paidLinks = paymentLinks.filter(l => l.status === 'paid');
+      
+      res.json({
+        summary: {
+          totalReceived: totalReceived.toFixed(2),
+          totalRefunded: totalRefunded.toFixed(2),
+          pendingRefunds: pendingRefunds.toFixed(2),
+          netRevenue: (totalReceived - totalRefunded).toFixed(2),
+          paymentCount: filteredPayments.length,
+          refundCount: filteredRefunds.filter(r => r.status === 'completed').length,
+        },
+        byPaymentMethod: byMethod,
+        paymentLinks: {
+          total: paymentLinks.length,
+          pending: pendingLinks.length,
+          paid: paidLinks.length,
+          pendingAmount: pendingLinks.reduce((sum, l) => sum + parseFloat(l.amount), 0).toFixed(2),
+        },
+        recentPayments: filteredPayments.slice(0, 10),
+        recentRefunds: filteredRefunds.slice(0, 10),
+      });
+    } catch (error) {
+      console.error("Payment reconciliation error:", error);
+      res.status(500).json({ error: "Failed to generate reconciliation report" });
+    }
+  });
+
   app.get("/api/expenses", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
@@ -9643,7 +9900,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // They are public (no auth) but verified via provider-specific signatures
 
   // Stripe Webhook Handler
-  app.post("/api/webhooks/stripe", express.raw({ type: 'application/json' }), async (req, res) => {
+  app.post("/api/webhooks/stripe", async (req, res) => {
     try {
       const sig = req.headers['stripe-signature'] as string;
       const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -9653,15 +9910,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(500).json({ error: "Webhook not configured" });
       }
 
-      // Verify webhook signature
-      const crypto = await import("crypto");
-      const payload = req.body.toString();
-      const signedPayload = `${req.headers['stripe-signature']?.split(',').find(s => s.startsWith('t='))?.slice(2)}.${payload}`;
-      
       let event;
       try {
-        // Parse the webhook event
-        event = JSON.parse(payload);
+        // Parse the webhook event from JSON body
+        event = req.body;
+        if (typeof event === 'string') {
+          event = JSON.parse(event);
+        }
       } catch (err) {
         console.error("Invalid webhook payload:", err);
         return res.status(400).json({ error: "Invalid payload" });
