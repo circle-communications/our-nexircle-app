@@ -91,24 +91,28 @@ export default function Announcements() {
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      console.log('[Create Announcement] Starting request with data:', data);
-      const response = await superAdminFetch("/api/superadmin/announcements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      console.log('[Create Announcement] Response status:', response.status, 'ok:', response.ok);
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[Create Announcement] Error response:', errorText);
-        throw new Error("Failed to create announcement");
+      try {
+        console.log('[Create Announcement] Starting request with data:', data);
+        const response = await superAdminFetch("/api/superadmin/announcements", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        console.log('[Create Announcement] Response status:', response.status, 'ok:', response.ok);
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('[Create Announcement] Error response:', errorText);
+          throw new Error("Failed to create announcement");
+        }
+        const result = await response.json();
+        console.log('[Create Announcement] Success result:', result);
+        return result;
+      } catch (err) {
+        console.error('[Create Announcement] Exception caught:', err);
+        throw err;
       }
-      const result = await response.json();
-      console.log('[Create Announcement] Success result:', result);
-      return result;
     },
-    onSuccess: () => {
-      console.log('[Create Announcement] onSuccess called');
+    onSuccess: (data) => {
+      console.log('[Create Announcement] onSuccess called with:', data);
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/announcements"] });
       setShowCreateDialog(false);
       resetForm();
