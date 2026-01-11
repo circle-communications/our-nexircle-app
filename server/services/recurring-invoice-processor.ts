@@ -7,7 +7,7 @@ import { eq, and, sql } from "drizzle-orm";
 const CHECK_INTERVAL = 60 * 60 * 1000; // 1 hour
 
 function createSystemContext(tenantId: string): RLSContext {
-  return { tenantId };
+  return { tenantId, isSuperAdmin: false };
 }
 
 async function calculateNextInvoiceDate(

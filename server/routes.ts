@@ -79,7 +79,12 @@ function hasModuleAccess(userRole: string, module: string): boolean {
   return allowedRoles.includes(userRole);
 }
 
-function calculateNextInvoiceDate(frequency: string, currentDate: Date): Date {
+function calculateNextInvoiceDate(
+  frequency: string, 
+  currentDate: Date,
+  customIntervalValue?: number | null,
+  customIntervalUnit?: string | null
+): Date {
   const next = new Date(currentDate);
   switch (frequency) {
     case 'daily':
@@ -89,6 +94,7 @@ function calculateNextInvoiceDate(frequency: string, currentDate: Date): Date {
       next.setDate(next.getDate() + 7);
       break;
     case 'biweekly':
+    case 'bi_weekly':
       next.setDate(next.getDate() + 14);
       break;
     case 'monthly':
@@ -97,8 +103,29 @@ function calculateNextInvoiceDate(frequency: string, currentDate: Date): Date {
     case 'quarterly':
       next.setMonth(next.getMonth() + 3);
       break;
+    case 'semi_annually':
+      next.setMonth(next.getMonth() + 6);
+      break;
     case 'yearly':
       next.setFullYear(next.getFullYear() + 1);
+      break;
+    case 'custom':
+      if (customIntervalValue && customIntervalUnit) {
+        switch (customIntervalUnit) {
+          case 'days':
+            next.setDate(next.getDate() + customIntervalValue);
+            break;
+          case 'weeks':
+            next.setDate(next.getDate() + customIntervalValue * 7);
+            break;
+          case 'months':
+            next.setMonth(next.getMonth() + customIntervalValue);
+            break;
+          case 'years':
+            next.setFullYear(next.getFullYear() + customIntervalValue);
+            break;
+        }
+      }
       break;
     default:
       next.setMonth(next.getMonth() + 1);

@@ -116,8 +116,9 @@ export default function RecurringInvoiceForm() {
         reference: ri.reference || "",
       });
       
-      if (items && items.length > 0) {
-        setLineItems(items.map((item: any, index: number) => ({
+      const invoiceItems = existingRecurringInvoice.items || ri.items;
+      if (invoiceItems && invoiceItems.length > 0) {
+        setLineItems(invoiceItems.map((item: any, index: number) => ({
           id: item.id || String(index + 1),
           itemId: item.itemId || "",
           itemName: item.itemName || "",
