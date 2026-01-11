@@ -3149,6 +3149,316 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== EXPENSE CATEGORIES ==========
+  
+  app.get("/api/expense-categories", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const categories = await storage.getAllExpenseCategories(ctx);
+      res.json(categories);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense categories" });
+    }
+  });
+
+  app.get("/api/expense-categories/stats", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getExpenseCategoryStats(ctx);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense category stats" });
+    }
+  });
+
+  app.get("/api/expense-categories/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const category = await storage.getExpenseCategory(ctx, req.params.id);
+      if (!category) {
+        return res.status(404).json({ error: "Expense category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense category" });
+    }
+  });
+
+  app.post("/api/expense-categories", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const category = await storage.createExpenseCategory(ctx, req.body);
+      res.status(201).json(category);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create expense category" });
+    }
+  });
+
+  app.put("/api/expense-categories/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const category = await storage.updateExpenseCategory(ctx, req.params.id, req.body);
+      if (!category) {
+        return res.status(404).json({ error: "Expense category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update expense category" });
+    }
+  });
+
+  app.delete("/api/expense-categories/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteExpenseCategory(ctx, req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Expense category not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete expense category" });
+    }
+  });
+
+  // ========== MILEAGE TRACKING ==========
+  
+  app.get("/api/mileage-entries", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const entries = await storage.getAllMileageEntries(ctx);
+      res.json(entries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch mileage entries" });
+    }
+  });
+
+  app.get("/api/mileage-entries/stats", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const stats = await storage.getMileageStats(ctx);
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch mileage stats" });
+    }
+  });
+
+  app.get("/api/mileage-entries/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const entry = await storage.getMileageEntry(ctx, req.params.id);
+      if (!entry) {
+        return res.status(404).json({ error: "Mileage entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch mileage entry" });
+    }
+  });
+
+  app.post("/api/mileage-entries", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { createExpense, ...entryData } = req.body;
+      
+      // Calculate total amount if not provided
+      const distance = parseFloat(entryData.distance);
+      const ratePerUnit = parseFloat(entryData.ratePerUnit);
+      const isRoundTrip = entryData.isRoundTrip || false;
+      const effectiveDistance = isRoundTrip ? distance * 2 : distance;
+      const totalAmount = (effectiveDistance * ratePerUnit).toFixed(2);
+      
+      const entry = await storage.createMileageEntry(ctx, {
+        ...entryData,
+        totalAmount,
+        createdBy: req.user?.id
+      });
+      
+      // Optionally create associated expense
+      if (createExpense) {
+        const expense = await storage.createExpense(ctx, {
+          category: "Travel / Mileage",
+          vendor: `${entryData.origin} to ${entryData.destination}`,
+          amount: totalAmount,
+          expenseDate: new Date(entryData.travelDate),
+          description: entryData.purpose,
+          expenseType: "mileage",
+          mileageEntryId: entry.id,
+          approvalStatus: "draft"
+        });
+        
+        // Update mileage entry with expense reference
+        await storage.updateMileageEntry(ctx, entry.id, { expenseId: expense.id });
+        
+        return res.status(201).json({ entry, expense });
+      }
+      
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("Mileage entry creation error:", error);
+      res.status(500).json({ error: "Failed to create mileage entry" });
+    }
+  });
+
+  app.put("/api/mileage-entries/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const entry = await storage.updateMileageEntry(ctx, req.params.id, req.body);
+      if (!entry) {
+        return res.status(404).json({ error: "Mileage entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update mileage entry" });
+    }
+  });
+
+  app.delete("/api/mileage-entries/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteMileageEntry(ctx, req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Mileage entry not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete mileage entry" });
+    }
+  });
+
+  // ========== EXPENSE APPROVALS ==========
+  
+  app.get("/api/expense-approvals/pending", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const pending = await storage.getPendingApprovals(ctx, userId);
+      res.json(pending);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending approvals" });
+    }
+  });
+
+  app.get("/api/expenses/:id/approvals", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const approvals = await storage.getExpenseApprovals(ctx, req.params.id);
+      res.json(approvals);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expense approvals" });
+    }
+  });
+
+  app.post("/api/expenses/:id/submit", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const expense = await storage.submitExpenseForApproval(ctx, req.params.id, userId);
+      res.json(expense);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to submit expense" });
+    }
+  });
+
+  app.post("/api/expenses/:id/approve", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { comments } = req.body;
+      const approval = await storage.approveExpense(ctx, req.params.id, userId, comments);
+      res.json(approval);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to approve expense" });
+    }
+  });
+
+  app.post("/api/expenses/:id/reject", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const userId = req.user?.id;
+      if (!userId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+      const { comments } = req.body;
+      if (!comments) {
+        return res.status(400).json({ error: "Comments are required when rejecting" });
+      }
+      const approval = await storage.rejectExpense(ctx, req.params.id, userId, comments);
+      res.json(approval);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message || "Failed to reject expense" });
+    }
+  });
+
+  // ========== EXPENSE APPROVAL RULES ==========
+  
+  app.get("/api/expense-approval-rules", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const rules = await storage.getAllExpenseApprovalRules(ctx);
+      res.json(rules);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch approval rules" });
+    }
+  });
+
+  app.get("/api/expense-approval-rules/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const rule = await storage.getExpenseApprovalRule(ctx, req.params.id);
+      if (!rule) {
+        return res.status(404).json({ error: "Approval rule not found" });
+      }
+      res.json(rule);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch approval rule" });
+    }
+  });
+
+  app.post("/api/expense-approval-rules", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const rule = await storage.createExpenseApprovalRule(ctx, req.body);
+      res.status(201).json(rule);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create approval rule" });
+    }
+  });
+
+  app.put("/api/expense-approval-rules/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const rule = await storage.updateExpenseApprovalRule(ctx, req.params.id, req.body);
+      if (!rule) {
+        return res.status(404).json({ error: "Approval rule not found" });
+      }
+      res.json(rule);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update approval rule" });
+    }
+  });
+
+  app.delete("/api/expense-approval-rules/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteExpenseApprovalRule(ctx, req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Approval rule not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete approval rule" });
+    }
+  });
+
   // Recurring Expenses Routes
   app.get("/api/recurring-expenses", async (req, res) => {
     try {
