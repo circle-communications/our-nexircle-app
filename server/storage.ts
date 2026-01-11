@@ -246,6 +246,17 @@ export interface IStorage {
     totalValue: string;
     byFrequency: Record<string, number>;
   }>;
+  
+  // Recurring Invoice Enhanced Operations
+  pauseRecurringInvoice(ctx: RLSContext, id: string, reason?: string): Promise<RecurringInvoice | undefined>;
+  resumeRecurringInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined>;
+  skipNextInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined>;
+  getDueRecurringInvoices(ctx: RLSContext): Promise<RecurringInvoice[]>;
+  processRecurringInvoice(ctx: RLSContext, recurringInvoiceId: string, prorationAmount?: string): Promise<Invoice>;
+  calculateProration(ctx: RLSContext, id: string, newTotal: string): Promise<{ proratedAmount: string; daysRemaining: number; totalDays: number }>;
+  updateRecurringInvoicePaymentMethod(ctx: RLSContext, id: string, paymentMethodId: string): Promise<RecurringInvoice | undefined>;
+  recordAutoPaymentAttempt(ctx: RLSContext, id: string, success: boolean, failureReason?: string): Promise<RecurringInvoice | undefined>;
+  getRecurringInvoicesForAutoPayment(ctx: RLSContext): Promise<RecurringInvoice[]>;
 
   getAllDeliveryNotes(ctx: RLSContext): Promise<DeliveryNote[]>;
   getDeliveryNote(ctx: RLSContext, id: string): Promise<DeliveryNote | undefined>;
@@ -2425,6 +2436,268 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
       .returning();
     return result.length > 0;
+  }
+
+  async pauseRecurringInvoice(ctx: RLSContext, id: string, reason?: string): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.recurringInvoices)
+      .set({
+        isPaused: true,
+        pausedAt: new Date(),
+        pausedReason: reason || null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async resumeRecurringInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.recurringInvoices)
+      .set({
+        isPaused: false,
+        pausedAt: null,
+        pausedReason: null,
+        resumedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async skipNextInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const recurringInvoice = await this.getRecurringInvoice(ctx, id);
+    if (!recurringInvoice) return undefined;
+
+    const skippedDate = recurringInvoice.nextInvoiceDate.toISOString();
+    const existingSkipped = recurringInvoice.skippedDates || [];
+    const newSkippedDates = [...existingSkipped, skippedDate];
+    const nextDate = this.calculateNextInvoiceDate(
+      recurringInvoice.nextInvoiceDate,
+      recurringInvoice.frequency,
+      recurringInvoice.customIntervalValue || undefined,
+      recurringInvoice.customIntervalUnit || undefined
+    );
+
+    const result = await db
+      .update(schema.recurringInvoices)
+      .set({
+        skippedDates: newSkippedDates,
+        nextInvoiceDate: nextDate,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  private calculateNextInvoiceDate(
+    currentDate: Date,
+    frequency: string,
+    customIntervalValue?: number,
+    customIntervalUnit?: string
+  ): Date {
+    const next = new Date(currentDate);
+    switch (frequency) {
+      case "daily":
+        next.setDate(next.getDate() + 1);
+        break;
+      case "weekly":
+        next.setDate(next.getDate() + 7);
+        break;
+      case "bi_weekly":
+        next.setDate(next.getDate() + 14);
+        break;
+      case "monthly":
+        next.setMonth(next.getMonth() + 1);
+        break;
+      case "quarterly":
+        next.setMonth(next.getMonth() + 3);
+        break;
+      case "semi_annually":
+        next.setMonth(next.getMonth() + 6);
+        break;
+      case "yearly":
+        next.setFullYear(next.getFullYear() + 1);
+        break;
+      case "custom":
+        if (customIntervalValue && customIntervalUnit) {
+          switch (customIntervalUnit) {
+            case "days":
+              next.setDate(next.getDate() + customIntervalValue);
+              break;
+            case "weeks":
+              next.setDate(next.getDate() + customIntervalValue * 7);
+              break;
+            case "months":
+              next.setMonth(next.getMonth() + customIntervalValue);
+              break;
+            case "years":
+              next.setFullYear(next.getFullYear() + customIntervalValue);
+              break;
+          }
+        }
+        break;
+    }
+    return next;
+  }
+
+  async getDueRecurringInvoices(ctx: RLSContext): Promise<RecurringInvoice[]> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    return await db
+      .select()
+      .from(schema.recurringInvoices)
+      .where(
+        and(
+          eq(schema.recurringInvoices.tenantId, tenantId),
+          eq(schema.recurringInvoices.isActive, true),
+          eq(schema.recurringInvoices.isPaused, false),
+          sql`${schema.recurringInvoices.nextInvoiceDate} <= ${now}`
+        )
+      );
+  }
+
+  async processRecurringInvoice(ctx: RLSContext, recurringInvoiceId: string, prorationAmount?: string): Promise<Invoice> {
+    const tenantId = requireTenant(ctx);
+    const recurringInvoice = await this.getRecurringInvoiceWithItems(ctx, recurringInvoiceId);
+    if (!recurringInvoice) {
+      throw new Error("Recurring invoice not found");
+    }
+
+    const { recurringInvoice: ri, items } = recurringInvoice;
+    const total = prorationAmount || ri.total;
+
+    const invoiceData = {
+      clientId: ri.clientId,
+      invoiceNumber: await this.generateInvoiceNumber(tenantId),
+      invoiceDate: new Date(),
+      dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      status: "pending" as const,
+      subtotal: prorationAmount || ri.subtotal,
+      discount: prorationAmount ? "0" : ri.discount,
+      taxAmount: prorationAmount ? "0" : ri.taxAmount,
+      shippingCost: prorationAmount ? "0" : ri.shippingCost,
+      adjustment: prorationAmount ? "0" : ri.adjustment,
+      total,
+      currency: ri.currency,
+      reference: ri.reference,
+      terms: ri.terms,
+      notes: ri.notes ? `${ri.notes} (Auto-generated from recurring invoice ${ri.recurringNumber})` : `Auto-generated from recurring invoice ${ri.recurringNumber}`,
+    };
+
+    const invoiceItems = items.map(item => ({
+      itemId: item.itemId,
+      itemName: item.itemName,
+      description: item.description,
+      quantity: item.quantity,
+      rate: item.rate,
+      discount: item.discount,
+      taxRate: item.taxRate,
+      amount: item.amount,
+    }));
+
+    const newInvoice = await this.createInvoice(ctx, invoiceData as any, invoiceItems as any);
+
+    const nextDate = this.calculateNextInvoiceDate(
+      ri.nextInvoiceDate,
+      ri.frequency,
+      ri.customIntervalValue || undefined,
+      ri.customIntervalUnit || undefined
+    );
+
+    await db
+      .update(schema.recurringInvoices)
+      .set({
+        nextInvoiceDate: nextDate,
+        invoicesGenerated: sql`${schema.recurringInvoices.invoicesGenerated} + 1`,
+        totalAmountBilled: sql`${schema.recurringInvoices.totalAmountBilled} + ${total}`,
+        lastInvoiceGeneratedAt: new Date(),
+        lastProratedAmount: prorationAmount || null,
+        lastProrationDate: prorationAmount ? new Date() : null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(schema.recurringInvoices.id, recurringInvoiceId), eq(schema.recurringInvoices.tenantId, tenantId)));
+
+    return newInvoice;
+  }
+
+  async calculateProration(ctx: RLSContext, id: string, newTotal: string): Promise<{ proratedAmount: string; daysRemaining: number; totalDays: number }> {
+    const recurringInvoice = await this.getRecurringInvoice(ctx, id);
+    if (!recurringInvoice) {
+      throw new Error("Recurring invoice not found");
+    }
+
+    const now = new Date();
+    const lastDate = recurringInvoice.lastInvoiceGeneratedAt || recurringInvoice.startDate;
+    const nextDate = recurringInvoice.nextInvoiceDate;
+
+    const totalDays = Math.ceil((nextDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
+    const daysRemaining = Math.max(0, Math.ceil((nextDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+
+    const dailyRate = parseFloat(newTotal) / totalDays;
+    const proratedAmount = (dailyRate * daysRemaining).toFixed(2);
+
+    return { proratedAmount, daysRemaining, totalDays };
+  }
+
+  async updateRecurringInvoicePaymentMethod(ctx: RLSContext, id: string, paymentMethodId: string): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.recurringInvoices)
+      .set({
+        savedPaymentMethodId: paymentMethodId,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async recordAutoPaymentAttempt(ctx: RLSContext, id: string, success: boolean, failureReason?: string): Promise<RecurringInvoice | undefined> {
+    const tenantId = requireTenant(ctx);
+    const updateData: any = {
+      lastAutoPaymentAttempt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    if (success) {
+      updateData.autoPaymentFailureCount = 0;
+      updateData.autoPaymentFailureReason = null;
+    } else {
+      updateData.autoPaymentFailureCount = sql`${schema.recurringInvoices.autoPaymentFailureCount} + 1`;
+      updateData.autoPaymentFailureReason = failureReason || "Unknown error";
+    }
+
+    const result = await db
+      .update(schema.recurringInvoices)
+      .set(updateData)
+      .where(and(eq(schema.recurringInvoices.id, id), eq(schema.recurringInvoices.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async getRecurringInvoicesForAutoPayment(ctx: RLSContext): Promise<RecurringInvoice[]> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    return await db
+      .select()
+      .from(schema.recurringInvoices)
+      .where(
+        and(
+          eq(schema.recurringInvoices.tenantId, tenantId),
+          eq(schema.recurringInvoices.isActive, true),
+          eq(schema.recurringInvoices.isPaused, false),
+          eq(schema.recurringInvoices.autoPaymentEnabled, true),
+          sql`${schema.recurringInvoices.savedPaymentMethodId} IS NOT NULL`,
+          sql`${schema.recurringInvoices.nextInvoiceDate} <= ${now}`
+        )
+      );
   }
 
   async getAllRecurringExpenses(): Promise<RecurringExpense[]> {
