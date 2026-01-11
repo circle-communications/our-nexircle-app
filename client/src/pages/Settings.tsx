@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X, BarChart3 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -1275,11 +1276,41 @@ const TAX_REGION_LABELS: Record<string, string> = {
   custom: "Custom"
 };
 
+interface PlanEnforcementData {
+  planName: string;
+  planId: string | null;
+  limits: {
+    maxUsers: number;
+    maxClients: number;
+    maxInvoicesPerMonth: number;
+    maxEstimatesPerMonth: number;
+    maxItemsTotal: number;
+    maxProjectsTotal: number;
+    maxRecurringInvoices: number;
+    maxIntegrations: number;
+    storageGb: number;
+  };
+  features: Record<string, boolean>;
+  usage: {
+    currentUsers: number;
+    currentClients: number;
+    invoicesThisMonth: number;
+    estimatesThisMonth: number;
+    totalItems: number;
+    totalProjects: number;
+    activeRecurringInvoices: number;
+    activeIntegrations: number;
+  };
+  canCreate: Record<string, boolean>;
+  tier: string;
+}
+
 interface SubscriptionStatusData {
   status: string;
   trialEndsAt: string | null;
   subscriptionEndsAt: string | null;
   restrictions: Record<string, boolean>;
+  planEnforcement?: PlanEnforcementData;
 }
 
 interface SubscriptionPaymentData {
@@ -1402,6 +1433,33 @@ function BillingSettings() {
         description: error.message || "Unable to change plan",
         variant: "destructive" 
       });
+    },
+  });
+
+  const checkoutMutation = useMutation({
+    mutationFn: async (data: { planId: string; billingInterval: string }) => {
+      const response = await apiRequest("POST", "/api/subscription/checkout", data);
+      return response.json();
+    },
+    onSuccess: (data: { checkoutUrl: string }) => {
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+      }
+    },
+    onError: (error: any) => {
+      if (error.code === "STRIPE_NOT_CONFIGURED") {
+        toast({ 
+          title: "Payment Not Available", 
+          description: "Payment processing is not configured. Contact support for assistance.",
+          variant: "destructive" 
+        });
+      } else {
+        toast({ 
+          title: "Checkout Failed", 
+          description: error.message || "Unable to start checkout",
+          variant: "destructive" 
+        });
+      }
     },
   });
 
@@ -1533,6 +1591,73 @@ function BillingSettings() {
           )}
         </CardContent>
       </Card>
+
+      {subscriptionStatus?.planEnforcement && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="w-5 h-5" />
+              Usage Overview
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Current usage for your {subscriptionStatus.planEnforcement.planName} plan
+            </p>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {(() => {
+                const { limits, usage } = subscriptionStatus.planEnforcement;
+                const usageItems = [
+                  { label: "Clients", current: usage.currentClients, max: limits.maxClients, key: "clients" },
+                  { label: "Invoices This Month", current: usage.invoicesThisMonth, max: limits.maxInvoicesPerMonth, key: "invoices" },
+                  { label: "Estimates This Month", current: usage.estimatesThisMonth, max: limits.maxEstimatesPerMonth, key: "estimates" },
+                  { label: "Items", current: usage.totalItems, max: limits.maxItemsTotal, key: "items" },
+                  { label: "Projects", current: usage.totalProjects, max: limits.maxProjectsTotal, key: "projects" },
+                  { label: "Recurring Invoices", current: usage.activeRecurringInvoices, max: limits.maxRecurringInvoices, key: "recurring" },
+                  { label: "Team Members", current: usage.currentUsers, max: limits.maxUsers, key: "users" },
+                  { label: "Integrations", current: usage.activeIntegrations, max: limits.maxIntegrations, key: "integrations" },
+                ];
+                
+                return usageItems.map(item => {
+                  const percentage = item.max === -1 ? 0 : Math.min((item.current / item.max) * 100, 100);
+                  const isNearLimit = percentage >= 80 && percentage < 100;
+                  const isAtLimit = item.max !== -1 && item.current >= item.max;
+                  
+                  return (
+                    <div 
+                      key={item.key} 
+                      className="p-3 rounded-md border bg-card"
+                      data-testid={`usage-${item.key}`}
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium">{item.label}</span>
+                        {isAtLimit && (
+                          <Badge variant="destructive" className="text-xs">Limit Reached</Badge>
+                        )}
+                        {isNearLimit && !isAtLimit && (
+                          <Badge variant="secondary" className="text-xs">Near Limit</Badge>
+                        )}
+                      </div>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-bold">{item.current}</span>
+                        <span className="text-sm text-muted-foreground">
+                          / {item.max === -1 ? "Unlimited" : item.max}
+                        </span>
+                      </div>
+                      {item.max !== -1 && (
+                        <Progress 
+                          value={percentage} 
+                          className={`h-1.5 mt-2 ${isAtLimit ? "[&>div]:bg-destructive" : isNearLimit ? "[&>div]:bg-yellow-500" : ""}`}
+                        />
+                      )}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -1734,6 +1859,18 @@ function BillingSettings() {
                           ) : isCurrentPlan ? (
                             <Button variant="outline" className="w-full" disabled>
                               Current Plan
+                            </Button>
+                          ) : parseFloat(plan.monthlyPrice) > 0 ? (
+                            <Button 
+                              className="w-full"
+                              onClick={() => checkoutMutation.mutate({ planId: plan.id, billingInterval })}
+                              disabled={checkoutMutation.isPending || changePlanMutation.isPending}
+                              data-testid={`button-upgrade-${plan.id}`}
+                            >
+                              {checkoutMutation.isPending ? (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              ) : null}
+                              Upgrade Now
                             </Button>
                           ) : (
                             <Button 

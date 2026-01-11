@@ -4499,6 +4499,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Create Stripe checkout session for subscription upgrade
+  app.post("/api/subscription/checkout", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const { planId, billingInterval } = req.body;
+      if (!planId) {
+        return res.status(400).json({ error: "Plan ID is required" });
+      }
+      
+      const plan = await storage.getSubscriptionPlan(planId);
+      if (!plan || !plan.isActive || !plan.isPublic) {
+        return res.status(404).json({ error: "Plan not found or not available" });
+      }
+      
+      if (plan.requiresContact) {
+        return res.status(400).json({ error: "This plan requires contacting sales" });
+      }
+
+      // Get Stripe API key from environment or platform config
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeSecretKey) {
+        return res.status(400).json({ 
+          error: "Payment processing is not configured. Please contact support.",
+          code: "STRIPE_NOT_CONFIGURED"
+        });
+      }
+
+      const Stripe = (await import("stripe")).default;
+      const stripe = new Stripe(stripeSecretKey, { apiVersion: "2025-04-30.basil" });
+
+      // Calculate price - use plan's explicit yearly price if available
+      const isYearly = billingInterval === "year";
+      let price: number;
+      if (isYearly) {
+        // Use explicit yearly price if configured, otherwise fall back to monthly * 10 (typical discount)
+        price = plan.yearlyPrice ? parseFloat(plan.yearlyPrice) : parseFloat(plan.monthlyPrice) * 10;
+      } else {
+        price = parseFloat(plan.monthlyPrice);
+      }
+      const priceInCents = Math.round(price * 100);
+
+      // Get tenant and user info
+      const tenant = await storage.getTenant(req.user.tenantId);
+      const user = await storage.getUser(req.user.userId);
+
+      // Create Stripe checkout session
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ["card"],
+        line_items: [{
+          price_data: {
+            currency: plan.currency.toLowerCase(),
+            product_data: {
+              name: plan.displayName,
+              description: plan.description || `${plan.displayName} subscription`,
+            },
+            unit_amount: priceInCents,
+            recurring: {
+              interval: isYearly ? "year" : "month",
+            },
+          },
+          quantity: 1,
+        }],
+        mode: "subscription",
+        success_url: `${req.protocol}://${req.get("host")}/settings?tab=billing&payment=success&plan=${plan.id}`,
+        cancel_url: `${req.protocol}://${req.get("host")}/settings?tab=billing&payment=cancelled`,
+        customer_email: user?.email || undefined,
+        metadata: {
+          tenantId: req.user.tenantId,
+          planId: plan.id,
+          billingInterval: isYearly ? "year" : "month",
+          userId: req.user.userId,
+        },
+        subscription_data: {
+          metadata: {
+            tenantId: req.user.tenantId,
+            planId: plan.id,
+          },
+        },
+      });
+
+      res.json({ 
+        checkoutUrl: session.url,
+        sessionId: session.id
+      });
+    } catch (error: any) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ error: error.message || "Failed to create checkout session" });
+    }
+  });
+
+  // Handle successful subscription payment (called from webhook or success page)
+  app.post("/api/subscription/activate", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const { planId, billingInterval, stripeSubscriptionId } = req.body;
+      
+      const plan = await storage.getSubscriptionPlan(planId);
+      if (!plan) {
+        return res.status(404).json({ error: "Plan not found" });
+      }
+
+      const now = new Date();
+      const isYearly = billingInterval === "year";
+      const periodEnd = new Date(now.getTime() + (isYearly ? 365 : 30) * 24 * 60 * 60 * 1000);
+      const price = isYearly && plan.yearlyPrice ? plan.yearlyPrice : plan.monthlyPrice;
+
+      const currentSubscription = await storage.getTenantSubscription(req.user.tenantId);
+      
+      if (currentSubscription) {
+        await storage.updateTenantSubscription(req.user.tenantId, {
+          planId: plan.id,
+          status: "active",
+          lockedPrice: price,
+          billingInterval: isYearly ? "year" : "month",
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          stripeSubscriptionId: stripeSubscriptionId || undefined,
+        });
+      } else {
+        await storage.createTenantSubscription({
+          tenantId: req.user.tenantId,
+          planId: plan.id,
+          status: "active",
+          billingInterval: isYearly ? "year" : "month",
+          lockedPrice: price,
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          stripeSubscriptionId: stripeSubscriptionId || undefined,
+        });
+      }
+
+      await storage.updateTenant(req.user.tenantId, { 
+        status: "active",
+        subscriptionPlanId: plan.id,
+      });
+
+      // Record the payment
+      await storage.createSubscriptionPayment({
+        tenantId: req.user.tenantId,
+        amount: price,
+        currency: plan.currency,
+        status: "success",
+        gateway: "stripe",
+        gatewayTransactionId: stripeSubscriptionId,
+      });
+
+      res.json({ 
+        success: true, 
+        message: "Subscription activated successfully",
+        plan: {
+          id: plan.id,
+          name: plan.displayName,
+        }
+      });
+    } catch (error) {
+      console.error("Error activating subscription:", error);
+      res.status(500).json({ error: "Failed to activate subscription" });
+    }
+  });
+
   app.get("/api/reports/analytics", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
@@ -11962,6 +12128,283 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const refundData = event.data.object;
           const invoiceId = refundData.metadata?.invoice_id;
           console.log(`[Stripe Webhook] Refund processed for invoice: ${invoiceId}, amount: ${refundData.amount_refunded / 100}`);
+          break;
+        }
+
+        // Subscription-specific events for plan upgrades
+        case 'customer.subscription.created': {
+          const subscriptionData = event.data.object;
+          const tenantId = subscriptionData.metadata?.tenantId;
+          const planId = subscriptionData.metadata?.planId;
+          
+          if (tenantId && planId) {
+            console.log(`[Stripe Webhook] Subscription created for tenant: ${tenantId}, plan: ${planId}, status: ${subscriptionData.status}`);
+            
+            const plan = await storage.getSubscriptionPlan(planId);
+            if (plan) {
+              // Use Stripe's actual period timestamps
+              const periodStart = new Date(subscriptionData.current_period_start * 1000);
+              const periodEnd = new Date(subscriptionData.current_period_end * 1000);
+              const billingInterval = subscriptionData.items?.data[0]?.plan?.interval === 'year' ? 'year' : 'month';
+              const price = billingInterval === 'year' && plan.yearlyPrice ? plan.yearlyPrice : plan.monthlyPrice;
+              
+              // Map Stripe status to our internal status
+              let subscriptionStatus: string;
+              let tenantStatus: string;
+              switch (subscriptionData.status) {
+                case 'active':
+                  subscriptionStatus = 'active';
+                  tenantStatus = 'active';
+                  break;
+                case 'trialing':
+                  subscriptionStatus = 'trial';
+                  tenantStatus = 'trial';
+                  break;
+                case 'past_due':
+                  subscriptionStatus = 'past_due';
+                  tenantStatus = 'past_due';
+                  break;
+                case 'incomplete':
+                case 'incomplete_expired':
+                  subscriptionStatus = 'pending';
+                  tenantStatus = 'pending';
+                  break;
+                default:
+                  subscriptionStatus = 'pending';
+                  tenantStatus = 'pending';
+              }
+              
+              const currentSubscription = await storage.getTenantSubscription(tenantId);
+              
+              if (currentSubscription) {
+                await storage.updateTenantSubscription(tenantId, {
+                  planId: plan.id,
+                  status: subscriptionStatus,
+                  lockedPrice: price,
+                  billingInterval,
+                  currentPeriodStart: periodStart,
+                  currentPeriodEnd: periodEnd,
+                  stripeSubscriptionId: subscriptionData.id,
+                });
+              } else {
+                await storage.createTenantSubscription({
+                  tenantId,
+                  planId: plan.id,
+                  status: subscriptionStatus,
+                  billingInterval,
+                  lockedPrice: price,
+                  currentPeriodStart: periodStart,
+                  currentPeriodEnd: periodEnd,
+                  stripeSubscriptionId: subscriptionData.id,
+                });
+              }
+              
+              // Update tenant - only set to active if subscription is confirmed active
+              await storage.updateTenant(tenantId, { 
+                status: tenantStatus,
+                subscriptionPlanId: plan.id,
+              });
+              
+              // Payment recording is handled by invoice.paid webhook for accuracy
+              // We only log the subscription creation here
+              console.log(`[Stripe Webhook] Tenant ${tenantId} subscription created with plan ${plan.displayName}, status: ${subscriptionData.status}`);
+            }
+          }
+          break;
+        }
+
+        case 'customer.subscription.updated': {
+          const subscriptionData = event.data.object;
+          const previousAttributes = (event.data as any).previous_attributes || {};
+          const tenantId = subscriptionData.metadata?.tenantId;
+          const planId = subscriptionData.metadata?.planId;
+          
+          if (tenantId) {
+            console.log(`[Stripe Webhook] Subscription updated for tenant: ${tenantId}, status: ${subscriptionData.status}`);
+            
+            // Use Stripe's actual period timestamps
+            const periodStart = new Date(subscriptionData.current_period_start * 1000);
+            const periodEnd = new Date(subscriptionData.current_period_end * 1000);
+            const billingInterval = subscriptionData.items?.data[0]?.plan?.interval === 'year' ? 'year' : 'month';
+            
+            const plan = planId ? await storage.getSubscriptionPlan(planId) : null;
+            const price = plan ? (billingInterval === 'year' && plan.yearlyPrice ? plan.yearlyPrice : plan.monthlyPrice) : null;
+            
+            // Map Stripe status to our status
+            let status: string;
+            switch (subscriptionData.status) {
+              case 'active':
+                status = 'active';
+                break;
+              case 'past_due':
+                status = 'past_due';
+                break;
+              case 'canceled':
+              case 'unpaid':
+                status = 'cancelled';
+                break;
+              case 'trialing':
+                status = 'trial';
+                break;
+              default:
+                status = 'active';
+            }
+            
+            const currentSubscription = await storage.getTenantSubscription(tenantId);
+            if (currentSubscription) {
+              const updateData: any = {
+                status,
+                currentPeriodStart: periodStart,
+                currentPeriodEnd: periodEnd,
+                billingInterval,
+                stripeSubscriptionId: subscriptionData.id,
+              };
+              
+              if (planId) updateData.planId = planId;
+              if (price) updateData.lockedPrice = price;
+              
+              await storage.updateTenantSubscription(tenantId, updateData);
+            }
+            
+            // Update tenant status if subscription became active or past_due
+            if (status === 'active' || status === 'past_due') {
+              await storage.updateTenant(tenantId, { 
+                status: status === 'active' ? 'active' : 'past_due',
+                ...(planId && { subscriptionPlanId: planId }),
+              });
+            }
+            
+            // Payment recording is handled by invoice.paid webhook for accuracy
+            // We only update subscription and tenant status here
+            console.log(`[Stripe Webhook] Tenant ${tenantId} subscription updated to status: ${status}`);
+          }
+          break;
+        }
+
+        case 'customer.subscription.deleted': {
+          const subscriptionData = event.data.object;
+          const tenantId = subscriptionData.metadata?.tenantId;
+          
+          if (tenantId) {
+            console.log(`[Stripe Webhook] Subscription cancelled for tenant: ${tenantId}`);
+            
+            const currentSubscription = await storage.getTenantSubscription(tenantId);
+            if (currentSubscription) {
+              await storage.updateTenantSubscription(tenantId, {
+                status: 'cancelled',
+              });
+            }
+            
+            await storage.updateTenant(tenantId, { status: 'cancelled' });
+          }
+          break;
+        }
+
+        case 'invoice.paid': {
+          // This is the authoritative event for confirmed subscription payments
+          const invoiceData = event.data.object;
+          const subscriptionId = invoiceData.subscription;
+          
+          // Only handle subscription invoices
+          if (!subscriptionId || invoiceData.billing_reason === 'manual') {
+            break;
+          }
+          
+          // Get tenant from subscription metadata
+          let tenantId: string | null = null;
+          let planId: string | null = null;
+          try {
+            const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+            if (stripeSecretKey) {
+              const Stripe = (await import("stripe")).default;
+              const stripe = new Stripe(stripeSecretKey, { apiVersion: "2025-04-30.basil" });
+              const subscription = await stripe.subscriptions.retrieve(subscriptionId as string);
+              tenantId = subscription.metadata?.tenantId || null;
+              planId = subscription.metadata?.planId || null;
+            }
+          } catch (err) {
+            console.error(`[Stripe Webhook] Failed to fetch subscription ${subscriptionId}:`, err);
+          }
+          
+          if (tenantId) {
+            const invoiceId = invoiceData.id;
+            const amountPaid = invoiceData.amount_paid / 100;
+            const currency = invoiceData.currency?.toUpperCase() || 'USD';
+            
+            console.log(`[Stripe Webhook] Invoice paid for tenant: ${tenantId}, amount: ${amountPaid} ${currency}`);
+            
+            // Check for duplicate using invoice ID
+            const existingPayments = await storage.getTenantSubscriptionPayments(tenantId);
+            const isDuplicate = existingPayments.some(p => p.gatewayTransactionId === invoiceId);
+            
+            if (!isDuplicate) {
+              await storage.createSubscriptionPayment({
+                tenantId,
+                amount: amountPaid.toString(),
+                currency,
+                status: 'success',
+                gateway: 'stripe',
+                gatewayTransactionId: invoiceId,
+              });
+              console.log(`[Stripe Webhook] Recorded payment for tenant ${tenantId}: ${amountPaid} ${currency}`);
+            } else {
+              console.log(`[Stripe Webhook] Skipping duplicate invoice ${invoiceId} for tenant ${tenantId}`);
+            }
+            
+            // Update tenant to active status on confirmed payment
+            const currentSubscription = await storage.getTenantSubscription(tenantId);
+            if (currentSubscription && currentSubscription.status !== 'active') {
+              await storage.updateTenantSubscription(tenantId, { status: 'active' });
+              await storage.updateTenant(tenantId, { status: 'active' });
+              console.log(`[Stripe Webhook] Tenant ${tenantId} activated after confirmed payment`);
+            }
+          }
+          break;
+        }
+
+        case 'invoice.payment_failed': {
+          const invoiceData = event.data.object;
+          const subscriptionId = invoiceData.subscription;
+          
+          // Get tenant from subscription metadata (invoice doesn't have it directly)
+          let tenantId: string | null = null;
+          if (subscriptionId) {
+            try {
+              const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+              if (stripeSecretKey) {
+                const Stripe = (await import("stripe")).default;
+                const stripe = new Stripe(stripeSecretKey, { apiVersion: "2025-04-30.basil" });
+                const subscription = await stripe.subscriptions.retrieve(subscriptionId as string);
+                tenantId = subscription.metadata?.tenantId || null;
+              }
+            } catch (err) {
+              console.error(`[Stripe Webhook] Failed to fetch subscription ${subscriptionId}:`, err);
+            }
+          }
+          
+          if (tenantId) {
+            console.log(`[Stripe Webhook] Subscription payment failed for tenant: ${tenantId}`);
+            
+            const currentSubscription = await storage.getTenantSubscription(tenantId);
+            if (currentSubscription) {
+              await storage.updateTenantSubscription(tenantId, {
+                status: 'past_due',
+              });
+            }
+            
+            await storage.updateTenant(tenantId, { status: 'past_due' });
+            
+            await storage.createSubscriptionPayment({
+              tenantId,
+              amount: (invoiceData.amount_due / 100).toString(),
+              currency: invoiceData.currency?.toUpperCase() || 'USD',
+              status: 'failed',
+              gateway: 'stripe',
+              gatewayTransactionId: invoiceData.id,
+            });
+          } else {
+            console.log(`[Stripe Webhook] Payment failed but could not resolve tenant for invoice: ${invoiceData.id}`);
+          }
           break;
         }
       }
