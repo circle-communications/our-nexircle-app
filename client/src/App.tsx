@@ -215,6 +215,12 @@ function Router() {
       <Route path="/client-portal/autopay" component={PortalAutopay} />
       
       {/* Super Admin routes (standalone auth system) */}
+      <Route path="/superadmin">
+        {() => {
+          window.location.href = "/superadmin/login";
+          return null;
+        }}
+      </Route>
       <Route path="/superadmin/login" component={SuperAdminLogin} />
       
       {/* Super Admin Control Panel routes (PROTECTED) */}
