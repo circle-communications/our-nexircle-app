@@ -3408,3 +3408,237 @@ export const insertAutopayEnrollmentSchema = createInsertSchema(autopayEnrollmen
 
 export type InsertAutopayEnrollment = z.infer<typeof insertAutopayEnrollmentSchema>;
 export type AutopayEnrollment = typeof autopayEnrollments.$inferSelect;
+
+// ===== SUPER ADMIN MODULE =====
+
+// Tenant Metrics Daily - for analytics dashboard
+export const tenantMetricsDaily = pgTable("tenant_metrics_daily", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  date: timestamp("date").notNull(),
+  
+  // Revenue Metrics
+  totalRevenue: decimal("total_revenue", { precision: 12, scale: 2 }).default("0"),
+  invoicedAmount: decimal("invoiced_amount", { precision: 12, scale: 2 }).default("0"),
+  collectedAmount: decimal("collected_amount", { precision: 12, scale: 2 }).default("0"),
+  outstandingAmount: decimal("outstanding_amount", { precision: 12, scale: 2 }).default("0"),
+  
+  // Activity Metrics
+  invoiceCount: integer("invoice_count").default(0),
+  paymentCount: integer("payment_count").default(0),
+  clientCount: integer("client_count").default(0),
+  activeUsers: integer("active_users").default(0),
+  
+  // Churn Indicators
+  overdueInvoices: integer("overdue_invoices").default(0),
+  overdueAmount: decimal("overdue_amount", { precision: 12, scale: 2 }).default("0"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantDateIdx: uniqueIndex("tenant_metrics_daily_tenant_date_idx").on(table.tenantId, table.date),
+  dateIdx: index("tenant_metrics_daily_date_idx").on(table.date),
+}));
+
+export const insertTenantMetricsDailySchema = createInsertSchema(tenantMetricsDaily).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTenantMetricsDaily = z.infer<typeof insertTenantMetricsDailySchema>;
+export type TenantMetricsDaily = typeof tenantMetricsDaily.$inferSelect;
+
+// Tenant Announcements - for bulk communications
+export const announcementAudienceEnum = pgEnum("announcement_audience", [
+  "all",          // All tenants
+  "active",       // Active subscriptions only
+  "trial",        // Trial period tenants
+  "suspended",    // Suspended tenants
+  "selected"      // Manually selected tenants
+]);
+
+export const announcementTypeEnum = pgEnum("announcement_type", [
+  "info",
+  "warning",
+  "critical",
+  "feature",
+  "maintenance"
+]);
+
+export const tenantAnnouncements = pgTable("tenant_announcements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  htmlContent: text("html_content"),
+  
+  type: announcementTypeEnum("type").default("info").notNull(),
+  audience: announcementAudienceEnum("audience").default("all").notNull(),
+  selectedTenantIds: text("selected_tenant_ids"), // JSON array for 'selected' audience
+  
+  // Delivery options
+  sendEmail: boolean("send_email").default(false),
+  sendInApp: boolean("send_in_app").default(true),
+  
+  // Scheduling
+  scheduledAt: timestamp("scheduled_at"),
+  sentAt: timestamp("sent_at"),
+  expiresAt: timestamp("expires_at"),
+  
+  // Status tracking
+  isDraft: boolean("is_draft").default(true),
+  recipientCount: integer("recipient_count").default(0),
+  readCount: integer("read_count").default(0),
+  
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  sentAtIdx: index("tenant_announcements_sent_at_idx").on(table.sentAt),
+  typeIdx: index("tenant_announcements_type_idx").on(table.type),
+}));
+
+export const insertTenantAnnouncementSchema = createInsertSchema(tenantAnnouncements).omit({
+  id: true,
+  sentAt: true,
+  recipientCount: true,
+  readCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTenantAnnouncement = z.infer<typeof insertTenantAnnouncementSchema>;
+export type TenantAnnouncement = typeof tenantAnnouncements.$inferSelect;
+
+// Announcement Read Tracking
+export const tenantAnnouncementReads = pgTable("tenant_announcement_reads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  announcementId: varchar("announcement_id").references(() => tenantAnnouncements.id, { onDelete: "cascade" }).notNull(),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  readAt: timestamp("read_at").defaultNow().notNull(),
+  emailDeliveredAt: timestamp("email_delivered_at"),
+  emailOpenedAt: timestamp("email_opened_at"),
+}, (table) => ({
+  announcementTenantIdx: uniqueIndex("tenant_announcement_reads_unique_idx").on(table.announcementId, table.tenantId),
+}));
+
+export const insertTenantAnnouncementReadSchema = createInsertSchema(tenantAnnouncementReads).omit({
+  id: true,
+  readAt: true,
+});
+
+export type InsertTenantAnnouncementRead = z.infer<typeof insertTenantAnnouncementReadSchema>;
+export type TenantAnnouncementRead = typeof tenantAnnouncementReads.$inferSelect;
+
+// Feature Flags - per-tenant feature control
+export const featureFlagStatusEnum = pgEnum("feature_flag_status", [
+  "enabled",
+  "disabled",
+  "beta",       // Available for beta testers
+  "enterprise"  // Enterprise plan only
+]);
+
+export const tenantFeatureFlags = pgTable("tenant_feature_flags", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  
+  featureKey: text("feature_key").notNull(), // e.g., 'recurring_invoices', 'customer_portal', 'api_access'
+  featureName: text("feature_name").notNull(),
+  description: text("description"),
+  
+  status: featureFlagStatusEnum("status").default("disabled").notNull(),
+  enabledAt: timestamp("enabled_at"),
+  disabledAt: timestamp("disabled_at"),
+  
+  // Rollout control
+  rolloutPercentage: integer("rollout_percentage").default(100), // 0-100
+  
+  // Metadata
+  updatedBy: varchar("updated_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantFeatureIdx: uniqueIndex("tenant_feature_flags_unique_idx").on(table.tenantId, table.featureKey),
+  featureKeyIdx: index("tenant_feature_flags_feature_key_idx").on(table.featureKey),
+}));
+
+export const insertTenantFeatureFlagSchema = createInsertSchema(tenantFeatureFlags).omit({
+  id: true,
+  enabledAt: true,
+  disabledAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertTenantFeatureFlag = z.infer<typeof insertTenantFeatureFlagSchema>;
+export type TenantFeatureFlag = typeof tenantFeatureFlags.$inferSelect;
+
+// Global Feature Definitions (master list of available features)
+export const featureDefinitions = pgTable("feature_definitions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  featureKey: text("feature_key").notNull().unique(),
+  featureName: text("feature_name").notNull(),
+  description: text("description"),
+  category: text("category"), // 'billing', 'reporting', 'integrations', 'advanced'
+  defaultStatus: featureFlagStatusEnum("default_status").default("enabled").notNull(),
+  isCore: boolean("is_core").default(false), // Core features cannot be disabled
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertFeatureDefinitionSchema = createInsertSchema(featureDefinitions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertFeatureDefinition = z.infer<typeof insertFeatureDefinitionSchema>;
+export type FeatureDefinition = typeof featureDefinitions.$inferSelect;
+
+// Impersonation Sessions - for support access
+export const impersonationSessions = pgTable("impersonation_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // Super Admin who initiated impersonation
+  superAdminId: varchar("super_admin_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  superAdminEmail: text("super_admin_email").notNull(),
+  
+  // Target tenant and user
+  targetTenantId: varchar("target_tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  targetTenantName: text("target_tenant_name").notNull(),
+  targetUserId: varchar("target_user_id").references(() => users.id, { onDelete: "set null" }),
+  targetUserEmail: text("target_user_email"),
+  
+  // Session details
+  token: text("token").notNull().unique(),
+  reason: text("reason"), // Why impersonation was initiated
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  
+  // Timing
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  endedAt: timestamp("ended_at"),
+  
+  // Status
+  isActive: boolean("is_active").default(true),
+  actionsPerformed: integer("actions_performed").default(0),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  superAdminIdx: index("impersonation_sessions_super_admin_idx").on(table.superAdminId),
+  targetTenantIdx: index("impersonation_sessions_target_tenant_idx").on(table.targetTenantId),
+  tokenIdx: index("impersonation_sessions_token_idx").on(table.token),
+  activeIdx: index("impersonation_sessions_active_idx").on(table.isActive),
+}));
+
+export const insertImpersonationSessionSchema = createInsertSchema(impersonationSessions).omit({
+  id: true,
+  startedAt: true,
+  endedAt: true,
+  actionsPerformed: true,
+  createdAt: true,
+});
+
+export type InsertImpersonationSession = z.infer<typeof insertImpersonationSessionSchema>;
+export type ImpersonationSession = typeof impersonationSessions.$inferSelect;

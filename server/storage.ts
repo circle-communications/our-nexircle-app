@@ -1,4 +1,4 @@
-import { eq, desc, asc, and, or, gte, lte, sql, inArray } from "drizzle-orm";
+import { eq, desc, asc, and, or, gte, lte, sql, inArray, isNotNull, notInArray } from "drizzle-orm";
 import { db } from "./db";
 import * as schema from "@shared/schema";
 import type {
@@ -628,6 +628,61 @@ export interface IStorage {
   updateTaxFilingReminder(ctx: RLSContext, id: string, reminder: Partial<schema.InsertTaxFilingReminder>): Promise<schema.TaxFilingReminder | undefined>;
   deleteTaxFilingReminder(ctx: RLSContext, id: string): Promise<boolean>;
   markTaxFilingReminderCompleted(ctx: RLSContext, id: string): Promise<schema.TaxFilingReminder | undefined>;
+
+  // ===== SUPER ADMIN MODULE =====
+  
+  // Tenant Metrics (Super Admin Analytics)
+  getTenantMetricsDaily(tenantId: string, startDate: Date, endDate: Date): Promise<schema.TenantMetricsDaily[]>;
+  upsertTenantMetricsDaily(metric: schema.InsertTenantMetricsDaily): Promise<schema.TenantMetricsDaily>;
+  getPlatformMetrics(startDate: Date, endDate: Date): Promise<{
+    totalRevenue: string;
+    totalInvoiced: string;
+    totalCollected: string;
+    revenueGrowth: number;
+    tenantGrowth: number;
+    churnRate: number;
+    activeTenantsCount: number;
+    newTenantsThisPeriod: number;
+    cancelledTenantsThisPeriod: number;
+  }>;
+  getTenantRevenueRanking(limit?: number): Promise<Array<{
+    tenantId: string;
+    tenantName: string;
+    totalRevenue: string;
+    invoiceCount: number;
+    clientCount: number;
+  }>>;
+  
+  // Tenant Announcements (Super Admin)
+  getAllAnnouncements(): Promise<schema.TenantAnnouncement[]>;
+  getAnnouncement(id: string): Promise<schema.TenantAnnouncement | undefined>;
+  createAnnouncement(announcement: schema.InsertTenantAnnouncement): Promise<schema.TenantAnnouncement>;
+  updateAnnouncement(id: string, announcement: Partial<schema.InsertTenantAnnouncement>): Promise<schema.TenantAnnouncement | undefined>;
+  deleteAnnouncement(id: string): Promise<boolean>;
+  sendAnnouncement(id: string): Promise<schema.TenantAnnouncement | undefined>;
+  getAnnouncementRecipients(id: string): Promise<Tenant[]>;
+  markAnnouncementRead(announcementId: string, tenantId: string, userId?: string): Promise<schema.TenantAnnouncementRead>;
+  getUnreadAnnouncements(tenantId: string): Promise<schema.TenantAnnouncement[]>;
+  
+  // Feature Flags (Super Admin)
+  getAllFeatureDefinitions(): Promise<schema.FeatureDefinition[]>;
+  getFeatureDefinition(id: string): Promise<schema.FeatureDefinition | undefined>;
+  createFeatureDefinition(feature: schema.InsertFeatureDefinition): Promise<schema.FeatureDefinition>;
+  updateFeatureDefinition(id: string, feature: Partial<schema.InsertFeatureDefinition>): Promise<schema.FeatureDefinition | undefined>;
+  deleteFeatureDefinition(id: string): Promise<boolean>;
+  getTenantFeatureFlags(tenantId: string): Promise<schema.TenantFeatureFlag[]>;
+  setTenantFeatureFlag(tenantId: string, flag: schema.InsertTenantFeatureFlag): Promise<schema.TenantFeatureFlag>;
+  removeTenantFeatureFlag(tenantId: string, featureKey: string): Promise<boolean>;
+  bulkSetFeatureFlags(tenantIds: string[], featureKey: string, status: string): Promise<number>;
+  
+  // Impersonation Sessions (Super Admin)
+  createImpersonationSession(session: schema.InsertImpersonationSession): Promise<schema.ImpersonationSession>;
+  getImpersonationSession(id: string): Promise<schema.ImpersonationSession | undefined>;
+  getImpersonationSessionByToken(token: string): Promise<schema.ImpersonationSession | undefined>;
+  endImpersonationSession(id: string): Promise<schema.ImpersonationSession | undefined>;
+  getActiveImpersonationSessions(): Promise<schema.ImpersonationSession[]>;
+  getImpersonationHistory(superAdminId?: string): Promise<schema.ImpersonationSession[]>;
+  incrementImpersonationActions(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -7046,6 +7101,423 @@ export class DatabaseStorage implements IStorage {
       id: crypto.randomUUID(),
     }).returning();
     return message;
+  }
+
+  // =====================================================
+  // SUPER ADMIN MODULE - TENANT METRICS
+  // =====================================================
+
+  async getTenantMetricsDaily(tenantId: string, startDate: Date, endDate: Date): Promise<schema.TenantMetricsDaily[]> {
+    return await db.select().from(schema.tenantMetricsDaily)
+      .where(and(
+        eq(schema.tenantMetricsDaily.tenantId, tenantId),
+        gte(schema.tenantMetricsDaily.date, startDate),
+        lte(schema.tenantMetricsDaily.date, endDate)
+      ))
+      .orderBy(schema.tenantMetricsDaily.date);
+  }
+
+  async upsertTenantMetricsDaily(metric: schema.InsertTenantMetricsDaily): Promise<schema.TenantMetricsDaily> {
+    const existing = await db.select().from(schema.tenantMetricsDaily)
+      .where(and(
+        eq(schema.tenantMetricsDaily.tenantId, metric.tenantId),
+        eq(schema.tenantMetricsDaily.date, metric.date)
+      ));
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(schema.tenantMetricsDaily)
+        .set(metric)
+        .where(eq(schema.tenantMetricsDaily.id, existing[0].id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(schema.tenantMetricsDaily)
+        .values({ ...metric, id: crypto.randomUUID() })
+        .returning();
+      return created;
+    }
+  }
+
+  async getPlatformMetrics(startDate: Date, endDate: Date): Promise<{
+    totalRevenue: string;
+    totalInvoiced: string;
+    totalCollected: string;
+    revenueGrowth: number;
+    tenantGrowth: number;
+    churnRate: number;
+    activeTenantsCount: number;
+    newTenantsThisPeriod: number;
+    cancelledTenantsThisPeriod: number;
+  }> {
+    const tenants = await db.select().from(schema.tenants);
+    const activeTenantsCount = tenants.filter(t => t.status === 'active').length;
+    const newTenantsThisPeriod = tenants.filter(t => 
+      t.createdAt >= startDate && t.createdAt <= endDate
+    ).length;
+    const cancelledTenantsThisPeriod = tenants.filter(t => 
+      t.status === 'cancelled' && t.updatedAt >= startDate && t.updatedAt <= endDate
+    ).length;
+    
+    const allInvoices = await db.select().from(schema.invoices)
+      .where(and(
+        gte(schema.invoices.createdAt, startDate),
+        lte(schema.invoices.createdAt, endDate)
+      ));
+    
+    const allPayments = await db.select().from(schema.payments)
+      .where(and(
+        gte(schema.payments.createdAt, startDate),
+        lte(schema.payments.createdAt, endDate)
+      ));
+    
+    const totalInvoiced = allInvoices.reduce((sum, inv) => sum + parseFloat(inv.total || '0'), 0);
+    const totalCollected = allPayments.reduce((sum, pay) => sum + parseFloat(pay.amount || '0'), 0);
+    
+    const churnRate = tenants.length > 0 ? (cancelledTenantsThisPeriod / tenants.length) * 100 : 0;
+    const tenantGrowth = tenants.length > 0 ? (newTenantsThisPeriod / tenants.length) * 100 : 0;
+    
+    return {
+      totalRevenue: totalCollected.toFixed(2),
+      totalInvoiced: totalInvoiced.toFixed(2),
+      totalCollected: totalCollected.toFixed(2),
+      revenueGrowth: 0,
+      tenantGrowth,
+      churnRate,
+      activeTenantsCount,
+      newTenantsThisPeriod,
+      cancelledTenantsThisPeriod,
+    };
+  }
+
+  async getTenantRevenueRanking(limit: number = 10): Promise<Array<{
+    tenantId: string;
+    tenantName: string;
+    totalRevenue: string;
+    invoiceCount: number;
+    clientCount: number;
+  }>> {
+    const tenants = await db.select().from(schema.tenants);
+    const results: Array<{
+      tenantId: string;
+      tenantName: string;
+      totalRevenue: string;
+      invoiceCount: number;
+      clientCount: number;
+    }> = [];
+    
+    for (const tenant of tenants) {
+      const invoices = await db.select().from(schema.invoices)
+        .where(eq(schema.invoices.tenantId, tenant.id));
+      const clients = await db.select().from(schema.clients)
+        .where(eq(schema.clients.tenantId, tenant.id));
+      
+      const totalRevenue = invoices.reduce((sum, inv) => sum + parseFloat(inv.amountPaid || '0'), 0);
+      
+      results.push({
+        tenantId: tenant.id,
+        tenantName: tenant.name,
+        totalRevenue: totalRevenue.toFixed(2),
+        invoiceCount: invoices.length,
+        clientCount: clients.length,
+      });
+    }
+    
+    return results
+      .sort((a, b) => parseFloat(b.totalRevenue) - parseFloat(a.totalRevenue))
+      .slice(0, limit);
+  }
+
+  // =====================================================
+  // SUPER ADMIN MODULE - ANNOUNCEMENTS
+  // =====================================================
+
+  async getAllAnnouncements(): Promise<schema.TenantAnnouncement[]> {
+    return await db.select().from(schema.tenantAnnouncements)
+      .orderBy(desc(schema.tenantAnnouncements.createdAt));
+  }
+
+  async getAnnouncement(id: string): Promise<schema.TenantAnnouncement | undefined> {
+    const [announcement] = await db.select().from(schema.tenantAnnouncements)
+      .where(eq(schema.tenantAnnouncements.id, id));
+    return announcement;
+  }
+
+  async createAnnouncement(announcement: schema.InsertTenantAnnouncement): Promise<schema.TenantAnnouncement> {
+    const [created] = await db.insert(schema.tenantAnnouncements)
+      .values({ ...announcement, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async updateAnnouncement(id: string, announcement: Partial<schema.InsertTenantAnnouncement>): Promise<schema.TenantAnnouncement | undefined> {
+    const [updated] = await db.update(schema.tenantAnnouncements)
+      .set({ ...announcement, updatedAt: new Date() })
+      .where(eq(schema.tenantAnnouncements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAnnouncement(id: string): Promise<boolean> {
+    const result = await db.delete(schema.tenantAnnouncements)
+      .where(eq(schema.tenantAnnouncements.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async sendAnnouncement(id: string): Promise<schema.TenantAnnouncement | undefined> {
+    const announcement = await this.getAnnouncement(id);
+    if (!announcement) return undefined;
+    
+    const recipients = await this.getAnnouncementRecipients(id);
+    
+    const [updated] = await db.update(schema.tenantAnnouncements)
+      .set({ 
+        isDraft: false, 
+        sentAt: new Date(),
+        recipientCount: recipients.length,
+        updatedAt: new Date()
+      })
+      .where(eq(schema.tenantAnnouncements.id, id))
+      .returning();
+    
+    return updated;
+  }
+
+  async getAnnouncementRecipients(id: string): Promise<Tenant[]> {
+    const announcement = await this.getAnnouncement(id);
+    if (!announcement) return [];
+    
+    let query = db.select().from(schema.tenants);
+    
+    switch (announcement.audience) {
+      case 'active':
+        return await db.select().from(schema.tenants)
+          .where(eq(schema.tenants.status, 'active'));
+      case 'trial':
+        return await db.select().from(schema.tenants)
+          .where(eq(schema.tenants.status, 'trial'));
+      case 'suspended':
+        return await db.select().from(schema.tenants)
+          .where(eq(schema.tenants.status, 'suspended'));
+      case 'selected':
+        if (announcement.selectedTenantIds) {
+          const ids = JSON.parse(announcement.selectedTenantIds);
+          return await db.select().from(schema.tenants)
+            .where(inArray(schema.tenants.id, ids));
+        }
+        return [];
+      default:
+        return await db.select().from(schema.tenants);
+    }
+  }
+
+  async markAnnouncementRead(announcementId: string, tenantId: string, userId?: string): Promise<schema.TenantAnnouncementRead> {
+    const existing = await db.select().from(schema.tenantAnnouncementReads)
+      .where(and(
+        eq(schema.tenantAnnouncementReads.announcementId, announcementId),
+        eq(schema.tenantAnnouncementReads.tenantId, tenantId)
+      ));
+    
+    if (existing.length > 0) {
+      return existing[0];
+    }
+    
+    const [read] = await db.insert(schema.tenantAnnouncementReads)
+      .values({
+        id: crypto.randomUUID(),
+        announcementId,
+        tenantId,
+        userId,
+      })
+      .returning();
+    
+    await db.update(schema.tenantAnnouncements)
+      .set({ readCount: sql`read_count + 1` })
+      .where(eq(schema.tenantAnnouncements.id, announcementId));
+    
+    return read;
+  }
+
+  async getUnreadAnnouncements(tenantId: string): Promise<schema.TenantAnnouncement[]> {
+    const readIds = await db.select({ id: schema.tenantAnnouncementReads.announcementId })
+      .from(schema.tenantAnnouncementReads)
+      .where(eq(schema.tenantAnnouncementReads.tenantId, tenantId));
+    
+    const readIdList = readIds.map(r => r.id);
+    
+    if (readIdList.length === 0) {
+      return await db.select().from(schema.tenantAnnouncements)
+        .where(and(
+          eq(schema.tenantAnnouncements.isDraft, false),
+          isNotNull(schema.tenantAnnouncements.sentAt)
+        ))
+        .orderBy(desc(schema.tenantAnnouncements.sentAt));
+    }
+    
+    return await db.select().from(schema.tenantAnnouncements)
+      .where(and(
+        eq(schema.tenantAnnouncements.isDraft, false),
+        isNotNull(schema.tenantAnnouncements.sentAt),
+        notInArray(schema.tenantAnnouncements.id, readIdList)
+      ))
+      .orderBy(desc(schema.tenantAnnouncements.sentAt));
+  }
+
+  // =====================================================
+  // SUPER ADMIN MODULE - FEATURE FLAGS
+  // =====================================================
+
+  async getAllFeatureDefinitions(): Promise<schema.FeatureDefinition[]> {
+    return await db.select().from(schema.featureDefinitions)
+      .orderBy(schema.featureDefinitions.sortOrder);
+  }
+
+  async getFeatureDefinition(id: string): Promise<schema.FeatureDefinition | undefined> {
+    const [feature] = await db.select().from(schema.featureDefinitions)
+      .where(eq(schema.featureDefinitions.id, id));
+    return feature;
+  }
+
+  async createFeatureDefinition(feature: schema.InsertFeatureDefinition): Promise<schema.FeatureDefinition> {
+    const [created] = await db.insert(schema.featureDefinitions)
+      .values({ ...feature, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async updateFeatureDefinition(id: string, feature: Partial<schema.InsertFeatureDefinition>): Promise<schema.FeatureDefinition | undefined> {
+    const [updated] = await db.update(schema.featureDefinitions)
+      .set({ ...feature, updatedAt: new Date() })
+      .where(eq(schema.featureDefinitions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFeatureDefinition(id: string): Promise<boolean> {
+    const result = await db.delete(schema.featureDefinitions)
+      .where(eq(schema.featureDefinitions.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getTenantFeatureFlags(tenantId: string): Promise<schema.TenantFeatureFlag[]> {
+    return await db.select().from(schema.tenantFeatureFlags)
+      .where(eq(schema.tenantFeatureFlags.tenantId, tenantId));
+  }
+
+  async setTenantFeatureFlag(tenantId: string, flag: schema.InsertTenantFeatureFlag): Promise<schema.TenantFeatureFlag> {
+    const existing = await db.select().from(schema.tenantFeatureFlags)
+      .where(and(
+        eq(schema.tenantFeatureFlags.tenantId, tenantId),
+        eq(schema.tenantFeatureFlags.featureKey, flag.featureKey)
+      ));
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(schema.tenantFeatureFlags)
+        .set({ 
+          ...flag, 
+          updatedAt: new Date(),
+          enabledAt: flag.status === 'enabled' ? new Date() : existing[0].enabledAt,
+          disabledAt: flag.status === 'disabled' ? new Date() : existing[0].disabledAt,
+        })
+        .where(eq(schema.tenantFeatureFlags.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(schema.tenantFeatureFlags)
+      .values({
+        ...flag,
+        tenantId,
+        id: crypto.randomUUID(),
+        enabledAt: flag.status === 'enabled' ? new Date() : undefined,
+      })
+      .returning();
+    return created;
+  }
+
+  async removeTenantFeatureFlag(tenantId: string, featureKey: string): Promise<boolean> {
+    const result = await db.delete(schema.tenantFeatureFlags)
+      .where(and(
+        eq(schema.tenantFeatureFlags.tenantId, tenantId),
+        eq(schema.tenantFeatureFlags.featureKey, featureKey)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async bulkSetFeatureFlags(tenantIds: string[], featureKey: string, status: string): Promise<number> {
+    let count = 0;
+    for (const tenantId of tenantIds) {
+      await this.setTenantFeatureFlag(tenantId, {
+        tenantId,
+        featureKey,
+        featureName: featureKey,
+        status: status as any,
+      });
+      count++;
+    }
+    return count;
+  }
+
+  // =====================================================
+  // SUPER ADMIN MODULE - IMPERSONATION
+  // =====================================================
+
+  async createImpersonationSession(session: schema.InsertImpersonationSession): Promise<schema.ImpersonationSession> {
+    const [created] = await db.insert(schema.impersonationSessions)
+      .values({ ...session, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async getImpersonationSession(id: string): Promise<schema.ImpersonationSession | undefined> {
+    const [session] = await db.select().from(schema.impersonationSessions)
+      .where(eq(schema.impersonationSessions.id, id));
+    return session;
+  }
+
+  async getImpersonationSessionByToken(token: string): Promise<schema.ImpersonationSession | undefined> {
+    const [session] = await db.select().from(schema.impersonationSessions)
+      .where(and(
+        eq(schema.impersonationSessions.token, token),
+        eq(schema.impersonationSessions.isActive, true),
+        gte(schema.impersonationSessions.expiresAt, new Date())
+      ));
+    return session;
+  }
+
+  async endImpersonationSession(id: string): Promise<schema.ImpersonationSession | undefined> {
+    const [updated] = await db.update(schema.impersonationSessions)
+      .set({ isActive: false, endedAt: new Date() })
+      .where(eq(schema.impersonationSessions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getActiveImpersonationSessions(): Promise<schema.ImpersonationSession[]> {
+    return await db.select().from(schema.impersonationSessions)
+      .where(and(
+        eq(schema.impersonationSessions.isActive, true),
+        gte(schema.impersonationSessions.expiresAt, new Date())
+      ))
+      .orderBy(desc(schema.impersonationSessions.startedAt));
+  }
+
+  async getImpersonationHistory(superAdminId?: string): Promise<schema.ImpersonationSession[]> {
+    if (superAdminId) {
+      return await db.select().from(schema.impersonationSessions)
+        .where(eq(schema.impersonationSessions.superAdminId, superAdminId))
+        .orderBy(desc(schema.impersonationSessions.startedAt));
+    }
+    return await db.select().from(schema.impersonationSessions)
+      .orderBy(desc(schema.impersonationSessions.startedAt));
+  }
+
+  async incrementImpersonationActions(id: string): Promise<void> {
+    await db.update(schema.impersonationSessions)
+      .set({ actionsPerformed: sql`actions_performed + 1` })
+      .where(eq(schema.impersonationSessions.id, id));
   }
 }
 
