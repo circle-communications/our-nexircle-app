@@ -14,7 +14,11 @@ import {
   AlertTriangle,
   Users,
   Shield,
-  X
+  X,
+  BarChart3,
+  Megaphone,
+  Flag,
+  UserCog
 } from "lucide-react";
 import { useSuperAdminAuth } from "@/hooks/use-super-admin-auth";
 import { useState, useEffect } from "react";
@@ -157,6 +161,34 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
       name: "Admin Users",
       href: "/superadmin/users",
       icon: Users,
+      badge: null,
+      visible: canManageAdmins,
+    },
+    {
+      name: "Tenant Analytics",
+      href: "/superadmin/analytics",
+      icon: BarChart3,
+      badge: null,
+      visible: true,
+    },
+    {
+      name: "Announcements",
+      href: "/superadmin/announcements",
+      icon: Megaphone,
+      badge: null,
+      visible: canViewTenants,
+    },
+    {
+      name: "Feature Flags",
+      href: "/superadmin/feature-flags",
+      icon: Flag,
+      badge: null,
+      visible: canViewTenants,
+    },
+    {
+      name: "Impersonation",
+      href: "/superadmin/impersonation",
+      icon: UserCog,
       badge: null,
       visible: canManageAdmins,
     },

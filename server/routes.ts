@@ -10799,6 +10799,384 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== SUPER ADMIN MODULE - TENANT ANALYTICS =====
+  
+  app.get("/api/superadmin/analytics/platform-metrics", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const { startDate, endDate } = req.query;
+      const start = startDate ? new Date(startDate as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const end = endDate ? new Date(endDate as string) : new Date();
+      
+      const metrics = await storage.getPlatformMetrics(start, end);
+      res.json(metrics);
+    } catch (error) {
+      console.error("Error fetching platform metrics:", error);
+      res.status(500).json({ error: "Failed to fetch platform metrics" });
+    }
+  });
+  
+  app.get("/api/superadmin/analytics/tenant-ranking", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const ranking = await storage.getTenantRevenueRanking(limit);
+      res.json(ranking);
+    } catch (error) {
+      console.error("Error fetching tenant ranking:", error);
+      res.status(500).json({ error: "Failed to fetch tenant ranking" });
+    }
+  });
+  
+  app.get("/api/superadmin/analytics/tenant/:tenantId/metrics", requireSuperAdmin, requirePermission('tenants:view'), async (req, res) => {
+    try {
+      const { tenantId } = req.params;
+      const { startDate, endDate } = req.query;
+      const start = startDate ? new Date(startDate as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const end = endDate ? new Date(endDate as string) : new Date();
+      
+      const metrics = await storage.getTenantMetricsDaily(tenantId, start, end);
+      res.json(metrics);
+    } catch (error) {
+      console.error("Error fetching tenant metrics:", error);
+      res.status(500).json({ error: "Failed to fetch tenant metrics" });
+    }
+  });
+
+  // ===== SUPER ADMIN MODULE - ANNOUNCEMENTS =====
+  
+  app.get("/api/superadmin/announcements", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const announcements = await storage.getAllAnnouncements();
+      res.json(announcements);
+    } catch (error) {
+      console.error("Error fetching announcements:", error);
+      res.status(500).json({ error: "Failed to fetch announcements" });
+    }
+  });
+  
+  app.get("/api/superadmin/announcements/:id", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const announcement = await storage.getAnnouncement(req.params.id);
+      if (!announcement) {
+        return res.status(404).json({ error: "Announcement not found" });
+      }
+      res.json(announcement);
+    } catch (error) {
+      console.error("Error fetching announcement:", error);
+      res.status(500).json({ error: "Failed to fetch announcement" });
+    }
+  });
+  
+  app.post("/api/superadmin/announcements", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const announcement = await storage.createAnnouncement({
+        ...req.body,
+        createdBy: req.user!.userId,
+      });
+      res.status(201).json(announcement);
+    } catch (error) {
+      console.error("Error creating announcement:", error);
+      res.status(500).json({ error: "Failed to create announcement" });
+    }
+  });
+  
+  app.put("/api/superadmin/announcements/:id", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const announcement = await storage.updateAnnouncement(req.params.id, req.body);
+      if (!announcement) {
+        return res.status(404).json({ error: "Announcement not found" });
+      }
+      res.json(announcement);
+    } catch (error) {
+      console.error("Error updating announcement:", error);
+      res.status(500).json({ error: "Failed to update announcement" });
+    }
+  });
+  
+  app.delete("/api/superadmin/announcements/:id", requireSuperAdmin, requirePermission('tenants:delete'), async (req, res) => {
+    try {
+      const deleted = await storage.deleteAnnouncement(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Announcement not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting announcement:", error);
+      res.status(500).json({ error: "Failed to delete announcement" });
+    }
+  });
+  
+  app.post("/api/superadmin/announcements/:id/send", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const announcement = await storage.sendAnnouncement(req.params.id);
+      if (!announcement) {
+        return res.status(404).json({ error: "Announcement not found" });
+      }
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "announcement_sent",
+        resourceType: "announcement",
+        resourceId: req.params.id,
+        description: `Sent announcement: ${announcement.title}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json(announcement);
+    } catch (error) {
+      console.error("Error sending announcement:", error);
+      res.status(500).json({ error: "Failed to send announcement" });
+    }
+  });
+  
+  app.get("/api/superadmin/announcements/:id/recipients", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const recipients = await storage.getAnnouncementRecipients(req.params.id);
+      res.json(recipients);
+    } catch (error) {
+      console.error("Error fetching announcement recipients:", error);
+      res.status(500).json({ error: "Failed to fetch recipients" });
+    }
+  });
+
+  // ===== SUPER ADMIN MODULE - FEATURE FLAGS =====
+  
+  app.get("/api/superadmin/feature-definitions", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const features = await storage.getAllFeatureDefinitions();
+      res.json(features);
+    } catch (error) {
+      console.error("Error fetching feature definitions:", error);
+      res.status(500).json({ error: "Failed to fetch feature definitions" });
+    }
+  });
+  
+  app.post("/api/superadmin/feature-definitions", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const feature = await storage.createFeatureDefinition(req.body);
+      res.status(201).json(feature);
+    } catch (error) {
+      console.error("Error creating feature definition:", error);
+      res.status(500).json({ error: "Failed to create feature definition" });
+    }
+  });
+  
+  app.put("/api/superadmin/feature-definitions/:id", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const feature = await storage.updateFeatureDefinition(req.params.id, req.body);
+      if (!feature) {
+        return res.status(404).json({ error: "Feature definition not found" });
+      }
+      res.json(feature);
+    } catch (error) {
+      console.error("Error updating feature definition:", error);
+      res.status(500).json({ error: "Failed to update feature definition" });
+    }
+  });
+  
+  app.delete("/api/superadmin/feature-definitions/:id", requireSuperAdmin, requirePermission('tenants:delete'), async (req, res) => {
+    try {
+      const deleted = await storage.deleteFeatureDefinition(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Feature definition not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting feature definition:", error);
+      res.status(500).json({ error: "Failed to delete feature definition" });
+    }
+  });
+  
+  app.get("/api/superadmin/tenants/:tenantId/feature-flags", requireSuperAdmin, requirePermission('tenants:view'), async (req, res) => {
+    try {
+      const flags = await storage.getTenantFeatureFlags(req.params.tenantId);
+      res.json(flags);
+    } catch (error) {
+      console.error("Error fetching tenant feature flags:", error);
+      res.status(500).json({ error: "Failed to fetch feature flags" });
+    }
+  });
+  
+  app.post("/api/superadmin/tenants/:tenantId/feature-flags", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const flag = await storage.setTenantFeatureFlag(req.params.tenantId, {
+        ...req.body,
+        tenantId: req.params.tenantId,
+        updatedBy: req.user!.userId,
+      });
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "feature_flag_updated",
+        resourceType: "tenant",
+        resourceId: req.params.tenantId,
+        description: `Updated feature flag: ${req.body.featureKey} to ${req.body.status}`,
+        changes: JSON.stringify(req.body),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json(flag);
+    } catch (error) {
+      console.error("Error setting tenant feature flag:", error);
+      res.status(500).json({ error: "Failed to set feature flag" });
+    }
+  });
+  
+  app.post("/api/superadmin/feature-flags/bulk", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const { tenantIds, featureKey, status } = req.body;
+      const count = await storage.bulkSetFeatureFlags(tenantIds, featureKey, status);
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "feature_flags_bulk_updated",
+        resourceType: "feature_flag",
+        resourceId: featureKey,
+        description: `Bulk updated ${featureKey} to ${status} for ${count} tenants`,
+        changes: JSON.stringify({ tenantIds, featureKey, status }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true, updatedCount: count });
+    } catch (error) {
+      console.error("Error bulk setting feature flags:", error);
+      res.status(500).json({ error: "Failed to bulk set feature flags" });
+    }
+  });
+
+  // ===== SUPER ADMIN MODULE - TENANT IMPERSONATION =====
+  
+  app.post("/api/superadmin/impersonate", requireSuperAdmin, requirePermission('tenants:impersonate'), async (req, res) => {
+    try {
+      const { tenantId, targetUserId, reason } = req.body;
+      
+      const tenant = await storage.getTenant(tenantId);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+      
+      let targetUser = null;
+      if (targetUserId) {
+        targetUser = await storage.getUserById(targetUserId);
+        if (!targetUser || targetUser.tenantId !== tenantId) {
+          return res.status(404).json({ error: "Target user not found in tenant" });
+        }
+      }
+      
+      const token = crypto.randomUUID();
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour expiry
+      
+      const session = await storage.createImpersonationSession({
+        superAdminId: req.user!.userId,
+        superAdminEmail: (req.user as any).email,
+        targetTenantId: tenantId,
+        targetTenantName: tenant.name,
+        targetUserId: targetUserId || null,
+        targetUserEmail: targetUser?.email || null,
+        token,
+        reason,
+        expiresAt,
+        ipAddress: req.ip || null,
+        userAgent: req.get("user-agent") || null,
+        isActive: true,
+      });
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "impersonation_started",
+        resourceType: "tenant",
+        resourceId: tenantId,
+        description: `Started impersonation of tenant: ${tenant.name}`,
+        changes: JSON.stringify({ tenantId, targetUserId, reason }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({
+        sessionId: session.id,
+        token: session.token,
+        expiresAt: session.expiresAt,
+        tenant: {
+          id: tenant.id,
+          name: tenant.name,
+          subdomain: tenant.subdomain,
+        },
+      });
+    } catch (error) {
+      console.error("Error starting impersonation:", error);
+      res.status(500).json({ error: "Failed to start impersonation" });
+    }
+  });
+  
+  app.post("/api/superadmin/impersonate/:sessionId/end", requireSuperAdmin, async (req, res) => {
+    try {
+      const session = await storage.endImpersonationSession(req.params.sessionId);
+      if (!session) {
+        return res.status(404).json({ error: "Session not found" });
+      }
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "impersonation_ended",
+        resourceType: "tenant",
+        resourceId: session.targetTenantId,
+        description: `Ended impersonation of tenant: ${session.targetTenantName}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error ending impersonation:", error);
+      res.status(500).json({ error: "Failed to end impersonation" });
+    }
+  });
+  
+  app.get("/api/superadmin/impersonation/active", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const sessions = await storage.getActiveImpersonationSessions();
+      res.json(sessions);
+    } catch (error) {
+      console.error("Error fetching active sessions:", error);
+      res.status(500).json({ error: "Failed to fetch active sessions" });
+    }
+  });
+  
+  app.get("/api/superadmin/impersonation/history", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
+    try {
+      const history = await storage.getImpersonationHistory();
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching impersonation history:", error);
+      res.status(500).json({ error: "Failed to fetch history" });
+    }
+  });
+  
+  // Validate impersonation token (used when accessing tenant as impersonated user)
+  app.get("/api/impersonation/validate/:token", async (req, res) => {
+    try {
+      const session = await storage.getImpersonationSessionByToken(req.params.token);
+      if (!session) {
+        return res.status(401).json({ error: "Invalid or expired impersonation token" });
+      }
+      
+      await storage.incrementImpersonationActions(session.id);
+      
+      res.json({
+        valid: true,
+        tenantId: session.targetTenantId,
+        tenantName: session.targetTenantName,
+        superAdminEmail: session.superAdminEmail,
+        expiresAt: session.expiresAt,
+      });
+    } catch (error) {
+      console.error("Error validating impersonation:", error);
+      res.status(500).json({ error: "Failed to validate impersonation" });
+    }
+  });
+
   // ===== PUSH NOTIFICATION ROUTES =====
 
   // Get VAPID public key for push subscriptions

@@ -2471,29 +2471,6 @@ export const insertTenantTemplateSchema = createInsertSchema(tenantTemplates).om
 export type InsertTenantTemplate = z.infer<typeof insertTenantTemplateSchema>;
 export type TenantTemplate = typeof tenantTemplates.$inferSelect;
 
-// Feature Flags per Tenant
-export const tenantFeatureFlags = pgTable("tenant_feature_flags", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
-  featureKey: text("feature_key").notNull(), // 'recurring_invoices', 'multi_currency', 'api_access', etc.
-  isEnabled: boolean("is_enabled").default(false).notNull(),
-  config: text("config"), // JSON with feature-specific configuration
-  enabledAt: timestamp("enabled_at"),
-  disabledAt: timestamp("disabled_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-}, (table) => ({
-  tenantFeatureIdx: index("tenant_features_tenant_feature_idx").on(table.tenantId, table.featureKey),
-}));
-
-export const insertTenantFeatureFlagSchema = createInsertSchema(tenantFeatureFlags).omit({
-  id: true,
-  tenantId: true,
-  createdAt: true,
-});
-
-export type InsertTenantFeatureFlag = z.infer<typeof insertTenantFeatureFlagSchema>;
-export type TenantFeatureFlag = typeof tenantFeatureFlags.$inferSelect;
-
 // Tenant Settings (Business Rules, Taxes, Workflows)
 export const tenantSettings = pgTable("tenant_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

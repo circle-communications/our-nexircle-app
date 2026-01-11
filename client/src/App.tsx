@@ -103,6 +103,10 @@ import PlatformBillingCenter from "@/pages/superadmin/PlatformBillingCenter";
 import UsageMonitoring from "@/pages/superadmin/UsageMonitoring";
 import AuditLogs from "@/pages/superadmin/AuditLogs";
 import AdminUsers from "@/pages/superadmin/AdminUsers";
+import TenantAnalytics from "@/pages/superadmin/TenantAnalytics";
+import Announcements from "@/pages/superadmin/Announcements";
+import FeatureFlags from "@/pages/superadmin/FeatureFlags";
+import TenantImpersonation from "@/pages/superadmin/TenantImpersonation";
 import SuperAdminLayout from "@/components/SuperAdminLayout";
 
 import { useQuery } from "@tanstack/react-query";
@@ -270,6 +274,38 @@ function Router() {
       <Route path="/superadmin/users">
         <ProtectedSuperAdminRoute>
           <AdminUsers />
+        </ProtectedSuperAdminRoute>
+      </Route>
+      
+      <Route path="/superadmin/analytics">
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <TenantAnalytics />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
+      </Route>
+      
+      <Route path="/superadmin/announcements">
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <Announcements />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
+      </Route>
+      
+      <Route path="/superadmin/feature-flags">
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <FeatureFlags />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
+      </Route>
+      
+      <Route path="/superadmin/impersonation">
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <TenantImpersonation />
+          </SuperAdminLayout>
         </ProtectedSuperAdminRoute>
       </Route>
       
