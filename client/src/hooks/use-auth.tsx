@@ -108,12 +108,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return response;
     },
     onSuccess: async (response) => {
+      // Parse the login response to check suspension status
+      const loginData = await response.json();
+      
+      // Small delay to ensure cookie is stored by browser before refetch
+      await new Promise(resolve => setTimeout(resolve, 150));
+      
       // Wait for the user query to refetch before redirecting
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
-      const result = await refetch();
+      await refetch();
       
-      // If user is suspended, redirect to restore access page
-      if (result.data?.status === 'suspended') {
+      // If user is suspended (check from login response), redirect to restore access page
+      if (loginData.isSuspended || loginData.user?.status === 'suspended') {
         setLocation('/restore-access');
       } else {
         setLocation('/');
