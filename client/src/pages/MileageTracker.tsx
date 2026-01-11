@@ -98,6 +98,7 @@ export default function MileageTracker() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/mileage-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/mileage-entries/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
       setIsDialogOpen(false);
       resetForm();
@@ -115,6 +116,7 @@ export default function MileageTracker() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/mileage-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/mileage-entries/stats"] });
       setIsDialogOpen(false);
       setEditingEntry(null);
       resetForm();
@@ -131,6 +133,7 @@ export default function MileageTracker() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/mileage-entries"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/mileage-entries/stats"] });
       toast({ title: "Success", description: "Mileage entry deleted successfully" });
     },
     onError: () => {

@@ -77,6 +77,7 @@ export default function ExpenseCategories() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/expense-categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/expense-categories/stats"] });
       setIsDialogOpen(false);
       resetForm();
       toast({ title: "Success", description: "Category created successfully" });
@@ -93,6 +94,7 @@ export default function ExpenseCategories() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/expense-categories"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/expense-categories/stats"] });
       setIsDialogOpen(false);
       setEditingCategory(null);
       resetForm();
