@@ -66,13 +66,27 @@ export interface LimitCheckResult {
   message?: string;
 }
 
+export interface CanCreateFlags {
+  user: boolean;
+  client: boolean;
+  invoice: boolean;
+  estimate: boolean;
+  item: boolean;
+  project: boolean;
+  recurringInvoice: boolean;
+  integration: boolean;
+}
+
 export interface PlanEnforcement {
+  planName: string;
+  planId: string | null;
   limits: PlanLimits;
   features: PlanFeatures;
   usage: TenantUsage;
   plan: SubscriptionPlan | null;
   subscription: TenantSubscription | null;
   tier: string;
+  canCreate: CanCreateFlags;
 }
 
 const DEFAULT_LIMITS: PlanLimits = {
@@ -298,13 +312,27 @@ export class PlanLimitsService {
 
     const usage = await this.getTenantUsage(tenantId);
 
+    const canCreate: CanCreateFlags = {
+      user: usage.currentUsers < limits.maxUsers,
+      client: usage.currentClients < limits.maxClients,
+      invoice: usage.invoicesThisMonth < limits.maxInvoicesPerMonth,
+      estimate: usage.estimatesThisMonth < limits.maxEstimatesPerMonth,
+      item: usage.totalItems < limits.maxItemsTotal,
+      project: features.projectManagement && usage.totalProjects < limits.maxProjectsTotal,
+      recurringInvoice: features.recurringInvoices && usage.activeRecurringInvoices < limits.maxRecurringInvoices,
+      integration: features.integrations && usage.activeIntegrations < limits.maxIntegrations,
+    };
+
     return {
+      planName: plan?.name || (tier === "trial" ? "Trial" : "Free"),
+      planId: plan?.id || null,
       limits,
       features,
       usage,
       plan,
       subscription,
       tier,
+      canCreate,
     };
   }
 
