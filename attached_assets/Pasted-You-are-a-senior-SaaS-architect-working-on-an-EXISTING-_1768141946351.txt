@@ -1,0 +1,271 @@
+You are a senior SaaS architect working on an EXISTING multi-tenant ERP SaaS application.
+
+OBJECTIVE:
+Add a COMPLETE subscription lifecycle system with strict access control, tenant-level in-app notifications, and automated email announcements for every subscription status change.
+
+⚠️ IMPORTANT:
+- DO NOT change the existing tech stack
+- DO NOT break existing modules
+- EXTEND the current database, APIs, UI, middleware, and background jobs
+- Ensure backward compatibility
+- All logic must be tenant-aware
+
+--------------------------------------------------
+1. SUBSCRIPTION STATUSES (MANDATORY)
+--------------------------------------------------
+Implement the following subscription statuses:
+
+- trial
+- active
+- grace_period
+- past_due
+- suspended
+- cancelled
+- expired
+- blocked (admin forced)
+
+Each tenant (company) must have EXACTLY ONE active subscription record.
+
+--------------------------------------------------
+2. SUBSCRIPTION STATUS LOGIC & RESTRICTIONS
+--------------------------------------------------
+
+TRIAL
+- Duration: configurable (default 14 days)
+- Access: full OR limited based on plan config
+- Notify:
+  - Trial started
+  - Trial ending (3 days before)
+- Restriction:
+  - No API / integrations unless explicitly allowed
+
+ACTIVE
+- Payment successful
+- Full access to all enabled modules
+- All integrations, APIs, automations enabled
+
+GRACE_PERIOD (Payment Failed – Day 0–3)
+- Limited access
+- Disable:
+  - New invoice creation
+  - New CRM leads
+  - Automation triggers
+- Allow:
+  - Dashboard (read-only)
+  - Billing page
+- Notifications:
+  - In-app warning banner
+  - Email + in-app notification
+
+PAST_DUE (Payment Failed – Day 4–7)
+- Read-only mode
+- Disable:
+  - All create/update actions
+  - API & webhook execution
+- Allow:
+  - Login
+  - Billing & payment pages
+- Notifications:
+  - Escalation email
+  - Persistent in-app alert
+
+SUSPENDED (After Day 7)
+- Severe restriction
+- Allow ONLY:
+  - Login
+  - Billing page
+- Block:
+  - All modules
+  - Background jobs
+  - Webhooks
+- UI must redirect all routes → /billing
+- Notifications:
+  - Final warning email + in-app notice
+
+CANCELLED (User Initiated)
+- Read-only access
+- No renewal
+- Data retained
+- Allow exports
+- Show “Reactivate” CTA
+
+EXPIRED (30+ days unpaid)
+- Account archived
+- No background jobs
+- No integrations
+- Read-only billing access
+- Auto-downgrade if free plan exists
+
+BLOCKED (Admin)
+- Immediate lock
+- Login allowed
+- Only admin message visible
+- No billing access unless enabled by admin
+
+--------------------------------------------------
+3. DATABASE EXTENSIONS (ADD ONLY)
+--------------------------------------------------
+
+Add the following tables:
+
+subscriptions
+- id
+- tenant_id
+- plan_id
+- status
+- trial_start
+- trial_end
+- current_period_start
+- current_period_end
+- grace_end
+- cancelled_at
+- blocked_reason
+- created_at
+- updated_at
+
+subscription_payments
+- id
+- subscription_id
+- amount
+- currency
+- status (success, failed, pending)
+- gateway
+- failure_reason
+- transaction_id
+- created_at
+
+subscription_events (AUDIT LOG)
+- id
+- tenant_id
+- subscription_id
+- event_type
+- old_status
+- new_status
+- triggered_by (system, admin, user)
+- metadata (JSON)
+- created_at
+
+tenant_notifications
+- id
+- tenant_id
+- title
+- message
+- type (info, warning, critical)
+- is_read
+- created_at
+
+--------------------------------------------------
+4. TENANT NOTIFICATION SYSTEM (IN-APP)
+--------------------------------------------------
+
+Implement a global in-app notification system:
+
+- Bell icon in top bar
+- Tenant-specific notifications only
+- Persistent alerts for:
+  - Trial ending
+  - Payment failure
+  - Suspension warning
+  - Account suspended
+- Auto-generated notifications on:
+  - Subscription status change
+  - Payment success/failure
+  - Trial expiry
+
+Notifications must be:
+- Stored in DB
+- Markable as read
+- Role-aware (Admin vs User)
+
+--------------------------------------------------
+5. EMAIL ANNOUNCEMENTS (AUTOMATED)
+--------------------------------------------------
+
+Send automated emails per tenant for:
+
+- Trial started
+- Trial ending reminder
+- Payment failed
+- Grace period started
+- Account suspended
+- Subscription expired
+- Reactivation success
+
+Email rules:
+- Tenant branding (logo, name, domain)
+- Dynamic data (plan, due amount, date)
+- Email + in-app must trigger together
+
+--------------------------------------------------
+6. ACCESS CONTROL ENFORCEMENT (CRITICAL)
+--------------------------------------------------
+
+Add a centralized middleware:
+
+- Validate subscription status on:
+  - Every API request
+  - Every route
+  - Every background job
+- Prevent feature bypass
+- Block execution at:
+  - Controller
+  - Service
+  - UI button level
+
+If blocked:
+- Show modal explaining restriction
+- Provide “Go to Billing” CTA
+
+--------------------------------------------------
+7. BILLING PAGE RULES
+--------------------------------------------------
+
+Billing page must ALWAYS be accessible regardless of status.
+
+Include:
+- Current plan
+- Status
+- Due amount
+- Retry payment
+- Update payment method
+- Payment history
+- Reactivate subscription
+
+--------------------------------------------------
+8. BACKGROUND JOBS & AUTOMATIONS
+--------------------------------------------------
+
+Implement scheduled jobs:
+
+- Trial expiry checker (daily)
+- Payment retry logic (configurable)
+- Grace → Past Due → Suspended transition
+- Notification & email dispatcher
+- Auto-reactivation on payment success
+
+All jobs must respect tenant isolation.
+
+--------------------------------------------------
+9. ADMIN (SUPER ADMIN) CONTROLS
+--------------------------------------------------
+
+Add admin tools:
+- Force suspend / activate
+- Extend trial
+- Override payment lock
+- Impersonate tenant
+- View subscription audit logs
+
+--------------------------------------------------
+10. VALIDATION & FINAL CHECK
+--------------------------------------------------
+
+Ensure:
+- No tenant can access restricted features
+- No data deletion on suspension
+- Full recovery on payment success
+- Logs exist for every status change
+- Notifications + emails always match subscription state
+
+OUTPUT:
+A production-ready, enterprise-grade subscription and tenant notification system comparable to Zoho Billing / Stripe / Freshworks, fully integrated into the existing ERP SaaS without breaking current functionality.
