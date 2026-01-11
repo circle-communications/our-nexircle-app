@@ -10,6 +10,7 @@ import { subscriptionMonitor } from "./services/subscription-monitor";
 import { scheduledEmailProcessor } from "./services/scheduledEmailProcessor";
 import { estimateExpiryMonitor } from "./services/estimate-expiry-monitor";
 import { startRecurringExpenseProcessor } from "./services/recurring-expense-processor";
+import { startRecurringInvoiceProcessor } from "./services/recurring-invoice-processor";
 
 const app = express();
 
@@ -117,6 +118,10 @@ app.use((req, res, next) => {
   // Start recurring expense processor
   startRecurringExpenseProcessor();
   log("✅ Recurring expense processor started");
+
+  // Start recurring invoice processor
+  startRecurringInvoiceProcessor();
+  log("✅ Recurring invoice processor started");
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
   // Other ports are firewalled. Default to 5000 if not specified.
