@@ -8,6 +8,7 @@ import { setupPassport } from "./passport";
 import { trialMonitor } from "./services/trial-monitor";
 import { subscriptionMonitor } from "./services/subscription-monitor";
 import { scheduledEmailProcessor } from "./services/scheduledEmailProcessor";
+import { estimateExpiryMonitor } from "./services/estimate-expiry-monitor";
 
 const app = express();
 
@@ -107,6 +108,10 @@ app.use((req, res, next) => {
   // Start scheduled email processor
   scheduledEmailProcessor.start();
   log("✅ Scheduled email processor started");
+
+  // Start estimate expiry monitor
+  estimateExpiryMonitor.start();
+  log("✅ Estimate expiry monitor started");
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
   // Other ports are firewalled. Default to 5000 if not specified.
