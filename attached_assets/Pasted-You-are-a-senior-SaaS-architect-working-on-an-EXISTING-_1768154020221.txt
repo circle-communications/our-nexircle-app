@@ -1,0 +1,250 @@
+You are a senior SaaS architect working on an EXISTING multi-tenant ERP / CRM application.
+
+OBJECTIVE:
+Implement a STRICT tenant-level plan enforcement system where:
+- Feature access
+- Usage limits
+- Quotas
+- Automation
+- API access
+are ALL controlled by the tenant’s active subscription plan
+across the ENTIRE application without exception.
+
+⚠️ CRITICAL RULES:
+- Do NOT rebuild the application
+- Do NOT change the existing tech stack
+- Extend existing DB, APIs, middleware, UI, and services
+- NO feature should bypass plan checks (frontend OR backend)
+- All enforcement must be tenant-aware
+
+--------------------------------------------------
+1. SUBSCRIPTION PLAN ARCHITECTURE
+--------------------------------------------------
+
+Create a PLAN-FIRST architecture.
+
+Each plan defines:
+- Enabled modules
+- Feature flags
+- Usage limits
+- Hard & soft caps
+- API & automation permissions
+
+Example Plans:
+- Free
+- Starter
+- Professional
+- Business
+- Enterprise
+
+--------------------------------------------------
+2. PLAN CONFIGURATION MODEL (MANDATORY)
+--------------------------------------------------
+
+Add a plan configuration structure:
+
+plan_features
+- plan_id
+- module_key (crm, invoices, marketing, inventory, api, automation)
+- enabled (boolean)
+
+plan_limits
+- plan_id
+- resource_key (users, leads, contacts, deals, invoices, emails, storage, api_calls)
+- limit_value (number or -1 for unlimited)
+- limit_type (hard | soft)
+
+plan_permissions
+- plan_id
+- permission_key
+- allowed (boolean)
+
+--------------------------------------------------
+3. TENANT USAGE METRICS (REAL-TIME)
+--------------------------------------------------
+
+Track real-time tenant usage:
+
+tenant_usage
+- tenant_id
+- resource_key
+- used_count
+- last_updated
+
+Usage must be incremented on:
+- Create lead
+- Create invoice
+- Send email
+- Add user
+- Upload file
+- API request
+- Automation execution
+
+--------------------------------------------------
+4. STRICT ENFORCEMENT RULES
+--------------------------------------------------
+
+HARD LIMIT
+- Block action immediately
+- Show blocking modal
+- Redirect to upgrade page
+- Log event
+
+SOFT LIMIT
+- Allow action
+- Show warning banner
+- Trigger notification
+- Email admin
+
+NO PLAN FEATURE
+- Feature completely hidden in UI
+- Backend must reject requests
+- API must return 403
+
+--------------------------------------------------
+5. CENTRAL PLAN GUARD (CRITICAL)
+--------------------------------------------------
+
+Implement a centralized PLAN GUARD middleware/service:
+
+Check before ANY action:
+- Subscription status
+- Plan feature enabled
+- Usage limit available
+
+This guard must be applied to:
+- All API routes
+- All background jobs
+- All automations
+- All UI actions (buttons, forms)
+
+No module may implement its own logic bypassing the Plan Guard.
+
+--------------------------------------------------
+6. FEATURE-LEVEL GATING
+--------------------------------------------------
+
+Examples:
+
+CRM
+- Leads creation limited by plan
+- Deal pipeline count restricted
+- Automation only for paid plans
+
+INVOICING
+- Invoice count capped
+- Recurring invoices only for Pro+
+- Custom templates gated
+
+MARKETING
+- Campaign limit
+- Email volume limit
+- Workflow automation gated
+
+INVENTORY
+- Item count limit
+- Warehouse feature gated
+
+API
+- API access disabled for Free
+- Rate limits by plan
+
+--------------------------------------------------
+7. UI ENFORCEMENT (IMPORTANT)
+--------------------------------------------------
+
+UI must:
+- Hide disabled features
+- Disable buttons with tooltip
+- Show usage meter (e.g., 80% used)
+- Show “Upgrade Plan” CTA everywhere
+
+Add:
+- Plan badge in header
+- Usage dashboard for tenant admin
+
+--------------------------------------------------
+8. BACKEND ENFORCEMENT (NON-NEGOTIABLE)
+--------------------------------------------------
+
+Backend must:
+- Reject restricted requests
+- Never trust frontend checks
+- Return structured errors:
+  {
+    code: "PLAN_LIMIT_EXCEEDED",
+    resource: "invoices",
+    limit: 100,
+    used: 100
+  }
+
+--------------------------------------------------
+9. AUTOMATION & BACKGROUND JOB RULES
+--------------------------------------------------
+
+Automations must:
+- Pause automatically when limit exceeded
+- Resume when upgraded
+- Log skipped executions
+
+Background jobs must:
+- Respect tenant plan limits
+- Never process blocked tenants
+
+--------------------------------------------------
+10. PLAN UPGRADE / DOWNGRADE LOGIC
+--------------------------------------------------
+
+Upgrade:
+- Immediately unlock features
+- Recalculate limits
+- Resume paused jobs
+
+Downgrade:
+- Lock features exceeding new limits
+- Do NOT delete data
+- Force read-only where required
+
+--------------------------------------------------
+11. TENANT & ADMIN VISIBILITY
+--------------------------------------------------
+
+Tenant Admin:
+- View plan details
+- View usage per resource
+- See feature availability
+- Receive alerts at 70%, 90%, 100%
+
+Super Admin:
+- Override limits
+- Custom plan creation
+- View tenant consumption analytics
+- Audit plan violations
+
+--------------------------------------------------
+12. AUDIT & LOGGING
+--------------------------------------------------
+
+Log every:
+- Limit breach
+- Feature block
+- Upgrade/downgrade
+- Manual override
+
+Tables:
+plan_audit_logs
+usage_events
+
+--------------------------------------------------
+13. FINAL VALIDATION
+--------------------------------------------------
+
+Ensure:
+- No tenant exceeds plan limits
+- No feature is accessible without plan permission
+- UI and API behave identically
+- All limits auto-recalculate on plan change
+- System is scalable and production-safe
+
+OUTPUT:
+A Zoho-grade, Salesforce-level plan enforcement and tenant usage management system that strictly controls features, usage, and access across the entire ERP/CRM application.
