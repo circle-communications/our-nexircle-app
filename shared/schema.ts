@@ -780,9 +780,25 @@ export type ExpenseApprovalRule = typeof expenseApprovalRules.$inferSelect;
 export const recurringFrequencyEnum = pgEnum("recurring_frequency", [
   "daily",
   "weekly",
+  "bi_weekly",
   "monthly",
   "quarterly",
-  "yearly"
+  "semi_annually",
+  "yearly",
+  "custom"
+]);
+
+export const customIntervalUnitEnum = pgEnum("custom_interval_unit", [
+  "days",
+  "weeks",
+  "months",
+  "years"
+]);
+
+export const prorationMethodEnum = pgEnum("proration_method", [
+  "none",
+  "daily",
+  "calendar_days"
 ]);
 
 export const recurringExpenses = pgTable("recurring_expenses", {
@@ -828,6 +844,8 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   recurringNumber: text("recurring_number").notNull(),
   frequency: recurringFrequencyEnum("frequency").notNull(),
+  customIntervalValue: integer("custom_interval_value"),
+  customIntervalUnit: customIntervalUnitEnum("custom_interval_unit"),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date"),
   nextInvoiceDate: timestamp("next_invoice_date").notNull(),
@@ -835,8 +853,18 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   isPaused: boolean("is_paused").default(false).notNull(),
   pausedAt: timestamp("paused_at"),
   pausedReason: text("paused_reason"),
+  resumedAt: timestamp("resumed_at"),
   skippedDates: text("skipped_dates").array(),
-  // Invoice template fields
+  autoPaymentEnabled: boolean("auto_payment_enabled").default(false).notNull(),
+  savedPaymentMethodId: text("saved_payment_method_id"),
+  lastAutoPaymentAttempt: timestamp("last_auto_payment_attempt"),
+  autoPaymentFailureCount: integer("auto_payment_failure_count").default(0),
+  autoPaymentFailureReason: text("auto_payment_failure_reason"),
+  enableProration: boolean("enable_proration").default(false).notNull(),
+  prorationMethod: prorationMethodEnum("proration_method").default("none"),
+  originalTotal: decimal("original_total", { precision: 10, scale: 2 }),
+  lastProratedAmount: decimal("last_prorated_amount", { precision: 10, scale: 2 }),
+  lastProrationDate: timestamp("last_proration_date"),
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
   taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default("0"),
@@ -848,6 +876,9 @@ export const recurringInvoices = pgTable("recurring_invoices", {
   terms: text("terms"),
   notes: text("notes"),
   attachments: text("attachments").array(),
+  invoicesGenerated: integer("invoices_generated").default(0),
+  totalAmountBilled: decimal("total_amount_billed", { precision: 10, scale: 2 }).default("0"),
+  lastInvoiceGeneratedAt: timestamp("last_invoice_generated_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -860,11 +891,21 @@ export const insertRecurringInvoiceSchema = createInsertSchema(recurringInvoices
   tenantId: true,
   createdAt: true,
   updatedAt: true,
+  invoicesGenerated: true,
+  totalAmountBilled: true,
+  lastInvoiceGeneratedAt: true,
+  lastAutoPaymentAttempt: true,
+  autoPaymentFailureCount: true,
+  autoPaymentFailureReason: true,
+  lastProratedAmount: true,
+  lastProrationDate: true,
+  resumedAt: true,
 }).extend({
   recurringNumber: z.string().optional(),
   startDate: z.coerce.date(),
   endDate: z.coerce.date().optional(),
   nextInvoiceDate: z.coerce.date(),
+  pausedAt: z.coerce.date().optional(),
 });
 
 export type InsertRecurringInvoice = z.infer<typeof insertRecurringInvoiceSchema>;
