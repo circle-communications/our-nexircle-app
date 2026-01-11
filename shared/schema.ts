@@ -607,16 +607,41 @@ export const insertPaymentSchema = createInsertSchema(payments).omit({
 export type InsertPayment = z.infer<typeof insertPaymentSchema>;
 export type Payment = typeof payments.$inferSelect;
 
+// Expense approval status enum
+export const expenseApprovalStatusEnum = pgEnum("expense_approval_status", [
+  "draft",
+  "pending",
+  "approved",
+  "rejected",
+  "cancelled"
+]);
+
+// Expense type enum (regular vs mileage)
+export const expenseTypeEnum = pgEnum("expense_type", [
+  "regular",
+  "mileage"
+]);
+
 export const expenses = pgTable("expenses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   category: text("category").notNull(),
+  categoryId: varchar("category_id"),
   vendor: text("vendor").notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
   expenseDate: timestamp("expense_date").notNull(),
   description: text("description").notNull(),
   billNumber: text("bill_number"),
   attachment: text("attachment"),
+  // New fields for expense type and approval workflow
+  expenseType: expenseTypeEnum("expense_type").default("regular").notNull(),
+  approvalStatus: expenseApprovalStatusEnum("approval_status").default("draft").notNull(),
+  submittedBy: varchar("submitted_by"),
+  submittedAt: timestamp("submitted_at"),
+  // Mileage tracking fields (for mileage expenses)
+  mileageEntryId: varchar("mileage_entry_id"),
+  // Recurring expense reference
+  recurringExpenseId: varchar("recurring_expense_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -630,10 +655,127 @@ export const insertExpenseSchema = createInsertSchema(expenses).omit({
   updatedAt: true,
 }).extend({
   expenseDate: z.coerce.date(),
+  submittedAt: z.coerce.date().optional(),
 });
 
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 export type Expense = typeof expenses.$inferSelect;
+
+// Custom expense categories per tenant
+export const expenseCategories = pgTable("expense_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  color: text("color").default("#6366f1"),
+  icon: text("icon").default("folder"),
+  isActive: boolean("is_active").default(true).notNull(),
+  isDefault: boolean("is_default").default(false).notNull(),
+  budgetLimit: decimal("budget_limit", { precision: 10, scale: 2 }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("expense_categories_tenant_id_idx").on(table.tenantId),
+  nameIdx: uniqueIndex("expense_categories_name_unique").on(table.tenantId, table.name),
+}));
+
+export const insertExpenseCategorySchema = createInsertSchema(expenseCategories).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertExpenseCategory = z.infer<typeof insertExpenseCategorySchema>;
+export type ExpenseCategory = typeof expenseCategories.$inferSelect;
+
+// Mileage entries for travel expense tracking
+export const mileageEntries = pgTable("mileage_entries", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  origin: text("origin").notNull(),
+  destination: text("destination").notNull(),
+  distance: decimal("distance", { precision: 10, scale: 2 }).notNull(),
+  distanceUnit: text("distance_unit").default("miles").notNull(),
+  ratePerUnit: decimal("rate_per_unit", { precision: 10, scale: 4 }).notNull(),
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  travelDate: timestamp("travel_date").notNull(),
+  purpose: text("purpose").notNull(),
+  isRoundTrip: boolean("is_round_trip").default(false).notNull(),
+  vehicleType: text("vehicle_type").default("car"),
+  notes: text("notes"),
+  expenseId: varchar("expense_id"),
+  createdBy: varchar("created_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("mileage_entries_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertMileageEntrySchema = createInsertSchema(mileageEntries).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  travelDate: z.coerce.date(),
+});
+
+export type InsertMileageEntry = z.infer<typeof insertMileageEntrySchema>;
+export type MileageEntry = typeof mileageEntries.$inferSelect;
+
+// Expense approvals for multi-level workflow
+export const expenseApprovals = pgTable("expense_approvals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  expenseId: varchar("expense_id").references(() => expenses.id, { onDelete: "cascade" }).notNull(),
+  approverUserId: varchar("approver_user_id").notNull(),
+  approvalLevel: integer("approval_level").notNull(),
+  status: expenseApprovalStatusEnum("status").default("pending").notNull(),
+  comments: text("comments"),
+  approvedAt: timestamp("approved_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("expense_approvals_tenant_id_idx").on(table.tenantId),
+  expenseIdIdx: index("expense_approvals_expense_id_idx").on(table.expenseId),
+}));
+
+export const insertExpenseApprovalSchema = createInsertSchema(expenseApprovals).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+}).extend({
+  approvedAt: z.coerce.date().optional(),
+});
+
+export type InsertExpenseApproval = z.infer<typeof insertExpenseApprovalSchema>;
+export type ExpenseApproval = typeof expenseApprovals.$inferSelect;
+
+// Expense approval rules for configuring workflow
+export const expenseApprovalRules = pgTable("expense_approval_rules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  minAmount: decimal("min_amount", { precision: 10, scale: 2 }).notNull(),
+  maxAmount: decimal("max_amount", { precision: 10, scale: 2 }),
+  approverRole: text("approver_role").notNull(),
+  approvalLevel: integer("approval_level").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("expense_approval_rules_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertExpenseApprovalRuleSchema = createInsertSchema(expenseApprovalRules).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertExpenseApprovalRule = z.infer<typeof insertExpenseApprovalRuleSchema>;
+export type ExpenseApprovalRule = typeof expenseApprovalRules.$inferSelect;
 
 export const recurringFrequencyEnum = pgEnum("recurring_frequency", [
   "daily",
