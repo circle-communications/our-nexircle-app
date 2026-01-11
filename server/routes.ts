@@ -5739,6 +5739,260 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Enhanced Delivery Operations - Signature Capture
+  app.post("/api/delivery-notes/:id/signature", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { signatureUrl, signerName } = req.body;
+      
+      if (!signatureUrl || !signerName) {
+        return res.status(400).json({ error: "Signature URL and signer name are required" });
+      }
+
+      const deliveryNote = await storage.saveDeliverySignature(ctx, req.params.id, {
+        signatureUrl,
+        signerName,
+        signedAt: new Date(),
+      });
+
+      if (!deliveryNote) {
+        return res.status(404).json({ error: "Delivery note not found" });
+      }
+
+      await storage.createDeliveryProof(ctx, {
+        deliveryNoteId: req.params.id,
+        proofType: "signature",
+        fileUrl: signatureUrl,
+        metadata: JSON.stringify({ signerName, signedAt: new Date().toISOString() }),
+      });
+
+      res.json(deliveryNote);
+    } catch (error) {
+      console.error("Error saving signature:", error);
+      res.status(500).json({ error: "Failed to save signature" });
+    }
+  });
+
+  // Partial Delivery Tracking
+  app.get("/api/delivery-notes/partial/:sourceOrderId", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const deliveries = await storage.getPartialDeliveries(ctx, req.params.sourceOrderId);
+      res.json(deliveries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch partial deliveries" });
+    }
+  });
+
+  app.post("/api/delivery-notes/:id/partial", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { items } = req.body;
+      
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Items are required for partial delivery" });
+      }
+
+      const partialDelivery = await storage.createPartialDelivery(ctx, req.params.id, items);
+      res.json(partialDelivery);
+    } catch (error) {
+      console.error("Error creating partial delivery:", error);
+      res.status(500).json({ error: "Failed to create partial delivery" });
+    }
+  });
+
+  app.get("/api/fulfillment/:sourceOrderItemId", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const status = await storage.getDeliveryFulfillmentStatus(ctx, req.params.sourceOrderItemId);
+      res.json(status);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch fulfillment status" });
+    }
+  });
+
+  // Delivery Routes
+  app.get("/api/delivery-routes", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const routes = await storage.getAllDeliveryRoutes(ctx);
+      res.json(routes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery routes" });
+    }
+  });
+
+  app.get("/api/delivery-routes/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const route = await storage.getDeliveryRoute(ctx, req.params.id);
+      if (!route) {
+        return res.status(404).json({ error: "Route not found" });
+      }
+      res.json(route);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch delivery route" });
+    }
+  });
+
+  app.post("/api/delivery-routes", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const route = await storage.createDeliveryRoute(ctx, {
+        ...req.body,
+        createdBy: req.user.id,
+      });
+      res.json(route);
+    } catch (error) {
+      console.error("Error creating route:", error);
+      res.status(500).json({ error: "Failed to create delivery route" });
+    }
+  });
+
+  app.patch("/api/delivery-routes/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const route = await storage.updateDeliveryRoute(ctx, req.params.id, req.body);
+      if (!route) {
+        return res.status(404).json({ error: "Route not found" });
+      }
+      res.json(route);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update delivery route" });
+    }
+  });
+
+  app.delete("/api/delivery-routes/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      await storage.deleteDeliveryRoute(ctx, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete delivery route" });
+    }
+  });
+
+  app.post("/api/delivery-routes/:id/add-deliveries", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { deliveryNoteIds } = req.body;
+      
+      if (!deliveryNoteIds || !Array.isArray(deliveryNoteIds)) {
+        return res.status(400).json({ error: "Delivery note IDs are required" });
+      }
+
+      const deliveries = await storage.addDeliveriesToRoute(ctx, req.params.id, deliveryNoteIds);
+      res.json(deliveries);
+    } catch (error) {
+      console.error("Error adding deliveries to route:", error);
+      res.status(500).json({ error: "Failed to add deliveries to route" });
+    }
+  });
+
+  app.post("/api/delivery-routes/:id/optimize", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const result = await storage.optimizeRoute(ctx, req.params.id);
+      res.json(result);
+    } catch (error) {
+      console.error("Error optimizing route:", error);
+      res.status(500).json({ error: "Failed to optimize route" });
+    }
+  });
+
+  app.get("/api/delivery-routes/available/:date", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const date = new Date(req.params.date);
+      const driverId = req.query.driverId as string | undefined;
+      const deliveries = await storage.getDeliveriesForRouteOptimization(ctx, date, driverId);
+      res.json(deliveries);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch available deliveries" });
+    }
+  });
+
+  // Barcode Scanning
+  app.post("/api/barcode/scan", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { barcodeType, barcodeValue, deliveryNoteId, deliveryNoteItemId, eventType, quantity, gpsLat, gpsLng, deviceInfo } = req.body;
+
+      if (!barcodeType || !barcodeValue || !eventType) {
+        return res.status(400).json({ error: "Barcode type, value, and event type are required" });
+      }
+
+      const item = await storage.getItemByBarcode(ctx, barcodeValue);
+
+      const scanEvent = await storage.recordBarcodeScan(ctx, {
+        barcodeType,
+        barcodeValue,
+        deliveryNoteId,
+        deliveryNoteItemId,
+        itemId: item?.id,
+        eventType,
+        quantity: quantity || "1",
+        gpsLat,
+        gpsLng,
+        deviceInfo,
+        scannedBy: req.user.id,
+      });
+
+      res.json({ scanEvent, item });
+    } catch (error) {
+      console.error("Error recording barcode scan:", error);
+      res.status(500).json({ error: "Failed to record barcode scan" });
+    }
+  });
+
+  app.get("/api/barcode/lookup/:barcode", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const item = await storage.getItemByBarcode(ctx, req.params.barcode);
+      if (!item) {
+        return res.status(404).json({ error: "Item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to lookup barcode" });
+    }
+  });
+
+  app.get("/api/delivery-notes/:id/scans", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const scans = await storage.getBarcodeScansByDeliveryNote(ctx, req.params.id);
+      res.json(scans);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch scan history" });
+    }
+  });
+
+  // Fulfillment History
+  app.post("/api/fulfillment", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const fulfillment = await storage.recordFulfillment(ctx, {
+        ...req.body,
+        fulfilledBy: req.user.id,
+      });
+      res.json(fulfillment);
+    } catch (error) {
+      console.error("Error recording fulfillment:", error);
+      res.status(500).json({ error: "Failed to record fulfillment" });
+    }
+  });
+
+  app.get("/api/fulfillment/history/:sourceOrderItemId", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const history = await storage.getFulfillmentHistory(ctx, req.params.sourceOrderItemId);
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch fulfillment history" });
+    }
+  });
+
   // Public tracking endpoint (no auth required) - Uses token to derive tenant context
   app.get("/api/track/:token", async (req, res) => {
     try {

@@ -10,13 +10,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Pen, ScanLine, Check, Upload } from "lucide-react";
 import { Link, useLocation, useParams } from "wouter";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Client, Item, InsertDeliveryNote, DeliveryNote, DeliveryNoteItem } from "@shared/schema";
+import { SignaturePad } from "@/components/SignaturePad";
+import { BarcodeScanner } from "@/components/BarcodeScanner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 
 interface DeliveryLineItem {
   id: string;
@@ -89,6 +98,68 @@ export default function DeliveryNoteForm() {
     notes: "",
     specialInstructions: "",
   });
+
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [showBarcodeScanner, setShowBarcodeScanner] = useState(false);
+  const [signatureData, setSignatureData] = useState<{ dataUrl: string; signerName: string } | null>(null);
+
+  const handleSignatureSave = async (data: { dataUrl: string; signerName: string }) => {
+    setSignatureData(data);
+    setShowSignaturePad(false);
+    setFormData(prev => ({ ...prev, receivedBy: data.signerName }));
+    toast({
+      title: "Signature captured",
+      description: `Signature from ${data.signerName} has been saved`,
+    });
+  };
+
+  const handleBarcodeScan = async (barcode: string, type: string) => {
+    setShowBarcodeScanner(false);
+    
+    try {
+      const response = await apiRequest("GET", `/api/barcode/lookup/${encodeURIComponent(barcode)}`);
+      const item = await response.json();
+      
+      const newItem: DeliveryLineItem = {
+        id: String(Date.now()),
+        itemId: item.id,
+        itemName: item.name,
+        description: item.description || "",
+        quantityOrdered: 1,
+        quantityDelivered: 1,
+        unit: item.quantityType || "unit",
+        serialNumbers: [],
+        batchNumber: "",
+        remarks: `Scanned: ${barcode} (${type})`,
+      };
+      
+      setLineItems(prev => [...prev, newItem]);
+      toast({
+        title: "Item added",
+        description: `${item.name} has been added from barcode scan`,
+      });
+    } catch (error) {
+      const newItem: DeliveryLineItem = {
+        id: String(Date.now()),
+        itemId: "",
+        itemName: "",
+        description: "",
+        quantityOrdered: 1,
+        quantityDelivered: 1,
+        unit: "unit",
+        serialNumbers: [],
+        batchNumber: "",
+        remarks: `Barcode: ${barcode} (${type})`,
+      };
+      
+      setLineItems(prev => [...prev, newItem]);
+      toast({
+        title: "Barcode scanned",
+        description: "Item not found in inventory. Please fill in details manually.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Load existing delivery note for editing
   const { data: existingData } = useQuery<{ deliveryNote: DeliveryNote; items: DeliveryNoteItem[] }>({
@@ -329,6 +400,9 @@ export default function DeliveryNoteForm() {
       notes: formData.notes || null,
       specialInstructions: formData.specialInstructions || null,
       totalItems: lineItems.reduce((sum, item) => sum + item.quantityDelivered, 0).toString(),
+      signatureUrl: signatureData?.dataUrl || null,
+      signerName: signatureData?.signerName || null,
+      signedAt: signatureData ? new Date().toISOString() : null,
     };
 
     const itemsData = lineItems.map(item => ({
@@ -508,12 +582,18 @@ export default function DeliveryNoteForm() {
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <CardTitle>Items</CardTitle>
-                <Button type="button" variant="outline" onClick={addLineItem} data-testid="button-add-item">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Add Item
-                </Button>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" onClick={() => setShowBarcodeScanner(true)} data-testid="button-scan-barcode">
+                    <ScanLine className="w-4 h-4 mr-2" />
+                    Scan
+                  </Button>
+                  <Button type="button" variant="outline" onClick={addLineItem} data-testid="button-add-item">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Add Item
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -733,18 +813,76 @@ export default function DeliveryNoteForm() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="receivedBy">Received By</Label>
-                <Input
-                  id="receivedBy"
-                  value={formData.receivedBy}
-                  onChange={(e) => setFormData({ ...formData, receivedBy: e.target.value })}
-                  placeholder="Receiver name"
-                  data-testid="input-received-by"
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="receivedBy"
+                    value={formData.receivedBy}
+                    onChange={(e) => setFormData({ ...formData, receivedBy: e.target.value })}
+                    placeholder="Receiver name"
+                    data-testid="input-received-by"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowSignaturePad(true)}
+                    data-testid="button-capture-signature"
+                  >
+                    <Pen className="h-4 w-4 mr-1" />
+                    Sign
+                  </Button>
+                </div>
               </div>
+              
+              {signatureData && (
+                <div className="space-y-2">
+                  <Label>Captured Signature</Label>
+                  <div className="border rounded-md p-2 bg-white">
+                    <img 
+                      src={signatureData.dataUrl} 
+                      alt="Signature" 
+                      className="max-h-20 mx-auto"
+                      data-testid="img-signature-preview"
+                    />
+                    <div className="flex items-center justify-between mt-2">
+                      <span className="text-sm text-muted-foreground">
+                        Signed by: {signatureData.signerName}
+                      </span>
+                      <Badge variant="secondary">
+                        <Check className="h-3 w-3 mr-1" />
+                        Captured
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
       </div>
+
+      <Dialog open={showSignaturePad} onOpenChange={setShowSignaturePad}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Capture Signature</DialogTitle>
+          </DialogHeader>
+          <SignaturePad
+            onSave={handleSignatureSave}
+            onCancel={() => setShowSignaturePad(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showBarcodeScanner} onOpenChange={setShowBarcodeScanner}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Scan Barcode</DialogTitle>
+          </DialogHeader>
+          <BarcodeScanner
+            onScan={handleBarcodeScan}
+            onClose={() => setShowBarcodeScanner(false)}
+          />
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

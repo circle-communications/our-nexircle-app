@@ -287,6 +287,32 @@ export interface IStorage {
   getDeliveryQrCodeByToken(ctx: RLSContext, qrData: string): Promise<DeliveryQrCode | undefined>;
   validateDeliveryQrCode(ctx: RLSContext, qrData: string): Promise<{ valid: boolean; deliveryNoteId?: string }>;
 
+  // Delivery Note Enhanced Operations
+  saveDeliverySignature(ctx: RLSContext, id: string, signatureData: { signatureUrl: string; signerName: string; signedAt: Date }): Promise<DeliveryNote | undefined>;
+  getPartialDeliveries(ctx: RLSContext, sourceOrderId: string): Promise<DeliveryNote[]>;
+  createPartialDelivery(ctx: RLSContext, parentDeliveryId: string, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote>;
+  getDeliveryFulfillmentStatus(ctx: RLSContext, sourceOrderItemId: string): Promise<{ totalOrdered: string; totalDelivered: string; pending: string; deliveries: DeliveryNote[] }>;
+  
+  // Delivery Routes
+  createDeliveryRoute(ctx: RLSContext, route: schema.InsertDeliveryRoute): Promise<schema.DeliveryRoute>;
+  getDeliveryRoute(ctx: RLSContext, id: string): Promise<schema.DeliveryRoute | undefined>;
+  getAllDeliveryRoutes(ctx: RLSContext): Promise<schema.DeliveryRoute[]>;
+  getDeliveryRoutesByDate(ctx: RLSContext, date: Date): Promise<schema.DeliveryRoute[]>;
+  updateDeliveryRoute(ctx: RLSContext, id: string, route: Partial<schema.InsertDeliveryRoute>): Promise<schema.DeliveryRoute | undefined>;
+  deleteDeliveryRoute(ctx: RLSContext, id: string): Promise<boolean>;
+  addDeliveriesToRoute(ctx: RLSContext, routeId: string, deliveryNoteIds: string[]): Promise<DeliveryNote[]>;
+  optimizeRoute(ctx: RLSContext, routeId: string): Promise<{ route: schema.DeliveryRoute; stops: DeliveryNote[] }>;
+  getDeliveriesForRouteOptimization(ctx: RLSContext, date: Date, driverId?: string): Promise<DeliveryNote[]>;
+  
+  // Barcode Scanning
+  recordBarcodeScan(ctx: RLSContext, scan: schema.InsertBarcodeScanEvent): Promise<schema.BarcodeScanEvent>;
+  getBarcodeScansByDeliveryNote(ctx: RLSContext, deliveryNoteId: string): Promise<schema.BarcodeScanEvent[]>;
+  getItemByBarcode(ctx: RLSContext, barcode: string): Promise<Item | undefined>;
+  
+  // Fulfillment History
+  recordFulfillment(ctx: RLSContext, fulfillment: schema.InsertFulfillmentHistory): Promise<schema.FulfillmentHistory>;
+  getFulfillmentHistory(ctx: RLSContext, sourceOrderItemId: string): Promise<schema.FulfillmentHistory[]>;
+
   // Credit Notes - Tenant-scoped CRUD
   getAllCreditNotes(ctx: RLSContext): Promise<CreditNote[]>;
   getCreditNote(ctx: RLSContext, id: string): Promise<CreditNote | undefined>;
@@ -3023,6 +3049,350 @@ export class DatabaseStorage implements IStorage {
     }
 
     return { valid: true, deliveryNoteId: qrCode.deliveryNoteId };
+  }
+
+  // Enhanced Delivery Operations
+  async saveDeliverySignature(ctx: RLSContext, id: string, signatureData: { signatureUrl: string; signerName: string; signedAt: Date }): Promise<DeliveryNote | undefined> {
+    const tenantId = requireTenant(ctx);
+    const [updated] = await db.update(schema.deliveryNotes)
+      .set({
+        signatureUrl: signatureData.signatureUrl,
+        signerName: signatureData.signerName,
+        signedAt: signatureData.signedAt,
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(schema.deliveryNotes.id, id),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ))
+      .returning();
+    return updated;
+  }
+
+  async getPartialDeliveries(ctx: RLSContext, sourceOrderId: string): Promise<DeliveryNote[]> {
+    const tenantId = requireTenant(ctx);
+    return db.select()
+      .from(schema.deliveryNotes)
+      .where(and(
+        eq(schema.deliveryNotes.salesOrderId, sourceOrderId),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ))
+      .orderBy(schema.deliveryNotes.deliverySequence);
+  }
+
+  async createPartialDelivery(ctx: RLSContext, parentDeliveryId: string, items: InsertDeliveryNoteItem[]): Promise<DeliveryNote> {
+    const tenantId = requireTenant(ctx);
+    const parent = await this.getDeliveryNote(ctx, parentDeliveryId);
+    if (!parent) throw new Error('Parent delivery note not found');
+
+    const existingPartials = await db.select()
+      .from(schema.deliveryNotes)
+      .where(and(
+        eq(schema.deliveryNotes.parentDeliveryId, parentDeliveryId),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ));
+    
+    const sequence = existingPartials.length + 2;
+    const deliveryNoteNumber = `${parent.deliveryNoteNumber}-P${sequence}`;
+
+    const [newDelivery] = await db.insert(schema.deliveryNotes).values({
+      tenantId,
+      deliveryNoteNumber,
+      clientId: parent.clientId,
+      invoiceId: parent.invoiceId,
+      salesOrderId: parent.salesOrderId,
+      deliveryDate: new Date(),
+      status: 'draft',
+      deliveryAddress: parent.deliveryAddress,
+      contactPerson: parent.contactPerson,
+      contactPhone: parent.contactPhone,
+      isPartialDelivery: true,
+      parentDeliveryId,
+      deliverySequence: sequence,
+    }).returning();
+
+    if (items.length > 0) {
+      await db.insert(schema.deliveryNoteItems).values(
+        items.map(item => ({
+          ...item,
+          tenantId,
+          deliveryNoteId: newDelivery.id,
+        }))
+      );
+    }
+
+    return newDelivery;
+  }
+
+  async getDeliveryFulfillmentStatus(ctx: RLSContext, sourceOrderItemId: string): Promise<{ totalOrdered: string; totalDelivered: string; pending: string; deliveries: DeliveryNote[] }> {
+    const tenantId = requireTenant(ctx);
+    
+    const items = await db.select()
+      .from(schema.deliveryNoteItems)
+      .innerJoin(schema.deliveryNotes, eq(schema.deliveryNoteItems.deliveryNoteId, schema.deliveryNotes.id))
+      .where(and(
+        eq(schema.deliveryNoteItems.sourceOrderItemId, sourceOrderItemId),
+        eq(schema.deliveryNoteItems.tenantId, tenantId)
+      ));
+
+    let totalOrdered = 0;
+    let totalDelivered = 0;
+    const deliveryIds = new Set<string>();
+
+    for (const item of items) {
+      totalOrdered = Math.max(totalOrdered, parseFloat(item.delivery_note_items.quantityOrdered || '0'));
+      totalDelivered += parseFloat(item.delivery_note_items.quantityDelivered || '0');
+      deliveryIds.add(item.delivery_notes.id);
+    }
+
+    const deliveries: DeliveryNote[] = [];
+    for (const id of Array.from(deliveryIds)) {
+      const delivery = await this.getDeliveryNote(ctx, id);
+      if (delivery) deliveries.push(delivery);
+    }
+
+    return {
+      totalOrdered: totalOrdered.toFixed(2),
+      totalDelivered: totalDelivered.toFixed(2),
+      pending: (totalOrdered - totalDelivered).toFixed(2),
+      deliveries,
+    };
+  }
+
+  // Delivery Routes
+  async createDeliveryRoute(ctx: RLSContext, route: schema.InsertDeliveryRoute): Promise<schema.DeliveryRoute> {
+    const tenantId = requireTenant(ctx);
+    const [created] = await db.insert(schema.deliveryRoutes).values({
+      ...route,
+      tenantId,
+    }).returning();
+    return created;
+  }
+
+  async getDeliveryRoute(ctx: RLSContext, id: string): Promise<schema.DeliveryRoute | undefined> {
+    const tenantId = requireTenant(ctx);
+    const [route] = await db.select()
+      .from(schema.deliveryRoutes)
+      .where(and(
+        eq(schema.deliveryRoutes.id, id),
+        eq(schema.deliveryRoutes.tenantId, tenantId)
+      ));
+    return route;
+  }
+
+  async getAllDeliveryRoutes(ctx: RLSContext): Promise<schema.DeliveryRoute[]> {
+    const tenantId = requireTenant(ctx);
+    return db.select()
+      .from(schema.deliveryRoutes)
+      .where(eq(schema.deliveryRoutes.tenantId, tenantId))
+      .orderBy(desc(schema.deliveryRoutes.routeDate));
+  }
+
+  async getDeliveryRoutesByDate(ctx: RLSContext, date: Date): Promise<schema.DeliveryRoute[]> {
+    const tenantId = requireTenant(ctx);
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    return db.select()
+      .from(schema.deliveryRoutes)
+      .where(and(
+        eq(schema.deliveryRoutes.tenantId, tenantId),
+        gte(schema.deliveryRoutes.routeDate, startOfDay),
+        lte(schema.deliveryRoutes.routeDate, endOfDay)
+      ));
+  }
+
+  async updateDeliveryRoute(ctx: RLSContext, id: string, route: Partial<schema.InsertDeliveryRoute>): Promise<schema.DeliveryRoute | undefined> {
+    const tenantId = requireTenant(ctx);
+    const [updated] = await db.update(schema.deliveryRoutes)
+      .set({ ...route, updatedAt: new Date() })
+      .where(and(
+        eq(schema.deliveryRoutes.id, id),
+        eq(schema.deliveryRoutes.tenantId, tenantId)
+      ))
+      .returning();
+    return updated;
+  }
+
+  async deleteDeliveryRoute(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    await db.update(schema.deliveryNotes)
+      .set({ routeGroupId: null, routeSequence: null })
+      .where(and(
+        eq(schema.deliveryNotes.routeGroupId, id),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ));
+    
+    const result = await db.delete(schema.deliveryRoutes)
+      .where(and(
+        eq(schema.deliveryRoutes.id, id),
+        eq(schema.deliveryRoutes.tenantId, tenantId)
+      ));
+    return true;
+  }
+
+  async addDeliveriesToRoute(ctx: RLSContext, routeId: string, deliveryNoteIds: string[]): Promise<DeliveryNote[]> {
+    const tenantId = requireTenant(ctx);
+    const route = await this.getDeliveryRoute(ctx, routeId);
+    if (!route) throw new Error('Route not found');
+
+    const existingCount = await db.select()
+      .from(schema.deliveryNotes)
+      .where(and(
+        eq(schema.deliveryNotes.routeGroupId, routeId),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ));
+
+    let sequence = existingCount.length + 1;
+    const updated: DeliveryNote[] = [];
+
+    for (const id of deliveryNoteIds) {
+      const [delivery] = await db.update(schema.deliveryNotes)
+        .set({ routeGroupId: routeId, routeSequence: sequence++ })
+        .where(and(
+          eq(schema.deliveryNotes.id, id),
+          eq(schema.deliveryNotes.tenantId, tenantId)
+        ))
+        .returning();
+      if (delivery) updated.push(delivery);
+    }
+
+    await this.updateDeliveryRoute(ctx, routeId, { totalStops: sequence - 1 });
+    return updated;
+  }
+
+  async optimizeRoute(ctx: RLSContext, routeId: string): Promise<{ route: schema.DeliveryRoute; stops: DeliveryNote[] }> {
+    const tenantId = requireTenant(ctx);
+    const route = await this.getDeliveryRoute(ctx, routeId);
+    if (!route) throw new Error('Route not found');
+
+    const stops = await db.select()
+      .from(schema.deliveryNotes)
+      .where(and(
+        eq(schema.deliveryNotes.routeGroupId, routeId),
+        eq(schema.deliveryNotes.tenantId, tenantId)
+      ));
+
+    const stopsWithCoords = stops.filter(s => s.gpsLat && s.gpsLng);
+    
+    if (stopsWithCoords.length > 1 && route.startLat && route.startLng) {
+      const startLat = parseFloat(route.startLat);
+      const startLng = parseFloat(route.startLng);
+      
+      const sorted = stopsWithCoords.sort((a, b) => {
+        const distA = Math.sqrt(
+          Math.pow(parseFloat(a.gpsLat!) - startLat, 2) +
+          Math.pow(parseFloat(a.gpsLng!) - startLng, 2)
+        );
+        const distB = Math.sqrt(
+          Math.pow(parseFloat(b.gpsLat!) - startLat, 2) +
+          Math.pow(parseFloat(b.gpsLng!) - startLng, 2)
+        );
+        return distA - distB;
+      });
+
+      for (let i = 0; i < sorted.length; i++) {
+        await db.update(schema.deliveryNotes)
+          .set({ routeSequence: i + 1 })
+          .where(eq(schema.deliveryNotes.id, sorted[i].id));
+      }
+    }
+
+    const [updatedRoute] = await db.update(schema.deliveryRoutes)
+      .set({ status: 'optimized', updatedAt: new Date() })
+      .where(eq(schema.deliveryRoutes.id, routeId))
+      .returning();
+
+    const optimizedStops = await db.select()
+      .from(schema.deliveryNotes)
+      .where(eq(schema.deliveryNotes.routeGroupId, routeId))
+      .orderBy(schema.deliveryNotes.routeSequence);
+
+    return { route: updatedRoute, stops: optimizedStops };
+  }
+
+  async getDeliveriesForRouteOptimization(ctx: RLSContext, date: Date, driverId?: string): Promise<DeliveryNote[]> {
+    const tenantId = requireTenant(ctx);
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const conditions = [
+      eq(schema.deliveryNotes.tenantId, tenantId),
+      gte(schema.deliveryNotes.deliveryDate, startOfDay),
+      lte(schema.deliveryNotes.deliveryDate, endOfDay),
+      or(
+        eq(schema.deliveryNotes.status, 'draft'),
+        eq(schema.deliveryNotes.status, 'dispatched')
+      ),
+    ];
+
+    if (driverId) {
+      conditions.push(eq(schema.deliveryNotes.assignedTo, driverId));
+    }
+
+    return db.select()
+      .from(schema.deliveryNotes)
+      .where(and(...conditions));
+  }
+
+  // Barcode Scanning
+  async recordBarcodeScan(ctx: RLSContext, scan: schema.InsertBarcodeScanEvent): Promise<schema.BarcodeScanEvent> {
+    const tenantId = requireTenant(ctx);
+    const [created] = await db.insert(schema.barcodeScanEvents).values({
+      ...scan,
+      tenantId,
+    }).returning();
+    return created;
+  }
+
+  async getBarcodeScansByDeliveryNote(ctx: RLSContext, deliveryNoteId: string): Promise<schema.BarcodeScanEvent[]> {
+    const tenantId = requireTenant(ctx);
+    return db.select()
+      .from(schema.barcodeScanEvents)
+      .where(and(
+        eq(schema.barcodeScanEvents.deliveryNoteId, deliveryNoteId),
+        eq(schema.barcodeScanEvents.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.barcodeScanEvents.scannedAt));
+  }
+
+  async getItemByBarcode(ctx: RLSContext, barcode: string): Promise<Item | undefined> {
+    const tenantId = requireTenant(ctx);
+    const [item] = await db.select()
+      .from(schema.items)
+      .where(and(
+        or(
+          eq(schema.items.sku, barcode),
+          eq(schema.items.barcode, barcode)
+        ),
+        eq(schema.items.tenantId, tenantId)
+      ));
+    return item;
+  }
+
+  // Fulfillment History
+  async recordFulfillment(ctx: RLSContext, fulfillment: schema.InsertFulfillmentHistory): Promise<schema.FulfillmentHistory> {
+    const tenantId = requireTenant(ctx);
+    const [created] = await db.insert(schema.fulfillmentHistory).values({
+      ...fulfillment,
+      tenantId,
+    }).returning();
+    return created;
+  }
+
+  async getFulfillmentHistory(ctx: RLSContext, sourceOrderItemId: string): Promise<schema.FulfillmentHistory[]> {
+    const tenantId = requireTenant(ctx);
+    return db.select()
+      .from(schema.fulfillmentHistory)
+      .where(and(
+        eq(schema.fulfillmentHistory.sourceOrderItemId, sourceOrderItemId),
+        eq(schema.fulfillmentHistory.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.fulfillmentHistory.fulfilledAt));
   }
 
   async getRevenueByClient(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; revenue: string }>> {

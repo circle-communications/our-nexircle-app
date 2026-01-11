@@ -53,6 +53,7 @@ import RecurringInvoiceDetail from "@/pages/RecurringInvoiceDetail";
 import DeliveryNotes from "@/pages/DeliveryNotes";
 import DeliveryNoteForm from "@/pages/DeliveryNoteForm";
 import DeliveryNoteDetail from "@/pages/DeliveryNoteDetail";
+import DeliveryRoutes from "@/pages/DeliveryRoutes";
 import CreditNotes from "@/pages/CreditNotes";
 import CreditNoteForm from "@/pages/CreditNoteForm";
 import CreditNoteDetail from "@/pages/CreditNoteDetail";
@@ -697,6 +698,14 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <DeliveryNoteDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/delivery-routes">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <DeliveryRoutes />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

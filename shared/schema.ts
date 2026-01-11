@@ -219,6 +219,7 @@ export const items = pgTable("items", {
   tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   name: text("name").notNull(),
   sku: text("sku"),
+  barcode: text("barcode"),
   description: text("description"),
   category: text("category"),
   unitCost: decimal("unit_cost", { precision: 10, scale: 2 }).notNull(),
@@ -228,6 +229,7 @@ export const items = pgTable("items", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
   tenantIdIdx: index("items_tenant_id_idx").on(table.tenantId),
+  barcodeIdx: index("items_barcode_idx").on(table.barcode),
 }));
 
 export const insertItemSchema = createInsertSchema(items).omit({
@@ -1073,11 +1075,23 @@ export const deliveryNotes = pgTable("delivery_notes", {
   notes: text("notes"),
   specialInstructions: text("special_instructions"),
   signature: text("signature"),
+  signatureUrl: text("signature_url"),
+  signerName: text("signer_name"),
+  signedAt: timestamp("signed_at"),
+  isPartialDelivery: boolean("is_partial_delivery").default(false),
+  parentDeliveryId: varchar("parent_delivery_id"),
+  deliverySequence: integer("delivery_sequence").default(1),
+  routeGroupId: varchar("route_group_id"),
+  routeSequence: integer("route_sequence"),
+  estimatedArrival: timestamp("estimated_arrival"),
+  actualArrival: timestamp("actual_arrival"),
+  distanceFromPrevious: decimal("distance_from_previous", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
   tenantIdIdx: index("delivery_notes_tenant_id_idx").on(table.tenantId),
   deliveryNoteNumberUnique: uniqueIndex("delivery_notes_number_unique").on(table.tenantId, table.deliveryNoteNumber),
+  routeGroupIdx: index("delivery_notes_route_group_idx").on(table.routeGroupId),
 }));
 
 export const insertDeliveryNoteSchema = createInsertSchema(deliveryNotes).omit({
@@ -1088,6 +1102,9 @@ export const insertDeliveryNoteSchema = createInsertSchema(deliveryNotes).omit({
 }).extend({
   deliveryDate: z.coerce.date(),
   receivedDate: z.coerce.date().optional(),
+  signedAt: z.coerce.date().optional(),
+  estimatedArrival: z.coerce.date().optional(),
+  actualArrival: z.coerce.date().optional(),
 });
 
 export type InsertDeliveryNote = z.infer<typeof insertDeliveryNoteSchema>;
@@ -1102,12 +1119,20 @@ export const deliveryNoteItems = pgTable("delivery_note_items", {
   description: text("description"),
   quantityOrdered: decimal("quantity_ordered", { precision: 10, scale: 2 }).notNull(),
   quantityDelivered: decimal("quantity_delivered", { precision: 10, scale: 2 }).notNull(),
+  quantityPending: decimal("quantity_pending", { precision: 10, scale: 2 }).default("0"),
+  quantityPreviouslyDelivered: decimal("quantity_previously_delivered", { precision: 10, scale: 2 }).default("0"),
+  sourceOrderItemId: varchar("source_order_item_id"),
   unit: text("unit").default("unit"),
   serialNumbers: text("serial_numbers").array(),
   batchNumber: text("batch_number"),
+  barcode: text("barcode"),
+  sku: text("sku"),
+  scannedAt: timestamp("scanned_at"),
+  scannedBy: varchar("scanned_by").references(() => users.id),
   remarks: text("remarks"),
 }, (table) => ({
   tenantIdIdx: index("delivery_note_items_tenant_id_idx").on(table.tenantId),
+  barcodeIdx: index("delivery_note_items_barcode_idx").on(table.barcode),
 }));
 
 export const insertDeliveryNoteItemSchema = createInsertSchema(deliveryNoteItems).omit({
@@ -1187,6 +1212,125 @@ export const insertDeliveryQrCodeSchema = createInsertSchema(deliveryQrCodes).om
 
 export type InsertDeliveryQrCode = z.infer<typeof insertDeliveryQrCodeSchema>;
 export type DeliveryQrCode = typeof deliveryQrCodes.$inferSelect;
+
+// Delivery Route Groups for Route Optimization
+export const routeStatusEnum = pgEnum("route_status", [
+  "planning",
+  "optimized",
+  "in_progress",
+  "completed",
+  "cancelled"
+]);
+
+export const deliveryRoutes = pgTable("delivery_routes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  routeName: text("route_name").notNull(),
+  routeDate: timestamp("route_date").notNull(),
+  status: routeStatusEnum("status").default("planning").notNull(),
+  assignedDriverId: varchar("assigned_driver_id").references(() => users.id),
+  driverName: text("driver_name"),
+  vehicleNumber: text("vehicle_number"),
+  startAddress: text("start_address"),
+  startLat: decimal("start_lat", { precision: 10, scale: 8 }),
+  startLng: decimal("start_lng", { precision: 11, scale: 8 }),
+  endAddress: text("end_address"),
+  endLat: decimal("end_lat", { precision: 10, scale: 8 }),
+  endLng: decimal("end_lng", { precision: 11, scale: 8 }),
+  totalDistance: decimal("total_distance", { precision: 10, scale: 2 }),
+  totalDuration: integer("total_duration"),
+  totalStops: integer("total_stops").default(0),
+  completedStops: integer("completed_stops").default(0),
+  optimizationAlgorithm: text("optimization_algorithm").default("nearest_neighbor"),
+  notes: text("notes"),
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("delivery_routes_tenant_id_idx").on(table.tenantId),
+  routeDateIdx: index("delivery_routes_date_idx").on(table.routeDate),
+}));
+
+export const insertDeliveryRouteSchema = createInsertSchema(deliveryRoutes).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  routeDate: z.coerce.date(),
+});
+
+export type InsertDeliveryRoute = z.infer<typeof insertDeliveryRouteSchema>;
+export type DeliveryRoute = typeof deliveryRoutes.$inferSelect;
+
+// Barcode Scan Events for Audit Trail
+export const scanEventTypeEnum = pgEnum("scan_event_type", [
+  "item_added",
+  "item_verified",
+  "item_removed",
+  "batch_scan",
+  "error"
+]);
+
+export const barcodeScanEvents = pgTable("barcode_scan_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }),
+  deliveryNoteItemId: varchar("delivery_note_item_id").references(() => deliveryNoteItems.id, { onDelete: "cascade" }),
+  itemId: varchar("item_id").references(() => items.id),
+  barcodeType: text("barcode_type").notNull(),
+  barcodeValue: text("barcode_value").notNull(),
+  eventType: scanEventTypeEnum("event_type").notNull(),
+  quantity: decimal("quantity", { precision: 10, scale: 2 }).default("1"),
+  gpsLat: decimal("gps_lat", { precision: 10, scale: 8 }),
+  gpsLng: decimal("gps_lng", { precision: 11, scale: 8 }),
+  deviceInfo: text("device_info"),
+  errorMessage: text("error_message"),
+  scannedBy: varchar("scanned_by").references(() => users.id),
+  scannedAt: timestamp("scanned_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("barcode_scan_events_tenant_id_idx").on(table.tenantId),
+  barcodeValueIdx: index("barcode_scan_events_barcode_idx").on(table.barcodeValue),
+  deliveryNoteIdx: index("barcode_scan_events_delivery_note_idx").on(table.deliveryNoteId),
+}));
+
+export const insertBarcodeScanEventSchema = createInsertSchema(barcodeScanEvents).omit({
+  id: true,
+  tenantId: true,
+  scannedAt: true,
+});
+
+export type InsertBarcodeScanEvent = z.infer<typeof insertBarcodeScanEventSchema>;
+export type BarcodeScanEvent = typeof barcodeScanEvents.$inferSelect;
+
+// Partial Delivery Fulfillment History
+export const fulfillmentHistory = pgTable("fulfillment_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  sourceOrderItemId: varchar("source_order_item_id"),
+  deliveryNoteId: varchar("delivery_note_id").references(() => deliveryNotes.id, { onDelete: "cascade" }).notNull(),
+  deliveryNoteItemId: varchar("delivery_note_item_id").references(() => deliveryNoteItems.id, { onDelete: "cascade" }).notNull(),
+  itemId: varchar("item_id").references(() => items.id),
+  quantityFulfilled: decimal("quantity_fulfilled", { precision: 10, scale: 2 }).notNull(),
+  cumulativeFulfilled: decimal("cumulative_fulfilled", { precision: 10, scale: 2 }).notNull(),
+  remainingQuantity: decimal("remaining_quantity", { precision: 10, scale: 2 }).notNull(),
+  fulfillmentPercentage: decimal("fulfillment_percentage", { precision: 5, scale: 2 }),
+  notes: text("notes"),
+  fulfilledBy: varchar("fulfilled_by").references(() => users.id),
+  fulfilledAt: timestamp("fulfilled_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("fulfillment_history_tenant_id_idx").on(table.tenantId),
+  sourceOrderItemIdx: index("fulfillment_history_source_order_idx").on(table.sourceOrderItemId),
+}));
+
+export const insertFulfillmentHistorySchema = createInsertSchema(fulfillmentHistory).omit({
+  id: true,
+  tenantId: true,
+  fulfilledAt: true,
+});
+
+export type InsertFulfillmentHistory = z.infer<typeof insertFulfillmentHistorySchema>;
+export type FulfillmentHistory = typeof fulfillmentHistory.$inferSelect;
 
 // Advanced List Management System Tables
 
