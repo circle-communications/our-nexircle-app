@@ -2123,6 +2123,279 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== ESTIMATE VERSIONING ROUTES ==========
+  
+  // Get version history for an estimate
+  app.get("/api/estimates/:id/versions", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const versions = await storage.getEstimateVersions(ctx, req.params.id);
+      res.json(versions);
+    } catch (error) {
+      console.error("Failed to fetch estimate versions:", error);
+      res.status(500).json({ error: "Failed to fetch version history" });
+    }
+  });
+
+  // Get a specific version
+  app.get("/api/estimates/:id/versions/:versionId", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const version = await storage.getEstimateVersion(ctx, req.params.versionId);
+      if (!version) {
+        return res.status(404).json({ error: "Version not found" });
+      }
+      res.json(version);
+    } catch (error) {
+      console.error("Failed to fetch estimate version:", error);
+      res.status(500).json({ error: "Failed to fetch version" });
+    }
+  });
+
+  // Create a new version (revision) of an estimate
+  app.post("/api/estimates/:id/revise", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { changeNote, estimateData, items } = req.body;
+      
+      // Get current estimate to save as a version first
+      const currentEstimate = await storage.getEstimate(ctx, req.params.id);
+      if (!currentEstimate) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+      
+      // Get current items
+      const currentItems = await storage.getEstimateItems(ctx, req.params.id);
+      
+      // Save current state as a version
+      const versionData = {
+        tenantId: ctx.tenantId,
+        estimateId: req.params.id,
+        versionNumber: (currentEstimate as any).currentVersion || 1,
+        clientId: currentEstimate.clientId,
+        estimateDate: currentEstimate.estimateDate,
+        validUntil: currentEstimate.validUntil,
+        status: currentEstimate.status,
+        subtotal: currentEstimate.subtotal,
+        discount: currentEstimate.discount || "0",
+        taxAmount: currentEstimate.taxAmount || "0",
+        total: currentEstimate.total,
+        currency: currentEstimate.currency,
+        notes: currentEstimate.notes,
+        terms: currentEstimate.terms,
+        items: currentItems,
+        changeNote: changeNote || null,
+        createdBy: req.user.userId,
+      };
+      
+      await storage.createEstimateVersion(ctx, versionData);
+      
+      // Update estimate with new data and increment version
+      const newVersionNumber = ((currentEstimate as any).currentVersion || 1) + 1;
+      const updatedEstimate = await storage.updateEstimate(ctx, req.params.id, {
+        ...estimateData,
+        currentVersion: newVersionNumber,
+      });
+      
+      // Update items if provided
+      if (items && Array.isArray(items)) {
+        await storage.deleteEstimateItems(ctx, req.params.id);
+        for (const item of items) {
+          await storage.createEstimateItem(ctx, {
+            ...item,
+            estimateId: req.params.id,
+          });
+        }
+      }
+      
+      res.json({ 
+        estimate: updatedEstimate, 
+        versionNumber: newVersionNumber,
+        message: "Estimate revised successfully" 
+      });
+    } catch (error) {
+      console.error("Failed to revise estimate:", error);
+      res.status(500).json({ error: "Failed to create revision" });
+    }
+  });
+
+  // Compare two versions
+  app.get("/api/estimates/:id/compare", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { version1, version2 } = req.query;
+      
+      let v1Data: any, v2Data: any;
+      
+      // version1 can be "current" or a version number
+      if (version1 === "current") {
+        const estimate = await storage.getEstimate(ctx, req.params.id);
+        const items = await storage.getEstimateItems(ctx, req.params.id);
+        v1Data = { ...estimate, items, versionNumber: (estimate as any)?.currentVersion || 1 };
+      } else {
+        v1Data = await storage.getEstimateVersionByNumber(ctx, req.params.id, parseInt(version1 as string));
+      }
+      
+      if (version2 === "current") {
+        const estimate = await storage.getEstimate(ctx, req.params.id);
+        const items = await storage.getEstimateItems(ctx, req.params.id);
+        v2Data = { ...estimate, items, versionNumber: (estimate as any)?.currentVersion || 1 };
+      } else {
+        v2Data = await storage.getEstimateVersionByNumber(ctx, req.params.id, parseInt(version2 as string));
+      }
+      
+      if (!v1Data || !v2Data) {
+        return res.status(404).json({ error: "One or both versions not found" });
+      }
+      
+      res.json({ version1: v1Data, version2: v2Data });
+    } catch (error) {
+      console.error("Failed to compare versions:", error);
+      res.status(500).json({ error: "Failed to compare versions" });
+    }
+  });
+
+  // ========== ESTIMATE TEMPLATES ROUTES ==========
+  
+  // Get all templates
+  app.get("/api/estimate-templates", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const templates = await storage.getEstimateTemplates(ctx);
+      res.json(templates);
+    } catch (error) {
+      console.error("Failed to fetch estimate templates:", error);
+      res.status(500).json({ error: "Failed to fetch templates" });
+    }
+  });
+
+  // Get a specific template
+  app.get("/api/estimate-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const template = await storage.getEstimateTemplate(ctx, req.params.id);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Failed to fetch estimate template:", error);
+      res.status(500).json({ error: "Failed to fetch template" });
+    }
+  });
+
+  // Create a new template
+  app.post("/api/estimate-templates", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const template = await storage.createEstimateTemplate(ctx, req.body);
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Failed to create estimate template:", error);
+      res.status(500).json({ error: "Failed to create template" });
+    }
+  });
+
+  // Update a template
+  app.put("/api/estimate-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const template = await storage.updateEstimateTemplate(ctx, req.params.id, req.body);
+      if (!template) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.json(template);
+    } catch (error) {
+      console.error("Failed to update estimate template:", error);
+      res.status(500).json({ error: "Failed to update template" });
+    }
+  });
+
+  // Delete a template
+  app.delete("/api/estimate-templates/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const success = await storage.deleteEstimateTemplate(ctx, req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Template not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Failed to delete estimate template:", error);
+      res.status(500).json({ error: "Failed to delete template" });
+    }
+  });
+
+  // Save current estimate as a template
+  app.post("/api/estimates/:id/save-as-template", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { name, description } = req.body;
+      
+      const estimate = await storage.getEstimate(ctx, req.params.id);
+      if (!estimate) {
+        return res.status(404).json({ error: "Estimate not found" });
+      }
+      
+      const items = await storage.getEstimateItems(ctx, req.params.id);
+      
+      const template = await storage.createEstimateTemplate(ctx, {
+        name,
+        description,
+        validityDays: Math.ceil((new Date(estimate.validUntil).getTime() - new Date(estimate.estimateDate).getTime()) / (1000 * 60 * 60 * 24)),
+        notes: estimate.notes,
+        terms: estimate.terms,
+        items: items.map(item => ({
+          itemId: item.itemId,
+          itemName: item.itemName,
+          description: item.description,
+          quantity: item.quantity,
+          rate: item.rate,
+          discount: item.discount,
+          taxRate: item.taxRate,
+        })),
+      });
+      
+      res.status(201).json(template);
+    } catch (error) {
+      console.error("Failed to save estimate as template:", error);
+      res.status(500).json({ error: "Failed to save as template" });
+    }
+  });
+
+  // ========== ESTIMATE EXPIRY SETTINGS ROUTES ==========
+  
+  // Get expiry notification settings
+  app.get("/api/estimate-expiry-settings", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const settings = await storage.getEstimateExpirySettings(ctx);
+      res.json(settings || {
+        enabled: true,
+        daysBeforeExpiry: 3,
+        sendToClient: true,
+        sendToOwner: true,
+        emailSubject: "Your estimate is expiring soon",
+        emailTemplate: null,
+      });
+    } catch (error) {
+      console.error("Failed to fetch expiry settings:", error);
+      res.status(500).json({ error: "Failed to fetch settings" });
+    }
+  });
+
+  // Update expiry notification settings
+  app.put("/api/estimate-expiry-settings", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const settings = await storage.upsertEstimateExpirySettings(ctx, req.body);
+      res.json(settings);
+    } catch (error) {
+      console.error("Failed to update expiry settings:", error);
+      res.status(500).json({ error: "Failed to update settings" });
+    }
+  });
+
   app.get("/api/payments", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);

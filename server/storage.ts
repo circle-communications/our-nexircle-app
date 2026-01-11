@@ -135,6 +135,30 @@ export interface IStorage {
     converted: number;
     totalValue: string;
   }>;
+  getEstimateItems(ctx: RLSContext, estimateId: string): Promise<EstimateItem[]>;
+  deleteEstimateItems(ctx: RLSContext, estimateId: string): Promise<void>;
+  createEstimateItem(ctx: RLSContext, item: InsertEstimateItem & { estimateId: string }): Promise<EstimateItem>;
+
+  // Estimate Versioning
+  getEstimateVersions(ctx: RLSContext, estimateId: string): Promise<any[]>;
+  getEstimateVersion(ctx: RLSContext, versionId: string): Promise<any | undefined>;
+  getEstimateVersionByNumber(ctx: RLSContext, estimateId: string, versionNumber: number): Promise<any | undefined>;
+  createEstimateVersion(ctx: RLSContext, version: any): Promise<any>;
+
+  // Estimate Templates
+  getEstimateTemplates(ctx: RLSContext): Promise<any[]>;
+  getEstimateTemplate(ctx: RLSContext, id: string): Promise<any | undefined>;
+  createEstimateTemplate(ctx: RLSContext, template: any): Promise<any>;
+  updateEstimateTemplate(ctx: RLSContext, id: string, template: any): Promise<any | undefined>;
+  deleteEstimateTemplate(ctx: RLSContext, id: string): Promise<boolean>;
+  incrementTemplateUsage(ctx: RLSContext, id: string): Promise<void>;
+
+  // Estimate Expiry Settings
+  getEstimateExpirySettings(ctx: RLSContext): Promise<any | undefined>;
+  upsertEstimateExpirySettings(ctx: RLSContext, settings: any): Promise<any>;
+  getExpiringEstimates(ctx: RLSContext, daysBeforeExpiry: number): Promise<any[]>;
+  markEstimateExpiryNotificationSent(ctx: RLSContext, estimateId: string): Promise<void>;
+  createEstimateExpiryNotification(ctx: RLSContext, notification: any): Promise<any>;
 
   // Payments - Tenant-scoped CRUD
   getAllPayments(ctx: RLSContext): Promise<Payment[]>;
@@ -1274,6 +1298,191 @@ export class DatabaseStorage implements IStorage {
         .reduce((sum, est) => sum + parseFloat(est.total || "0"), 0)
         .toFixed(2)
     };
+  }
+
+  async getEstimateItems(ctx: RLSContext, estimateId: string): Promise<EstimateItem[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.estimateItems)
+      .where(and(
+        eq(schema.estimateItems.estimateId, estimateId),
+        eq(schema.estimateItems.tenantId, tenantId)
+      ));
+  }
+
+  async deleteEstimateItems(ctx: RLSContext, estimateId: string): Promise<void> {
+    const tenantId = requireTenant(ctx);
+    await db.delete(schema.estimateItems)
+      .where(and(
+        eq(schema.estimateItems.estimateId, estimateId),
+        eq(schema.estimateItems.tenantId, tenantId)
+      ));
+  }
+
+  async createEstimateItem(ctx: RLSContext, item: InsertEstimateItem & { estimateId: string }): Promise<EstimateItem> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.estimateItems).values({ ...item, tenantId }).returning();
+    return result[0];
+  }
+
+  // ========== ESTIMATE VERSIONING ==========
+  
+  async getEstimateVersions(ctx: RLSContext, estimateId: string): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.estimateVersions)
+      .where(and(
+        eq(schema.estimateVersions.estimateId, estimateId),
+        eq(schema.estimateVersions.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.estimateVersions.versionNumber));
+  }
+
+  async getEstimateVersion(ctx: RLSContext, versionId: string): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.estimateVersions)
+      .where(and(
+        eq(schema.estimateVersions.id, versionId),
+        eq(schema.estimateVersions.tenantId, tenantId)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async getEstimateVersionByNumber(ctx: RLSContext, estimateId: string, versionNumber: number): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.estimateVersions)
+      .where(and(
+        eq(schema.estimateVersions.estimateId, estimateId),
+        eq(schema.estimateVersions.versionNumber, versionNumber),
+        eq(schema.estimateVersions.tenantId, tenantId)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async createEstimateVersion(ctx: RLSContext, version: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.estimateVersions).values({ ...version, tenantId }).returning();
+    return result[0];
+  }
+
+  // ========== ESTIMATE TEMPLATES ==========
+
+  async getEstimateTemplates(ctx: RLSContext): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.estimateTemplates)
+      .where(eq(schema.estimateTemplates.tenantId, tenantId))
+      .orderBy(desc(schema.estimateTemplates.createdAt));
+  }
+
+  async getEstimateTemplate(ctx: RLSContext, id: string): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.estimateTemplates)
+      .where(and(
+        eq(schema.estimateTemplates.id, id),
+        eq(schema.estimateTemplates.tenantId, tenantId)
+      ))
+      .limit(1);
+    return result[0];
+  }
+
+  async createEstimateTemplate(ctx: RLSContext, template: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.estimateTemplates).values({ ...template, tenantId }).returning();
+    return result[0];
+  }
+
+  async updateEstimateTemplate(ctx: RLSContext, id: string, template: any): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.update(schema.estimateTemplates)
+      .set({ ...template, updatedAt: new Date() })
+      .where(and(
+        eq(schema.estimateTemplates.id, id),
+        eq(schema.estimateTemplates.tenantId, tenantId)
+      ))
+      .returning();
+    return result[0];
+  }
+
+  async deleteEstimateTemplate(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.estimateTemplates)
+      .where(and(
+        eq(schema.estimateTemplates.id, id),
+        eq(schema.estimateTemplates.tenantId, tenantId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async incrementTemplateUsage(ctx: RLSContext, id: string): Promise<void> {
+    const tenantId = requireTenant(ctx);
+    await db.update(schema.estimateTemplates)
+      .set({ usageCount: sql`${schema.estimateTemplates.usageCount} + 1` })
+      .where(and(
+        eq(schema.estimateTemplates.id, id),
+        eq(schema.estimateTemplates.tenantId, tenantId)
+      ));
+  }
+
+  // ========== ESTIMATE EXPIRY SETTINGS ==========
+
+  async getEstimateExpirySettings(ctx: RLSContext): Promise<any | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.estimateExpirySettings)
+      .where(eq(schema.estimateExpirySettings.tenantId, tenantId))
+      .limit(1);
+    return result[0];
+  }
+
+  async upsertEstimateExpirySettings(ctx: RLSContext, settings: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const existing = await this.getEstimateExpirySettings(ctx);
+    
+    if (existing) {
+      const result = await db.update(schema.estimateExpirySettings)
+        .set({ ...settings, updatedAt: new Date() })
+        .where(eq(schema.estimateExpirySettings.tenantId, tenantId))
+        .returning();
+      return result[0];
+    } else {
+      const result = await db.insert(schema.estimateExpirySettings)
+        .values({ ...settings, tenantId })
+        .returning();
+      return result[0];
+    }
+  }
+
+  async getExpiringEstimates(ctx: RLSContext, daysBeforeExpiry: number): Promise<any[]> {
+    const tenantId = requireTenant(ctx);
+    const expiryDate = new Date();
+    expiryDate.setDate(expiryDate.getDate() + daysBeforeExpiry);
+    
+    return await db.select().from(schema.estimates)
+      .where(and(
+        eq(schema.estimates.tenantId, tenantId),
+        sql`${schema.estimates.validUntil} <= ${expiryDate}`,
+        sql`${schema.estimates.validUntil} > NOW()`,
+        eq(schema.estimates.expiryNotificationSent, false),
+        sql`${schema.estimates.status} IN ('draft', 'sent', 'viewed')`
+      ));
+  }
+
+  async markEstimateExpiryNotificationSent(ctx: RLSContext, estimateId: string): Promise<void> {
+    const tenantId = requireTenant(ctx);
+    await db.update(schema.estimates)
+      .set({ expiryNotificationSent: true })
+      .where(and(
+        eq(schema.estimates.id, estimateId),
+        eq(schema.estimates.tenantId, tenantId)
+      ));
+  }
+
+  async createEstimateExpiryNotification(ctx: RLSContext, notification: any): Promise<any> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.estimateExpiryNotifications)
+      .values({ ...notification, tenantId })
+      .returning();
+    return result[0];
   }
 
   async getPaymentStats(ctx: RLSContext): Promise<{
