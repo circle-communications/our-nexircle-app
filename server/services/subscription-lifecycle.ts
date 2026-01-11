@@ -123,10 +123,17 @@ export class SubscriptionLifecycleService {
       
       await storage.updateTenant(tenantId, { status: newStatus as any });
       
-      // Also update the tenant subscription record if it exists
+      // Ensure subscription record exists and update its status
       const subscription = await storage.getTenantSubscription(tenantId);
       if (subscription) {
         await storage.updateTenantSubscriptionStatus(tenantId, newStatus);
+      } else {
+        // Create subscription record if it doesn't exist
+        await storage.createTenantSubscription({
+          tenantId,
+          status: newStatus as any,
+          billingInterval: "month"
+        });
       }
       
       const eventType = this.getEventTypeForTransition(currentStatus, newStatus);

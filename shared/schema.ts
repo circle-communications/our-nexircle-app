@@ -2316,8 +2316,8 @@ export const tenantSubscriptions = pgTable("tenant_subscriptions", {
   tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   planId: varchar("plan_id").references(() => subscriptionPlans.id, { onDelete: "set null" }),
   
-  // Subscription status
-  status: tenantSubscriptionStatusEnum("status").default("pending").notNull(),
+  // Subscription status - 8-state lifecycle
+  status: tenantSubscriptionStatusEnum("status").default("trial").notNull(),
   billingInterval: planIntervalEnum("billing_interval").default("month").notNull(),
   
   // Dates
