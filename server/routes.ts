@@ -4547,9 +4547,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tenant = await storage.getTenant(req.user.tenantId);
       const user = await storage.getUser(req.user.userId);
 
-      // Create Stripe checkout session
+      // Create Stripe checkout session with automatic payment methods
+      // This enables Google Pay, Apple Pay, and regional payment methods automatically
+      // based on the customer's location and currency
       const session = await stripe.checkout.sessions.create({
-        payment_method_types: ["card"],
+        // Use automatic payment methods for best regional coverage
+        // Includes: Cards, Google Pay, Apple Pay, SEPA, iDEAL, Bancontact, etc.
+        // PhonePe and UPI are available when currency is INR and Stripe India is enabled
+        payment_method_options: {
+          card: {
+            request_three_d_secure: "automatic",
+          },
+        },
         line_items: [{
           price_data: {
             currency: plan.currency.toLowerCase(),

@@ -7777,7 +7777,8 @@ export class DatabaseStorage implements IStorage {
       .from(schema.recurringInvoices)
       .where(and(
         eq(schema.recurringInvoices.tenantId, tenantId),
-        eq(schema.recurringInvoices.status, "active")
+        eq(schema.recurringInvoices.isActive, true),
+        eq(schema.recurringInvoices.isPaused, false)
       ));
     return Number(result[0]?.count || 0);
   }
