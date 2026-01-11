@@ -1,25 +1,27 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { X, Bell, AlertTriangle, Info, Megaphone } from "lucide-react";
+import { X, Bell, AlertTriangle, Info, Megaphone, Sparkles, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import { useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 
 interface Announcement {
   id: string;
   title: string;
   content: string;
-  type: string;
-  priority: string;
+  type: "info" | "warning" | "critical" | "feature" | "maintenance";
   sentAt: string;
 }
 
 export function AnnouncementBanner() {
+  const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   const { data: announcements = [], isLoading } = useQuery<Announcement[]>({
     queryKey: ["/api/announcements"],
     refetchInterval: 60000,
+    enabled: isAuthenticated,
   });
 
   const markReadMutation = useMutation({
@@ -46,25 +48,28 @@ export function AnnouncementBanner() {
 
   const getIcon = (type: string) => {
     switch (type) {
-      case "alert":
+      case "warning":
+      case "critical":
         return <AlertTriangle className="h-4 w-4" />;
-      case "update":
-        return <Megaphone className="h-4 w-4" />;
+      case "feature":
+        return <Sparkles className="h-4 w-4" />;
       case "maintenance":
-        return <Bell className="h-4 w-4" />;
+        return <Wrench className="h-4 w-4" />;
       default:
         return <Info className="h-4 w-4" />;
     }
   };
 
-  const getStyles = (priority: string) => {
-    switch (priority) {
+  const getStyles = (type: string) => {
+    switch (type) {
       case "critical":
         return "bg-destructive text-destructive-foreground";
-      case "high":
+      case "warning":
         return "bg-orange-500 text-white dark:bg-orange-600";
-      case "normal":
+      case "feature":
         return "bg-primary text-primary-foreground";
+      case "maintenance":
+        return "bg-yellow-500 text-black dark:bg-yellow-600";
       default:
         return "bg-muted text-muted-foreground";
     }
@@ -76,7 +81,7 @@ export function AnnouncementBanner() {
         <div
           key={announcement.id}
           className={`flex items-center justify-between gap-4 px-4 py-2 text-sm ${getStyles(
-            announcement.priority
+            announcement.type
           )}`}
           data-testid={`announcement-banner-${announcement.id}`}
         >
