@@ -228,11 +228,6 @@ export default function Announcements() {
 
   return (
     <div className="space-y-6" data-testid="page-announcements">
-      {/* Debug banner - remove after fixing */}
-      <div className="bg-yellow-100 dark:bg-yellow-900 p-4 rounded-md text-sm">
-        Debug: isLoading={String(isLoading)}, error={error ? 'YES' : 'NO'}, 
-        announcements={announcements ? announcements.length : 'undefined'}
-      </div>
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Announcements</h1>
