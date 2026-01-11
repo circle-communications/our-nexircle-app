@@ -91,21 +91,31 @@ export default function Announcements() {
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
+      console.log('[Create Announcement] Starting request with data:', data);
       const response = await superAdminFetch("/api/superadmin/announcements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!response.ok) throw new Error("Failed to create announcement");
-      return response.json();
+      console.log('[Create Announcement] Response status:', response.status, 'ok:', response.ok);
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('[Create Announcement] Error response:', errorText);
+        throw new Error("Failed to create announcement");
+      }
+      const result = await response.json();
+      console.log('[Create Announcement] Success result:', result);
+      return result;
     },
     onSuccess: () => {
+      console.log('[Create Announcement] onSuccess called');
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/announcements"] });
       setShowCreateDialog(false);
       resetForm();
       toast({ title: "Announcement created" });
     },
-    onError: () => {
+    onError: (error) => {
+      console.error('[Create Announcement] onError called:', error);
       toast({ title: "Failed to create announcement", variant: "destructive" });
     },
   });
