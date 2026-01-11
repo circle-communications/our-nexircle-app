@@ -5171,23 +5171,95 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/recurring-invoices/:id/skip-next", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
-      const recurringInvoice = await storage.getRecurringInvoice(ctx, req.params.id);
-      if (!recurringInvoice) {
+      const updated = await storage.skipNextInvoice(ctx, req.params.id);
+      if (!updated) {
         return res.status(404).json({ error: "Recurring invoice not found" });
       }
-      const currentSkipped = recurringInvoice.skippedDates || [];
-      const nextDate = recurringInvoice.nextInvoiceDate.toISOString();
-      if (!currentSkipped.includes(nextDate)) {
-        currentSkipped.push(nextDate);
-      }
-      const newNextDate = calculateNextInvoiceDate(recurringInvoice.frequency, recurringInvoice.nextInvoiceDate);
-      const updated = await storage.updateRecurringInvoice(ctx, req.params.id, {
-        skippedDates: currentSkipped,
-        nextInvoiceDate: newNextDate,
-      });
       res.json(updated);
     } catch (error) {
       res.status(500).json({ error: "Failed to skip next occurrence" });
+    }
+  });
+
+  // Calculate proration for mid-cycle changes
+  app.post("/api/recurring-invoices/:id/calculate-proration", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { newTotal } = req.body;
+      if (!newTotal) {
+        return res.status(400).json({ error: "newTotal is required" });
+      }
+      const proration = await storage.calculateProration(ctx, req.params.id, newTotal);
+      res.json(proration);
+    } catch (error: any) {
+      if (error.message === "Recurring invoice not found") {
+        return res.status(404).json({ error: error.message });
+      }
+      res.status(500).json({ error: "Failed to calculate proration" });
+    }
+  });
+
+  // Update saved payment method for auto-payment
+  app.put("/api/recurring-invoices/:id/payment-method", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { paymentMethodId } = req.body;
+      if (!paymentMethodId) {
+        return res.status(400).json({ error: "paymentMethodId is required" });
+      }
+      const updated = await storage.updateRecurringInvoicePaymentMethod(ctx, req.params.id, paymentMethodId);
+      if (!updated) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update payment method" });
+    }
+  });
+
+  // Toggle auto-payment for recurring invoice
+  app.put("/api/recurring-invoices/:id/auto-payment", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { enabled, paymentMethodId } = req.body;
+      const updateData: any = { autoPaymentEnabled: enabled };
+      if (paymentMethodId) {
+        updateData.savedPaymentMethodId = paymentMethodId;
+      }
+      const updated = await storage.updateRecurringInvoice(ctx, req.params.id, updateData);
+      if (!updated) {
+        return res.status(404).json({ error: "Recurring invoice not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update auto-payment settings" });
+    }
+  });
+
+  // Manually process a recurring invoice (generate invoice now)
+  app.post("/api/recurring-invoices/:id/process", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { prorationAmount } = req.body;
+      const invoice = await storage.processRecurringInvoice(ctx, req.params.id, prorationAmount);
+      res.json(invoice);
+    } catch (error: any) {
+      if (error.message === "Recurring invoice not found") {
+        return res.status(404).json({ error: error.message });
+      }
+      console.error("Error processing recurring invoice:", error);
+      res.status(500).json({ error: "Failed to process recurring invoice" });
+    }
+  });
+
+  // Get due recurring invoices
+  app.get("/api/recurring-invoices/due", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const dueInvoices = await storage.getDueRecurringInvoices(ctx);
+      res.json(dueInvoices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch due recurring invoices" });
     }
   });
 
