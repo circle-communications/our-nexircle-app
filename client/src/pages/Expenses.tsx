@@ -253,7 +253,7 @@ export default function Expenses() {
           className="w-full bg-primary text-primary-foreground"
         >
           <Repeat className="mr-2 h-4 w-4" />
-          🔴 TEST: Go to Recurring Expenses
+          Go to Recurring Expenses
         </Button>
       </div>
 
