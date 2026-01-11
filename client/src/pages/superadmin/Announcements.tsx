@@ -80,14 +80,23 @@ export default function Announcements() {
     isDraft: true,
   });
 
-  const { data: announcements, isLoading } = useQuery<Announcement[]>({
+  const { data: announcements, isLoading, error, refetch } = useQuery<Announcement[]>({
     queryKey: ["/api/superadmin/announcements"],
     queryFn: async () => {
+      console.log('[Announcements] Fetching announcements list...');
       const response = await superAdminFetch("/api/superadmin/announcements");
+      console.log('[Announcements] Response status:', response.status);
       if (!response.ok) throw new Error("Failed to fetch announcements");
-      return response.json();
+      const data = await response.json();
+      console.log('[Announcements] Fetched data:', data?.length, 'items');
+      return data;
     },
+    staleTime: 0,
+    refetchOnMount: true,
   });
+
+  // Log query state for debugging
+  console.log('[Announcements] Query state - isLoading:', isLoading, 'error:', error, 'data length:', announcements?.length);
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
