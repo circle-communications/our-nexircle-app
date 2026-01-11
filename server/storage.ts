@@ -33,7 +33,11 @@ import type {
   CompanySettings, UpdateCompanySettings,
   DocumentTemplate, InsertDocumentTemplate, UpdateDocumentTemplate,
   PaymentReminderRule, InsertPaymentReminderRule,
-  PaymentReminderLog, InsertPaymentReminderLog
+  PaymentReminderLog, InsertPaymentReminderLog,
+  ExpenseCategory, InsertExpenseCategory,
+  MileageEntry, InsertMileageEntry,
+  ExpenseApproval, InsertExpenseApproval,
+  ExpenseApprovalRule, InsertExpenseApprovalRule
 } from "@shared/schema";
 import type { PaginationQuery } from "./services/pagination";
 import type { RLSContext } from "./rls-context";
@@ -192,6 +196,42 @@ export interface IStorage {
   updateExpense(ctx: RLSContext, id: string, expense: Partial<InsertExpense>): Promise<Expense | undefined>;
   deleteExpense(ctx: RLSContext, id: string): Promise<boolean>;
   getExpenseStats(ctx: RLSContext): Promise<{ total: number; totalAmount: string }>;
+  
+  // Expense Categories - Custom categorization with reporting
+  getAllExpenseCategories(ctx: RLSContext): Promise<ExpenseCategory[]>;
+  getExpenseCategory(ctx: RLSContext, id: string): Promise<ExpenseCategory | undefined>;
+  createExpenseCategory(ctx: RLSContext, category: InsertExpenseCategory): Promise<ExpenseCategory>;
+  updateExpenseCategory(ctx: RLSContext, id: string, category: Partial<InsertExpenseCategory>): Promise<ExpenseCategory | undefined>;
+  deleteExpenseCategory(ctx: RLSContext, id: string): Promise<boolean>;
+  getExpenseCategoryStats(ctx: RLSContext): Promise<Array<{ categoryId: string; categoryName: string; totalAmount: string; count: number; budgetLimit: string | null }>>;
+  
+  // Mileage Tracking - Travel expenses with distance calculation
+  getAllMileageEntries(ctx: RLSContext): Promise<MileageEntry[]>;
+  getMileageEntry(ctx: RLSContext, id: string): Promise<MileageEntry | undefined>;
+  createMileageEntry(ctx: RLSContext, entry: InsertMileageEntry): Promise<MileageEntry>;
+  updateMileageEntry(ctx: RLSContext, id: string, entry: Partial<InsertMileageEntry>): Promise<MileageEntry | undefined>;
+  deleteMileageEntry(ctx: RLSContext, id: string): Promise<boolean>;
+  getMileageStats(ctx: RLSContext): Promise<{ totalDistance: string; totalAmount: string; count: number }>;
+  
+  // Expense Approvals - Multi-level approval workflow
+  getExpenseApprovals(ctx: RLSContext, expenseId: string): Promise<ExpenseApproval[]>;
+  createExpenseApproval(ctx: RLSContext, approval: InsertExpenseApproval): Promise<ExpenseApproval>;
+  updateExpenseApproval(ctx: RLSContext, id: string, approval: Partial<InsertExpenseApproval>): Promise<ExpenseApproval | undefined>;
+  getPendingApprovals(ctx: RLSContext, approverId: string): Promise<Array<{ expense: Expense; approval: ExpenseApproval }>>;
+  submitExpenseForApproval(ctx: RLSContext, expenseId: string, submitterId: string): Promise<Expense>;
+  approveExpense(ctx: RLSContext, expenseId: string, approverId: string, comments?: string): Promise<ExpenseApproval>;
+  rejectExpense(ctx: RLSContext, expenseId: string, approverId: string, comments: string): Promise<ExpenseApproval>;
+  
+  // Expense Approval Rules - Configuration for approval workflow
+  getAllExpenseApprovalRules(ctx: RLSContext): Promise<ExpenseApprovalRule[]>;
+  getExpenseApprovalRule(ctx: RLSContext, id: string): Promise<ExpenseApprovalRule | undefined>;
+  createExpenseApprovalRule(ctx: RLSContext, rule: InsertExpenseApprovalRule): Promise<ExpenseApprovalRule>;
+  updateExpenseApprovalRule(ctx: RLSContext, id: string, rule: Partial<InsertExpenseApprovalRule>): Promise<ExpenseApprovalRule | undefined>;
+  deleteExpenseApprovalRule(ctx: RLSContext, id: string): Promise<boolean>;
+  
+  // Recurring Expenses - Enhanced operations
+  getDueRecurringExpenses(ctx: RLSContext): Promise<RecurringExpense[]>;
+  processRecurringExpense(ctx: RLSContext, recurringExpenseId: string): Promise<Expense>;
 
   getAllRecurringInvoices(ctx: RLSContext): Promise<RecurringInvoice[]>;
   getRecurringInvoice(ctx: RLSContext, id: string): Promise<RecurringInvoice | undefined>;
@@ -1274,6 +1314,340 @@ export class DatabaseStorage implements IStorage {
         .reduce((sum, exp) => sum + parseFloat(exp.amount), 0)
         .toFixed(2)
     };
+  }
+
+  // ========== EXPENSE CATEGORIES ==========
+  
+  async getAllExpenseCategories(ctx: RLSContext): Promise<ExpenseCategory[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.expenseCategories)
+      .where(eq(schema.expenseCategories.tenantId, tenantId))
+      .orderBy(asc(schema.expenseCategories.name));
+  }
+
+  async getExpenseCategory(ctx: RLSContext, id: string): Promise<ExpenseCategory | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.expenseCategories)
+      .where(and(eq(schema.expenseCategories.id, id), eq(schema.expenseCategories.tenantId, tenantId)));
+    return result[0];
+  }
+
+  async createExpenseCategory(ctx: RLSContext, category: InsertExpenseCategory): Promise<ExpenseCategory> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.expenseCategories).values({ ...category, tenantId }).returning();
+    return result[0];
+  }
+
+  async updateExpenseCategory(ctx: RLSContext, id: string, category: Partial<InsertExpenseCategory>): Promise<ExpenseCategory | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.expenseCategories)
+      .set({ ...category, updatedAt: new Date() })
+      .where(and(eq(schema.expenseCategories.id, id), eq(schema.expenseCategories.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async deleteExpenseCategory(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.expenseCategories)
+      .where(and(eq(schema.expenseCategories.id, id), eq(schema.expenseCategories.tenantId, tenantId)))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getExpenseCategoryStats(ctx: RLSContext): Promise<Array<{ categoryId: string; categoryName: string; totalAmount: string; count: number; budgetLimit: string | null }>> {
+    const tenantId = requireTenant(ctx);
+    const categories = await this.getAllExpenseCategories(ctx);
+    const expenses = await this.getAllExpenses(ctx);
+    
+    return categories.map(cat => {
+      const catExpenses = expenses.filter(exp => exp.categoryId === cat.id || exp.category === cat.name);
+      return {
+        categoryId: cat.id,
+        categoryName: cat.name,
+        totalAmount: catExpenses.reduce((sum, exp) => sum + parseFloat(exp.amount), 0).toFixed(2),
+        count: catExpenses.length,
+        budgetLimit: cat.budgetLimit
+      };
+    });
+  }
+
+  // ========== MILEAGE TRACKING ==========
+  
+  async getAllMileageEntries(ctx: RLSContext): Promise<MileageEntry[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.mileageEntries)
+      .where(eq(schema.mileageEntries.tenantId, tenantId))
+      .orderBy(desc(schema.mileageEntries.travelDate));
+  }
+
+  async getMileageEntry(ctx: RLSContext, id: string): Promise<MileageEntry | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.mileageEntries)
+      .where(and(eq(schema.mileageEntries.id, id), eq(schema.mileageEntries.tenantId, tenantId)));
+    return result[0];
+  }
+
+  async createMileageEntry(ctx: RLSContext, entry: InsertMileageEntry): Promise<MileageEntry> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.mileageEntries).values({ ...entry, tenantId }).returning();
+    return result[0];
+  }
+
+  async updateMileageEntry(ctx: RLSContext, id: string, entry: Partial<InsertMileageEntry>): Promise<MileageEntry | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.mileageEntries)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(and(eq(schema.mileageEntries.id, id), eq(schema.mileageEntries.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async deleteMileageEntry(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.mileageEntries)
+      .where(and(eq(schema.mileageEntries.id, id), eq(schema.mileageEntries.tenantId, tenantId)))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getMileageStats(ctx: RLSContext): Promise<{ totalDistance: string; totalAmount: string; count: number }> {
+    const entries = await this.getAllMileageEntries(ctx);
+    return {
+      totalDistance: entries.reduce((sum, e) => sum + parseFloat(e.distance), 0).toFixed(2),
+      totalAmount: entries.reduce((sum, e) => sum + parseFloat(e.totalAmount), 0).toFixed(2),
+      count: entries.length
+    };
+  }
+
+  // ========== EXPENSE APPROVALS ==========
+  
+  async getExpenseApprovals(ctx: RLSContext, expenseId: string): Promise<ExpenseApproval[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.expenseApprovals)
+      .where(and(
+        eq(schema.expenseApprovals.expenseId, expenseId),
+        eq(schema.expenseApprovals.tenantId, tenantId)
+      ))
+      .orderBy(asc(schema.expenseApprovals.approvalLevel));
+  }
+
+  async createExpenseApproval(ctx: RLSContext, approval: InsertExpenseApproval): Promise<ExpenseApproval> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.expenseApprovals).values({ ...approval, tenantId }).returning();
+    return result[0];
+  }
+
+  async updateExpenseApproval(ctx: RLSContext, id: string, approval: Partial<InsertExpenseApproval>): Promise<ExpenseApproval | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.expenseApprovals)
+      .set(approval)
+      .where(and(eq(schema.expenseApprovals.id, id), eq(schema.expenseApprovals.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async getPendingApprovals(ctx: RLSContext, approverId: string): Promise<Array<{ expense: Expense; approval: ExpenseApproval }>> {
+    const tenantId = requireTenant(ctx);
+    const pendingApprovals = await db.select().from(schema.expenseApprovals)
+      .where(and(
+        eq(schema.expenseApprovals.approverUserId, approverId),
+        eq(schema.expenseApprovals.status, "pending"),
+        eq(schema.expenseApprovals.tenantId, tenantId)
+      ));
+    
+    const results: Array<{ expense: Expense; approval: ExpenseApproval }> = [];
+    for (const approval of pendingApprovals) {
+      const expense = await this.getExpense(ctx, approval.expenseId);
+      if (expense) {
+        results.push({ expense, approval });
+      }
+    }
+    return results;
+  }
+
+  async submitExpenseForApproval(ctx: RLSContext, expenseId: string, submitterId: string): Promise<Expense> {
+    const tenantId = requireTenant(ctx);
+    const expense = await this.getExpense(ctx, expenseId);
+    if (!expense) throw new Error("Expense not found");
+    
+    // Get approval rules based on expense amount
+    const rules = await this.getAllExpenseApprovalRules(ctx);
+    const applicableRules = rules
+      .filter(r => r.isActive && parseFloat(expense.amount) >= parseFloat(r.minAmount) && 
+        (!r.maxAmount || parseFloat(expense.amount) <= parseFloat(r.maxAmount)))
+      .sort((a, b) => a.approvalLevel - b.approvalLevel);
+    
+    // Create approval entries for each level
+    for (const rule of applicableRules) {
+      await this.createExpenseApproval(ctx, {
+        expenseId,
+        approverUserId: rule.approverRole, // Will be resolved to actual user in route handler
+        approvalLevel: rule.approvalLevel,
+        status: "pending"
+      });
+    }
+    
+    // Update expense status to pending
+    const updated = await this.updateExpense(ctx, expenseId, {
+      approvalStatus: "pending",
+      submittedBy: submitterId,
+      submittedAt: new Date()
+    });
+    
+    return updated!;
+  }
+
+  async approveExpense(ctx: RLSContext, expenseId: string, approverId: string, comments?: string): Promise<ExpenseApproval> {
+    const tenantId = requireTenant(ctx);
+    
+    // Find pending approval for this approver
+    const approvals = await this.getExpenseApprovals(ctx, expenseId);
+    const pendingApproval = approvals.find(a => a.approverUserId === approverId && a.status === "pending");
+    if (!pendingApproval) throw new Error("No pending approval found for this approver");
+    
+    // Update approval
+    const updated = await this.updateExpenseApproval(ctx, pendingApproval.id, {
+      status: "approved",
+      comments,
+      approvedAt: new Date()
+    });
+    
+    // Check if all approvals are complete
+    const allApprovals = await this.getExpenseApprovals(ctx, expenseId);
+    const allApproved = allApprovals.every(a => a.status === "approved");
+    
+    if (allApproved) {
+      await this.updateExpense(ctx, expenseId, { approvalStatus: "approved" });
+    }
+    
+    return updated!;
+  }
+
+  async rejectExpense(ctx: RLSContext, expenseId: string, approverId: string, comments: string): Promise<ExpenseApproval> {
+    const tenantId = requireTenant(ctx);
+    
+    // Find pending approval for this approver
+    const approvals = await this.getExpenseApprovals(ctx, expenseId);
+    const pendingApproval = approvals.find(a => a.approverUserId === approverId && a.status === "pending");
+    if (!pendingApproval) throw new Error("No pending approval found for this approver");
+    
+    // Update approval
+    const updated = await this.updateExpenseApproval(ctx, pendingApproval.id, {
+      status: "rejected",
+      comments,
+      approvedAt: new Date()
+    });
+    
+    // Update expense status to rejected
+    await this.updateExpense(ctx, expenseId, { approvalStatus: "rejected" });
+    
+    return updated!;
+  }
+
+  // ========== EXPENSE APPROVAL RULES ==========
+  
+  async getAllExpenseApprovalRules(ctx: RLSContext): Promise<ExpenseApprovalRule[]> {
+    const tenantId = requireTenant(ctx);
+    return await db.select().from(schema.expenseApprovalRules)
+      .where(eq(schema.expenseApprovalRules.tenantId, tenantId))
+      .orderBy(asc(schema.expenseApprovalRules.approvalLevel));
+  }
+
+  async getExpenseApprovalRule(ctx: RLSContext, id: string): Promise<ExpenseApprovalRule | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.select().from(schema.expenseApprovalRules)
+      .where(and(eq(schema.expenseApprovalRules.id, id), eq(schema.expenseApprovalRules.tenantId, tenantId)));
+    return result[0];
+  }
+
+  async createExpenseApprovalRule(ctx: RLSContext, rule: InsertExpenseApprovalRule): Promise<ExpenseApprovalRule> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.insert(schema.expenseApprovalRules).values({ ...rule, tenantId }).returning();
+    return result[0];
+  }
+
+  async updateExpenseApprovalRule(ctx: RLSContext, id: string, rule: Partial<InsertExpenseApprovalRule>): Promise<ExpenseApprovalRule | undefined> {
+    const tenantId = requireTenant(ctx);
+    const result = await db
+      .update(schema.expenseApprovalRules)
+      .set({ ...rule, updatedAt: new Date() })
+      .where(and(eq(schema.expenseApprovalRules.id, id), eq(schema.expenseApprovalRules.tenantId, tenantId)))
+      .returning();
+    return result[0];
+  }
+
+  async deleteExpenseApprovalRule(ctx: RLSContext, id: string): Promise<boolean> {
+    const tenantId = requireTenant(ctx);
+    const result = await db.delete(schema.expenseApprovalRules)
+      .where(and(eq(schema.expenseApprovalRules.id, id), eq(schema.expenseApprovalRules.tenantId, tenantId)))
+      .returning();
+    return result.length > 0;
+  }
+
+  // ========== RECURRING EXPENSES ==========
+  
+  async getDueRecurringExpenses(ctx: RLSContext): Promise<RecurringExpense[]> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    return await db.select().from(schema.recurringExpenses)
+      .where(and(
+        eq(schema.recurringExpenses.tenantId, tenantId),
+        eq(schema.recurringExpenses.isActive, true),
+        lte(schema.recurringExpenses.nextExpenseDate, now)
+      ));
+  }
+
+  async processRecurringExpense(ctx: RLSContext, recurringExpenseId: string): Promise<Expense> {
+    const tenantId = requireTenant(ctx);
+    const recurring = await db.select().from(schema.recurringExpenses)
+      .where(and(
+        eq(schema.recurringExpenses.id, recurringExpenseId),
+        eq(schema.recurringExpenses.tenantId, tenantId)
+      ));
+    
+    if (!recurring[0]) throw new Error("Recurring expense not found");
+    const rec = recurring[0];
+    
+    // Create the expense
+    const expense = await this.createExpense(ctx, {
+      category: rec.category,
+      vendor: rec.vendor,
+      amount: rec.amount,
+      expenseDate: new Date(),
+      description: rec.description || `Auto-created from recurring expense ${rec.recurringNumber}`,
+      billNumber: rec.billNumber,
+      attachment: rec.attachment,
+      recurringExpenseId: rec.id,
+      expenseType: "regular",
+      approvalStatus: "draft"
+    });
+    
+    // Calculate next expense date based on frequency
+    const nextDate = new Date(rec.nextExpenseDate);
+    switch (rec.frequency) {
+      case "daily": nextDate.setDate(nextDate.getDate() + 1); break;
+      case "weekly": nextDate.setDate(nextDate.getDate() + 7); break;
+      case "monthly": nextDate.setMonth(nextDate.getMonth() + 1); break;
+      case "quarterly": nextDate.setMonth(nextDate.getMonth() + 3); break;
+      case "yearly": nextDate.setFullYear(nextDate.getFullYear() + 1); break;
+    }
+    
+    // Check if we've exceeded end date
+    if (rec.endDate && nextDate > rec.endDate) {
+      await db.update(schema.recurringExpenses)
+        .set({ isActive: false, updatedAt: new Date() })
+        .where(eq(schema.recurringExpenses.id, recurringExpenseId));
+    } else {
+      await db.update(schema.recurringExpenses)
+        .set({ nextExpenseDate: nextDate, updatedAt: new Date() })
+        .where(eq(schema.recurringExpenses.id, recurringExpenseId));
+    }
+    
+    return expense;
   }
 
   async getEstimateStats(ctx: RLSContext): Promise<{
