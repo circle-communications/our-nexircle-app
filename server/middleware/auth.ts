@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { Request, Response, NextFunction } from 'express';
 import { createRLSContext, RLSContext } from '../rls-context';
+import { storage } from '../storage';
 
 /**
  * Extended Request interface with user and RLS context
@@ -22,8 +23,9 @@ export interface AuthenticatedRequest extends Request {
  * 
  * Verifies JWT, extracts user + tenant info, and creates RLS context
  * for database queries with tenant isolation.
+ * Also checks tenant status and sets tenantSuspended flag.
  */
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const token = req.cookies?.authToken;
     
@@ -56,6 +58,14 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
       isSuperAdmin: decoded.isSuperAdmin || false,
       id: decoded.userId,
     });
+
+    // Check tenant status for suspended state
+    if (decoded.tenantId && !decoded.isSuperAdmin) {
+      const tenant = await storage.getTenant(decoded.tenantId);
+      (req as any).tenantSuspended = tenant?.status === 'suspended';
+    } else {
+      (req as any).tenantSuspended = false;
+    }
 
     next();
   } catch (error) {
@@ -255,6 +265,34 @@ export function generateAuthToken(user: {
     secret,
     { expiresIn: '7d' }
   );
+}
+
+/**
+ * Require active tenant middleware
+ * Blocks suspended tenants from accessing the API (except allowed endpoints)
+ * Must be used after requireAuth middleware
+ */
+export function requireActiveTenant(req: Request, res: Response, next: NextFunction): void {
+  const user = (req as any).user;
+  
+  // Super admins bypass this check
+  if (user?.isSuperAdmin) {
+    next();
+    return;
+  }
+  
+  // Check if tenant is suspended (this will be populated by requireAuth after we update it)
+  if ((req as any).tenantSuspended) {
+    res.status(403).json({ 
+      error: "Account suspended",
+      code: "TENANT_SUSPENDED",
+      message: "Your account has been suspended. Please make a payment to restore access.",
+      requiresPayment: true
+    });
+    return;
+  }
+  
+  next();
 }
 
 /**

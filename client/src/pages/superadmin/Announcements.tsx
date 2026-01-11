@@ -83,57 +83,33 @@ export default function Announcements() {
   const { data: announcements, isLoading, error, refetch } = useQuery<Announcement[]>({
     queryKey: ["/api/superadmin/announcements"],
     queryFn: async () => {
-      console.log('[Announcements] Fetching announcements list...');
       const response = await superAdminFetch("/api/superadmin/announcements");
-      console.log('[Announcements] Response status:', response.status);
       if (!response.ok) throw new Error("Failed to fetch announcements");
-      const data = await response.json();
-      console.log('[Announcements] Fetched data:', data?.length, 'items');
-      return data;
+      return response.json();
     },
     staleTime: 0,
     refetchOnMount: true,
   });
 
-  // Log query state for debugging
-  console.log('[Announcements] Query state - isLoading:', isLoading, 'error:', error, 'data length:', announcements?.length);
-
-  // Debug: Show raw data count
-  if (announcements) {
-    console.log('[Announcements] First item:', JSON.stringify(announcements[0]));
-  }
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      try {
-        console.log('[Create Announcement] Starting request with data:', data);
-        const response = await superAdminFetch("/api/superadmin/announcements", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        console.log('[Create Announcement] Response status:', response.status, 'ok:', response.ok);
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error('[Create Announcement] Error response:', errorText);
-          throw new Error("Failed to create announcement");
-        }
-        const result = await response.json();
-        console.log('[Create Announcement] Success result:', result);
-        return result;
-      } catch (err) {
-        console.error('[Create Announcement] Exception caught:', err);
-        throw err;
+      const response = await superAdminFetch("/api/superadmin/announcements", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) {
+        throw new Error("Failed to create announcement");
       }
+      return response.json();
     },
-    onSuccess: (data) => {
-      console.log('[Create Announcement] onSuccess called with:', data);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/announcements"] });
       setShowCreateDialog(false);
       resetForm();
       toast({ title: "Announcement created" });
     },
-    onError: (error) => {
-      console.error('[Create Announcement] onError called:', error);
+    onError: () => {
       toast({ title: "Failed to create announcement", variant: "destructive" });
     },
   });
@@ -228,11 +204,6 @@ export default function Announcements() {
 
   return (
     <div className="space-y-6" data-testid="page-announcements">
-      {/* Debug banner - remove after fixing */}
-      <div className="bg-yellow-100 dark:bg-yellow-900 p-4 rounded-md text-sm">
-        Debug: isLoading={String(isLoading)}, error={error ? 'YES' : 'NO'}, 
-        announcements={announcements ? announcements.length : 'undefined'}
-      </div>
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Announcements</h1>

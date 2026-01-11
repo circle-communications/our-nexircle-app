@@ -95,6 +95,7 @@ import PortalSupportTickets from "@/pages/portal/PortalSupportTickets";
 import PortalPaymentExport from "@/pages/portal/PortalPaymentExport";
 import PortalAutopay from "@/pages/portal/PortalAutopay";
 
+import RestoreAccess from "@/pages/RestoreAccess";
 import SuperAdminLogin from "@/pages/superadmin/SuperAdminLogin";
 import SuperAdminDashboard from "@/pages/superadmin/SuperAdminDashboard";
 import TenantsManagement from "@/pages/superadmin/TenantsManagement";
@@ -115,8 +116,9 @@ import type { CompanySettings } from "@shared/schema";
 
 // Protected route wrapper - redirects to login if not authenticated
 // Also checks if onboarding is complete and redirects to /onboarding if not
-function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.ReactNode; skipOnboardingCheck?: boolean }) {
-  const { isAuthenticated, isLoading } = useAuth();
+// Redirects suspended users to payment page
+function ProtectedRoute({ children, skipOnboardingCheck, allowSuspended }: { children: React.ReactNode; skipOnboardingCheck?: boolean; allowSuspended?: boolean }) {
+  const { isAuthenticated, isLoading, isSuspended } = useAuth();
   const [location] = useLocation();
 
   const { data: companySettings, isLoading: isLoadingSettings, isError } = useQuery<CompanySettings>({
@@ -135,6 +137,11 @@ function ProtectedRoute({ children, skipOnboardingCheck }: { children: React.Rea
 
   if (!isAuthenticated) {
     return <Redirect to="/login" />;
+  }
+
+  // Redirect suspended users to payment page (unless on allowed page)
+  if (isSuspended && !allowSuspended && location !== '/restore-access') {
+    return <Redirect to="/restore-access" />;
   }
 
   if (!skipOnboardingCheck && isError) {
@@ -197,6 +204,13 @@ function Router() {
       <Route path="/register" component={Register} />
       <Route path="/accept-invitation/:token" component={AcceptInvitation} />
       <Route path="/track/:token" component={PublicTracking} />
+      
+      {/* Suspended tenant payment page */}
+      <Route path="/restore-access">
+        <ProtectedRoute skipOnboardingCheck={true} allowSuspended={true}>
+          <RestoreAccess />
+        </ProtectedRoute>
+      </Route>
       
       {/* Client portal routes (separate auth system) */}
       <Route path="/client-portal/login" component={PortalLogin} />

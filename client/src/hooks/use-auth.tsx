@@ -23,6 +23,7 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  isSuspended: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (data: SignupData) => Promise<void>;
   logout: () => Promise<void>;
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           user: null,
           isLoading: false,
           isAuthenticated: false,
+          isSuspended: false,
           login: async () => { throw new Error('Tenant auth not available on super admin routes'); },
           signup: async () => { throw new Error('Tenant auth not available on super admin routes'); },
           logout: async () => { throw new Error('Tenant auth not available on super admin routes'); },
@@ -97,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const isAuthenticated = !!user;
+  const isSuspended = user?.status === 'suspended';
 
   // Login mutation
   const loginMutation = useMutation({
@@ -104,11 +107,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await apiRequest('POST', '/api/auth/login', { email, password });
       return response;
     },
-    onSuccess: async () => {
+    onSuccess: async (response) => {
       // Wait for the user query to refetch before redirecting
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/me'] });
-      await refetch();
-      setLocation('/');
+      const result = await refetch();
+      
+      // If user is suspended, redirect to restore access page
+      if (result.data?.status === 'suspended') {
+        setLocation('/restore-access');
+      } else {
+        setLocation('/');
+      }
     },
   });
 
@@ -187,6 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: user || null,
         isLoading,
         isAuthenticated,
+        isSuspended,
         login,
         signup,
         logout,
