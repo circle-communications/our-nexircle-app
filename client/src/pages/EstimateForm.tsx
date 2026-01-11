@@ -39,8 +39,22 @@ export default function EstimateForm() {
   const estimateId = params.id;
   const isEditMode = !!estimateId;
   
+  const templateId = new URLSearchParams(window.location.search).get("templateId");
+  
   const { data: clients = [] } = useQuery<Client[]>({
     queryKey: ["/api/clients"],
+  });
+  
+  const { data: template } = useQuery<any>({
+    queryKey: ["/api/estimate-templates", templateId],
+    queryFn: async () => {
+      const response = await fetch(`/api/estimate-templates/${templateId}`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch template");
+      return response.json();
+    },
+    enabled: !!templateId && !isEditMode,
   });
 
   const { data: items = [] } = useQuery<Item[]>({
@@ -122,6 +136,41 @@ export default function EstimateForm() {
       })));
     }
   }, [defaultTaxConfig, isEditMode, selectedTaxConfigId]);
+
+  // Load template data when creating from template
+  useEffect(() => {
+    if (template && !isEditMode) {
+      const validUntilDate = new Date();
+      validUntilDate.setDate(validUntilDate.getDate() + (template.validityDays || 30));
+      
+      setFormData(prev => ({
+        ...prev,
+        validUntil: validUntilDate.toISOString().split("T")[0],
+        notes: template.notes || prev.notes,
+        terms: template.terms || prev.terms,
+      }));
+      
+      if (template.lineItems && template.lineItems.length > 0) {
+        const templateRate = parseFloat(template.taxRate) || 0;
+        setLineItems(template.lineItems.map((item: any, index: number) => ({
+          id: String(Date.now() + index),
+          itemId: "",
+          itemName: item.description || "",
+          description: item.description || "",
+          quantity: parseFloat(item.quantity) || 1,
+          rate: parseFloat(item.rate) || 0,
+          discount: 0,
+          taxRate: templateRate,
+          amount: parseFloat(item.amount) || 0,
+        })));
+      }
+      
+      toast({
+        title: "Template loaded",
+        description: `Using template: ${template.name}`,
+      });
+    }
+  }, [template, isEditMode, toast]);
 
   // Get the current selected tax configuration
   const selectedTaxConfig = taxConfigurations.find(tc => tc.id === selectedTaxConfigId);

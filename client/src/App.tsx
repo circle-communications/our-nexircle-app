@@ -33,6 +33,8 @@ import InvoiceDetail from "@/pages/InvoiceDetail";
 import Estimates from "@/pages/Estimates";
 import EstimateForm from "@/pages/EstimateForm";
 import EstimateDetail from "@/pages/EstimateDetail";
+import EstimateTemplates from "@/pages/EstimateTemplates";
+import EstimateTemplateForm from "@/pages/EstimateTemplateForm";
 import Payments from "@/pages/Payments";
 import PaymentForm from "@/pages/PaymentForm";
 import PaymentDetail from "@/pages/PaymentDetail";
@@ -420,6 +422,30 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <Estimates />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/estimates/templates">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <EstimateTemplates />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/estimates/templates/new">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <EstimateTemplateForm />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/estimates/templates/:id/edit">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <EstimateTemplateForm />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
