@@ -6531,6 +6531,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           country: "USA",
           taxId: "",
           logoUrl: null,
+          currency: "USD",
         });
       }
       res.json(settings);
