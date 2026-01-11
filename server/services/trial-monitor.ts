@@ -109,10 +109,23 @@ export class TrialMonitorService {
   }
 
   /**
-   * Send trial expiring reminder email
+   * Send trial expiring reminder email AND in-app notification
    */
   private async sendTrialExpiringEmail(tenant: any, daysRemaining: number) {
     try {
+      // Create in-app notification
+      await storage.createTenantNotification({
+        tenantId: tenant.id,
+        title: "Trial Ending Soon",
+        message: `Your trial expires in ${daysRemaining} day${daysRemaining > 1 ? 's' : ''}. Upgrade now to keep using all features.`,
+        type: "warning",
+        actionUrl: "/settings/billing",
+        actionLabel: "Upgrade Now",
+        isRead: false
+      });
+      console.log(`✓ Created trial expiring in-app notification for ${tenant.name}`);
+
+      // Send email
       const emailIntegration = await getActiveEmailIntegration(storage);
       
       if (!emailIntegration) {
@@ -142,15 +155,28 @@ export class TrialMonitorService {
       }
       
     } catch (error) {
-      console.error(`Failed to send trial expiring email to ${tenant.email}:`, error);
+      console.error(`Failed to send trial expiring notification to ${tenant.email}:`, error);
     }
   }
 
   /**
-   * Send trial expired notification email
+   * Send trial expired notification email AND in-app notification
    */
   private async sendTrialExpiredEmail(tenant: any) {
     try {
+      // Create in-app notification
+      await storage.createTenantNotification({
+        tenantId: tenant.id,
+        title: "Trial Expired",
+        message: "Your trial period has ended. Subscribe now to continue using Nexircle.",
+        type: "critical",
+        actionUrl: "/settings/billing",
+        actionLabel: "Subscribe Now",
+        isRead: false
+      });
+      console.log(`✓ Created trial expired in-app notification for ${tenant.name}`);
+
+      // Send email
       const emailIntegration = await getActiveEmailIntegration(storage);
       
       if (!emailIntegration) {
@@ -179,7 +205,7 @@ export class TrialMonitorService {
       }
       
     } catch (error) {
-      console.error(`Failed to send trial expired email to ${tenant.email}:`, error);
+      console.error(`Failed to send trial expired notification to ${tenant.email}:`, error);
     }
   }
 

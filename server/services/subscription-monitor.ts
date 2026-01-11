@@ -90,6 +90,19 @@ export class SubscriptionMonitorService {
 
   private async sendSubscriptionExpiringEmail(tenant: any, daysRemaining: number) {
     try {
+      // Create in-app notification
+      await storage.createTenantNotification({
+        tenantId: tenant.id,
+        title: "Subscription Expiring Soon",
+        message: `Your subscription expires in ${daysRemaining} day${daysRemaining > 1 ? 's' : ''}. Renew now to avoid service interruption.`,
+        type: "warning",
+        actionUrl: "/settings/billing",
+        actionLabel: "Renew Now",
+        isRead: false
+      });
+      console.log(`✓ Created subscription expiring in-app notification for ${tenant.name}`);
+
+      // Send email
       const emailIntegration = await getActiveEmailIntegration(storage);
       
       if (!emailIntegration) {
@@ -119,12 +132,25 @@ export class SubscriptionMonitorService {
       }
       
     } catch (error) {
-      console.error(`Failed to send subscription expiring email to ${tenant.email}:`, error);
+      console.error(`Failed to send subscription expiring notification to ${tenant.email}:`, error);
     }
   }
 
   private async sendSubscriptionExpiredEmail(tenant: any) {
     try {
+      // Create in-app notification
+      await storage.createTenantNotification({
+        tenantId: tenant.id,
+        title: "Subscription Expired",
+        message: "Your subscription has expired. Renew now to restore access to your account.",
+        type: "critical",
+        actionUrl: "/settings/billing",
+        actionLabel: "Renew Subscription",
+        isRead: false
+      });
+      console.log(`✓ Created subscription expired in-app notification for ${tenant.name}`);
+
+      // Send email
       const emailIntegration = await getActiveEmailIntegration(storage);
       
       if (!emailIntegration) {
@@ -153,7 +179,7 @@ export class SubscriptionMonitorService {
       }
       
     } catch (error) {
-      console.error(`Failed to send subscription expired email to ${tenant.email}:`, error);
+      console.error(`Failed to send subscription expired notification to ${tenant.email}:`, error);
     }
   }
 
