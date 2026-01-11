@@ -4416,6 +4416,84 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/subscription/change-plan", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const { planId, billingInterval } = req.body;
+      if (!planId) {
+        return res.status(400).json({ error: "Plan ID is required" });
+      }
+      
+      const plan = await storage.getSubscriptionPlan(planId);
+      if (!plan || !plan.isActive || !plan.isPublic) {
+        return res.status(404).json({ error: "Plan not found or not available" });
+      }
+      
+      if (plan.requiresContact) {
+        return res.status(400).json({ error: "This plan requires contacting sales" });
+      }
+      
+      const currentSubscription = await storage.getTenantSubscription(req.user.tenantId);
+      const now = new Date();
+      const periodEnd = new Date(now.getTime() + (billingInterval === "year" ? 365 : 30) * 24 * 60 * 60 * 1000);
+      const price = billingInterval === "year" && plan.yearlyPrice ? plan.yearlyPrice : plan.monthlyPrice;
+      
+      if (currentSubscription) {
+        const previousPlan = currentSubscription.planId 
+          ? await storage.getSubscriptionPlan(currentSubscription.planId) 
+          : null;
+        const previousPrice = previousPlan?.monthlyPrice ? parseFloat(previousPlan.monthlyPrice) : 0;
+        const newPrice = parseFloat(plan.monthlyPrice);
+        const changeType = newPrice > previousPrice ? "upgrade" : newPrice < previousPrice ? "downgrade" : "lateral";
+        
+        await storage.updateTenantSubscription(req.user.tenantId, {
+          planId: plan.id,
+          lockedPrice: price,
+          billingInterval: billingInterval === "year" ? "year" : "month",
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+        });
+        
+        await storage.createPlanChangeHistory({
+          tenantId: req.user.tenantId,
+          previousPlanId: currentSubscription.planId,
+          newPlanId: plan.id,
+          changeType: changeType as any,
+          initiatedBy: req.user.id,
+          effectiveDate: now,
+        });
+      } else {
+        await storage.createTenantSubscription({
+          tenantId: req.user.tenantId,
+          planId: plan.id,
+          status: "active",
+          billingInterval: billingInterval === "year" ? "year" : "month",
+          lockedPrice: price,
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+        });
+      }
+      
+      await storage.updateTenant(req.user.tenantId, { status: "active" });
+      
+      res.json({ 
+        success: true, 
+        message: "Plan changed successfully",
+        plan: {
+          id: plan.id,
+          name: plan.displayName,
+          price: price
+        }
+      });
+    } catch (error) {
+      console.error("Error changing plan:", error);
+      res.status(500).json({ error: "Failed to change plan" });
+    }
+  });
+
   app.get("/api/reports/analytics", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);

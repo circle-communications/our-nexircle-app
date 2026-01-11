@@ -710,6 +710,9 @@ export interface IStorage {
   createTenantSubscription(subscription: InsertTenantSubscription): Promise<TenantSubscription>;
   updateTenantSubscription(tenantId: string, subscription: Partial<InsertTenantSubscription>): Promise<TenantSubscription | undefined>;
   updateTenantSubscriptionStatus(tenantId: string, status: string): Promise<TenantSubscription | undefined>;
+  
+  // Plan Change History
+  createPlanChangeHistory(history: schema.InsertPlanChangeHistory): Promise<schema.PlanChangeHistory>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -7697,6 +7700,13 @@ export class DatabaseStorage implements IStorage {
       .where(eq(schema.tenantSubscriptions.tenantId, tenantId))
       .returning();
     return updated;
+  }
+
+  async createPlanChangeHistory(history: schema.InsertPlanChangeHistory): Promise<schema.PlanChangeHistory> {
+    const [created] = await db.insert(schema.planChangeHistory)
+      .values({ ...history, id: crypto.randomUUID() })
+      .returning();
+    return created;
   }
 }
 

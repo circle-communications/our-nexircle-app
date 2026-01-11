@@ -1305,8 +1305,35 @@ interface TenantSubscriptionData {
   currency?: string;
 }
 
+interface SubscriptionPlanData {
+  id: string;
+  name: string;
+  displayName: string;
+  description: string | null;
+  tier: string;
+  pricingModel: string;
+  monthlyPrice: string;
+  yearlyPrice: string | null;
+  yearlyDiscount: number | null;
+  currency: string;
+  pricePerUser: string | null;
+  includedUsers: number;
+  trialDays: number;
+  features: Record<string, boolean> | string | null;
+  limits: Record<string, number> | string | null;
+  supportLevel: string;
+  isActive: boolean;
+  isPublic: boolean;
+  requiresContact: boolean;
+  badge: string | null;
+  color: string | null;
+  sortOrder: number;
+}
+
 function BillingSettings() {
   const { toast } = useToast();
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [billingInterval, setBillingInterval] = useState<"month" | "year">("month");
   
   const { data: subscriptionStatus, isLoading: statusLoading } = useQuery<SubscriptionStatusData>({
     queryKey: ["/api/subscription/status"],
@@ -1318,6 +1345,10 @@ function BillingSettings() {
 
   const { data: subscription, isLoading: subscriptionLoading } = useQuery<TenantSubscriptionData>({
     queryKey: ["/api/subscription/current"],
+  });
+
+  const { data: plans = [], isLoading: plansLoading } = useQuery<SubscriptionPlanData[]>({
+    queryKey: ["/api/subscription-plans"],
   });
 
   const retryPaymentMutation = useMutation({
@@ -1350,6 +1381,25 @@ function BillingSettings() {
       toast({ 
         title: "Reactivation Failed", 
         description: error.message || "Unable to reactivate subscription",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const changePlanMutation = useMutation({
+    mutationFn: async (data: { planId: string; billingInterval: string }) => {
+      return await apiRequest("POST", "/api/subscription/change-plan", data);
+    },
+    onSuccess: () => {
+      toast({ description: "Plan changed successfully" });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/current"] });
+      setSelectedPlanId(null);
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Plan Change Failed", 
+        description: error.message || "Unable to change plan",
         variant: "destructive" 
       });
     },
@@ -1531,6 +1581,179 @@ function BillingSettings() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CreditCard className="w-5 h-5" />
+            Change Subscription Plan
+          </CardTitle>
+          <CardDescription>
+            Upgrade or change your subscription plan to unlock more features
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {plansLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : plans.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No subscription plans available
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="flex justify-center">
+                <div className="inline-flex items-center gap-2 p-1 bg-muted rounded-lg">
+                  <Button
+                    variant={billingInterval === "month" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setBillingInterval("month")}
+                    data-testid="button-monthly"
+                  >
+                    Monthly
+                  </Button>
+                  <Button
+                    variant={billingInterval === "year" ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => setBillingInterval("year")}
+                    data-testid="button-yearly"
+                  >
+                    Yearly
+                    {plans.some(p => p.yearlyDiscount && p.yearlyDiscount > 0) && (
+                      <Badge variant="secondary" className="ml-2">Save up to {Math.max(...plans.map(p => p.yearlyDiscount || 0))}%</Badge>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {plans.map((plan) => {
+                  const isCurrentPlan = subscription?.planId === plan.id;
+                  const price = billingInterval === "year" && plan.yearlyPrice 
+                    ? parseFloat(plan.yearlyPrice) / 12 
+                    : parseFloat(plan.monthlyPrice);
+                  const features = typeof plan.features === "string" 
+                    ? JSON.parse(plan.features || "{}") 
+                    : plan.features || {};
+                  const limits = typeof plan.limits === "string" 
+                    ? JSON.parse(plan.limits || "{}") 
+                    : plan.limits || {};
+                  
+                  return (
+                    <div 
+                      key={plan.id}
+                      className={`relative p-6 border rounded-lg ${
+                        isCurrentPlan ? "border-primary bg-primary/5" : 
+                        selectedPlanId === plan.id ? "border-primary" : ""
+                      }`}
+                      data-testid={`plan-card-${plan.id}`}
+                    >
+                      {plan.badge && (
+                        <Badge className="absolute -top-2 left-4" variant="default">
+                          {plan.badge}
+                        </Badge>
+                      )}
+                      
+                      {isCurrentPlan && (
+                        <Badge className="absolute -top-2 right-4" variant="secondary">
+                          Current Plan
+                        </Badge>
+                      )}
+                      
+                      <div className="space-y-4">
+                        <div>
+                          <h3 className="text-lg font-semibold">{plan.displayName}</h3>
+                          {plan.description && (
+                            <p className="text-sm text-muted-foreground">{plan.description}</p>
+                          )}
+                        </div>
+                        
+                        <div>
+                          <span className="text-3xl font-bold">
+                            {formatCurrency(price.toString(), plan.currency)}
+                          </span>
+                          <span className="text-muted-foreground">/month</span>
+                          {billingInterval === "year" && plan.yearlyDiscount && plan.yearlyDiscount > 0 && (
+                            <p className="text-sm text-green-600">Save {plan.yearlyDiscount}% with yearly billing</p>
+                          )}
+                        </div>
+                        
+                        <div className="space-y-2">
+                          {limits.maxUsers !== undefined && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Check className="w-4 h-4 text-green-500" />
+                              <span>{limits.maxUsers === -1 ? "Unlimited" : limits.maxUsers} Users</span>
+                            </div>
+                          )}
+                          {limits.maxInvoices !== undefined && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Check className="w-4 h-4 text-green-500" />
+                              <span>{limits.maxInvoices === -1 ? "Unlimited" : limits.maxInvoices} Invoices</span>
+                            </div>
+                          )}
+                          {limits.maxClients !== undefined && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Check className="w-4 h-4 text-green-500" />
+                              <span>{limits.maxClients === -1 ? "Unlimited" : limits.maxClients} Clients</span>
+                            </div>
+                          )}
+                          {limits.maxStorage !== undefined && (
+                            <div className="flex items-center gap-2 text-sm">
+                              <Check className="w-4 h-4 text-green-500" />
+                              <span>{limits.maxStorage === -1 ? "Unlimited" : `${limits.maxStorage} MB`} Storage</span>
+                            </div>
+                          )}
+                          
+                          {Object.entries(features).filter(([_, enabled]) => enabled).slice(0, 4).map(([key]) => (
+                            <div key={key} className="flex items-center gap-2 text-sm">
+                              <Check className="w-4 h-4 text-green-500" />
+                              <span>{key.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}</span>
+                            </div>
+                          ))}
+                        </div>
+                        
+                        <div className="pt-2">
+                          <p className="text-xs text-muted-foreground mb-2">
+                            Support: {plan.supportLevel.replace("_", " ").replace(/\b\w/g, l => l.toUpperCase())}
+                          </p>
+                          
+                          {plan.requiresContact ? (
+                            <Button 
+                              variant="outline" 
+                              className="w-full"
+                              onClick={() => window.open("mailto:sales@nexircle.com", "_blank")}
+                              data-testid={`button-contact-${plan.id}`}
+                            >
+                              Contact Sales
+                            </Button>
+                          ) : isCurrentPlan ? (
+                            <Button variant="outline" className="w-full" disabled>
+                              Current Plan
+                            </Button>
+                          ) : (
+                            <Button 
+                              className="w-full"
+                              onClick={() => changePlanMutation.mutate({ planId: plan.id, billingInterval })}
+                              disabled={changePlanMutation.isPending}
+                              data-testid={`button-select-${plan.id}`}
+                            >
+                              {changePlanMutation.isPending ? (
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              ) : null}
+                              {subscription?.planId ? "Switch to this plan" : "Select Plan"}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </CardContent>
