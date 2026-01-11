@@ -645,6 +645,9 @@ export const payments = pgTable("payments", {
   tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id).notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("USD"),
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }).default("1"),
+  amountInBaseCurrency: decimal("amount_in_base_currency", { precision: 10, scale: 2 }),
   paymentDate: timestamp("payment_date").notNull(),
   paymentMethod: paymentMethodEnum("payment_method").notNull(),
   reference: text("reference"),
@@ -687,11 +690,13 @@ export const expenses = pgTable("expenses", {
   categoryId: varchar("category_id"),
   vendor: text("vendor").notNull(),
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("USD"),
+  exchangeRate: decimal("exchange_rate", { precision: 10, scale: 6 }).default("1"),
+  amountInBaseCurrency: decimal("amount_in_base_currency", { precision: 10, scale: 2 }),
   expenseDate: timestamp("expense_date").notNull(),
   description: text("description").notNull(),
   billNumber: text("bill_number"),
   attachment: text("attachment"),
-  // New fields for expense type and approval workflow
   expenseType: expenseTypeEnum("expense_type").default("regular").notNull(),
   approvalStatus: expenseApprovalStatusEnum("approval_status").default("draft").notNull(),
   submittedBy: varchar("submitted_by"),
@@ -3619,3 +3624,28 @@ export const insertImpersonationSessionSchema = createInsertSchema(impersonation
 
 export type InsertImpersonationSession = z.infer<typeof insertImpersonationSessionSchema>;
 export type ImpersonationSession = typeof impersonationSessions.$inferSelect;
+
+// Exchange Rates Table for multi-currency support
+export const exchangeRates = pgTable("exchange_rates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  baseCurrency: varchar("base_currency", { length: 3 }).notNull(),
+  targetCurrency: varchar("target_currency", { length: 3 }).notNull(),
+  rate: decimal("rate", { precision: 15, scale: 6 }).notNull(),
+  effectiveDate: timestamp("effective_date").defaultNow().notNull(),
+  source: text("source").default("manual"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("exchange_rates_tenant_id_idx").on(table.tenantId),
+  currencyPairIdx: index("exchange_rates_currency_pair_idx").on(table.baseCurrency, table.targetCurrency),
+  effectiveDateIdx: index("exchange_rates_effective_date_idx").on(table.effectiveDate),
+}));
+
+export const insertExchangeRateSchema = createInsertSchema(exchangeRates).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+});
+
+export type InsertExchangeRate = z.infer<typeof insertExchangeRateSchema>;
+export type ExchangeRate = typeof exchangeRates.$inferSelect;

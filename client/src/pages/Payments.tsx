@@ -9,7 +9,7 @@ import RowActionsDropdown, { createEditAction, createDeleteAction } from "@/comp
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { paymentStatsMapper } from "@/lib/statsMappers";
-import { getCurrencySymbol } from "@/lib/currency";
+import { useCurrency } from "@/hooks/use-currency";
 import { CreditCard, DollarSign, Eye, Edit, Trash2 } from "lucide-react";
 
 interface PaymentRow {
@@ -70,11 +70,7 @@ export default function Payments() {
     },
   });
 
-  const { data: companySettings } = useQuery({
-    queryKey: ["/api/company-settings"],
-  });
-
-  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
+  const { currencySymbol } = useCurrency();
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {

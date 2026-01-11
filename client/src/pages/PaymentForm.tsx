@@ -16,7 +16,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { getCurrencySymbol } from "@/lib/currency";
+import { useCurrency } from "@/hooks/use-currency";
 import type { InsertPayment, Invoice } from "@shared/schema";
 
 export default function PaymentForm() {
@@ -26,24 +26,31 @@ export default function PaymentForm() {
   const paymentId = params.id;
   const isEditMode = !!paymentId;
 
-  const [formData, setFormData] = useState<InsertPayment>({
+  const { baseCurrency, currencySymbol, currencyOptions, getSymbol, isLoading: isCurrencyLoading } = useCurrency();
+
+  const [formData, setFormData] = useState<any>({
     invoiceId: "",
     amount: "0.00",
+    currency: "",
+    exchangeRate: "1",
     paymentDate: new Date(),
     paymentMethod: "bank_transfer",
     reference: "",
     notes: "",
   });
 
+  const [initialized, setInitialized] = useState(false);
+
+  useEffect(() => {
+    if (!isCurrencyLoading && baseCurrency && !initialized && !isEditMode) {
+      setFormData((prev: any) => ({ ...prev, currency: baseCurrency }));
+      setInitialized(true);
+    }
+  }, [baseCurrency, initialized, isEditMode, isCurrencyLoading]);
+
   const { data: invoices = [] } = useQuery<Invoice[]>({
     queryKey: ["/api/invoices"],
   });
-
-  const { data: companySettings } = useQuery({
-    queryKey: ["/api/company-settings"],
-  });
-
-  const currencySymbol = getCurrencySymbol((companySettings as any)?.currency || "USD");
 
   const { data: existingPayment } = useQuery<any>({
     queryKey: ["/api/payments", paymentId],
@@ -55,13 +62,16 @@ export default function PaymentForm() {
       setFormData({
         invoiceId: existingPayment.invoiceId,
         amount: existingPayment.amount,
+        currency: existingPayment.currency || baseCurrency,
+        exchangeRate: existingPayment.exchangeRate || "1",
         paymentDate: new Date(existingPayment.paymentDate),
         paymentMethod: existingPayment.paymentMethod,
         reference: existingPayment.reference || "",
         notes: existingPayment.notes || "",
       });
+      setInitialized(true);
     }
-  }, [existingPayment, isEditMode]);
+  }, [existingPayment, isEditMode, baseCurrency]);
 
   const unpaidInvoices = invoices.filter(inv => 
     inv.status !== 'paid' && inv.status !== 'cancelled'
@@ -168,7 +178,41 @@ export default function PaymentForm() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="currency">Currency</Label>
+                    <Select
+                      value={formData.currency || baseCurrency}
+                      onValueChange={(value) => setFormData({ ...formData, currency: value })}
+                    >
+                      <SelectTrigger data-testid="select-currency">
+                        <SelectValue placeholder="Select currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {currencyOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {formData.currency && formData.currency !== baseCurrency && (
+                    <div className="space-y-2">
+                      <Label htmlFor="exchangeRate">Exchange Rate (to {baseCurrency})</Label>
+                      <Input
+                        id="exchangeRate"
+                        name="exchangeRate"
+                        type="number"
+                        value={formData.exchangeRate}
+                        onChange={handleChange}
+                        placeholder="1.00"
+                        step="0.000001"
+                        min="0"
+                        data-testid="input-exchange-rate"
+                      />
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label htmlFor="paymentDate">Payment Date *</Label>
                     <Input

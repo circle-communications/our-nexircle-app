@@ -16,6 +16,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useCurrency } from "@/hooks/use-currency";
 import type { InsertExpense } from "@shared/schema";
 
 export default function ExpenseForm() {
@@ -25,15 +26,28 @@ export default function ExpenseForm() {
   const expenseId = params.id;
   const isEditMode = !!expenseId;
 
-  const [formData, setFormData] = useState<InsertExpense>({
+  const { baseCurrency, currencyOptions, isLoading: isCurrencyLoading } = useCurrency();
+
+  const [formData, setFormData] = useState<any>({
     category: "",
     vendor: "",
     amount: "0.00",
+    currency: "",
+    exchangeRate: "1",
     expenseDate: new Date(),
     description: "",
     billNumber: "",
     attachment: "",
   });
+
+  const [initialized, setInitialized] = useState(false);
+
+  useEffect(() => {
+    if (!isCurrencyLoading && baseCurrency && !initialized && !isEditMode) {
+      setFormData((prev: any) => ({ ...prev, currency: baseCurrency }));
+      setInitialized(true);
+    }
+  }, [baseCurrency, initialized, isEditMode, isCurrencyLoading]);
 
   const { data: existingExpense } = useQuery<any>({
     queryKey: ["/api/expenses", expenseId],
@@ -46,13 +60,16 @@ export default function ExpenseForm() {
         category: existingExpense.category,
         vendor: existingExpense.vendor,
         amount: existingExpense.amount,
+        currency: existingExpense.currency || baseCurrency,
+        exchangeRate: existingExpense.exchangeRate || "1",
         expenseDate: new Date(existingExpense.expenseDate),
         description: existingExpense.description || "",
         billNumber: existingExpense.billNumber || "",
         attachment: existingExpense.attachment || "",
       });
+      setInitialized(true);
     }
-  }, [existingExpense, isEditMode]);
+  }, [existingExpense, isEditMode, baseCurrency]);
 
   const saveExpenseMutation = useMutation({
     mutationFn: async (data: InsertExpense) => {
@@ -165,6 +182,43 @@ export default function ExpenseForm() {
                   data-testid="input-amount"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="currency">Currency</Label>
+                <Select
+                  value={formData.currency || baseCurrency}
+                  onValueChange={(value) => setFormData({ ...formData, currency: value })}
+                >
+                  <SelectTrigger data-testid="select-currency">
+                    <SelectValue placeholder="Select currency" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {currencyOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {formData.currency && formData.currency !== baseCurrency && (
+                <div className="space-y-2">
+                  <Label htmlFor="exchangeRate">Exchange Rate (to {baseCurrency})</Label>
+                  <Input
+                    id="exchangeRate"
+                    name="exchangeRate"
+                    type="number"
+                    value={formData.exchangeRate}
+                    onChange={handleChange}
+                    placeholder="1.00"
+                    step="0.000001"
+                    min="0"
+                    data-testid="input-exchange-rate"
+                  />
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="expenseDate">Date *</Label>
                 <Input
