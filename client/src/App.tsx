@@ -41,6 +41,9 @@ import PaymentDetail from "@/pages/PaymentDetail";
 import Expenses from "@/pages/Expenses";
 import ExpenseForm from "@/pages/ExpenseForm";
 import ExpenseDetail from "@/pages/ExpenseDetail";
+import ExpenseCategories from "@/pages/ExpenseCategories";
+import MileageTracker from "@/pages/MileageTracker";
+import ExpenseApprovals from "@/pages/ExpenseApprovals";
 import RecurringExpenses from "@/pages/RecurringExpenses";
 import RecurringExpenseForm from "@/pages/RecurringExpenseForm";
 import RecurringExpenseDetail from "@/pages/RecurringExpenseDetail";
@@ -534,6 +537,30 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <ExpenseDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/expense-categories">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ExpenseCategories />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/mileage-tracker">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <MileageTracker />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/expense-approvals">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ExpenseApprovals />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

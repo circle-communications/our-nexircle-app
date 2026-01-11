@@ -24,6 +24,9 @@ import {
   Wallet,
   FolderOpen,
   Shield,
+  Tag,
+  Car,
+  CheckCircle,
 } from "lucide-react";
 import nexircleDarkLogo from "@assets/nexircle_logo-01_(2)_1768051659385.jpg";
 import nexircleLightLogo from "@assets/nexircle_logo-01_(1)_1768051659386.png";
@@ -210,7 +213,7 @@ export default function AppSidebar() {
                     <SidebarMenuButton 
                       className="w-full" 
                       data-testid="button-toggle-payments"
-                      isActive={isGroupActive(['/payments', '/expenses', '/recurring-expenses'])}
+                      isActive={isGroupActive(['/payments', '/expenses', '/recurring-expenses', '/expense-categories', '/mileage-tracker', '/expense-approvals'])}
                     >
                       <Wallet className="w-5 h-5" />
                       <span>Payments & Expenses</span>
@@ -240,6 +243,30 @@ export default function AppSidebar() {
                           <Link href="/recurring-expenses" data-testid="link-recurring-expenses">
                             <Repeat className="w-4 h-4" />
                             <span>Recurring Expenses</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/expense-categories')}>
+                          <Link href="/expense-categories" data-testid="link-expense-categories">
+                            <Tag className="w-4 h-4" />
+                            <span>Categories</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/mileage-tracker')}>
+                          <Link href="/mileage-tracker" data-testid="link-mileage-tracker">
+                            <Car className="w-4 h-4" />
+                            <span>Mileage Tracker</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={isActiveRoute('/expense-approvals')}>
+                          <Link href="/expense-approvals" data-testid="link-expense-approvals">
+                            <CheckCircle className="w-4 h-4" />
+                            <span>Approvals</span>
                           </Link>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
