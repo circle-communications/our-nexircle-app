@@ -6872,6 +6872,181 @@ export class DatabaseStorage implements IStorage {
     
     return detectedAnomalies;
   }
+
+  // =====================================================
+  // SCHEDULED REPORTS METHODS
+  // =====================================================
+  
+  async getScheduledReports(ctx: TenantContext) {
+    const tenantId = ctx.tenantId;
+    return await db.select().from(schema.scheduledReports)
+      .where(eq(schema.scheduledReports.tenantId, tenantId))
+      .orderBy(desc(schema.scheduledReports.createdAt));
+  }
+
+  async getScheduledReport(ctx: TenantContext, id: string) {
+    const tenantId = ctx.tenantId;
+    const [report] = await db.select().from(schema.scheduledReports)
+      .where(and(
+        eq(schema.scheduledReports.id, id),
+        eq(schema.scheduledReports.tenantId, tenantId)
+      ));
+    return report;
+  }
+
+  async createScheduledReport(ctx: TenantContext, data: any) {
+    const tenantId = ctx.tenantId;
+    const [report] = await db.insert(schema.scheduledReports).values({
+      ...data,
+      tenantId,
+      id: crypto.randomUUID(),
+    }).returning();
+    return report;
+  }
+
+  async updateScheduledReport(ctx: TenantContext, id: string, data: any) {
+    const tenantId = ctx.tenantId;
+    const [report] = await db.update(schema.scheduledReports)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(
+        eq(schema.scheduledReports.id, id),
+        eq(schema.scheduledReports.tenantId, tenantId)
+      ))
+      .returning();
+    return report;
+  }
+
+  async deleteScheduledReport(ctx: TenantContext, id: string) {
+    const tenantId = ctx.tenantId;
+    await db.delete(schema.scheduledReports)
+      .where(and(
+        eq(schema.scheduledReports.id, id),
+        eq(schema.scheduledReports.tenantId, tenantId)
+      ));
+  }
+
+  // =====================================================
+  // CUSTOM REPORTS METHODS
+  // =====================================================
+  
+  async getCustomReports(ctx: TenantContext) {
+    const tenantId = ctx.tenantId;
+    return await db.select().from(schema.customReports)
+      .where(eq(schema.customReports.tenantId, tenantId))
+      .orderBy(desc(schema.customReports.createdAt));
+  }
+
+  async createCustomReport(ctx: TenantContext, data: any) {
+    const tenantId = ctx.tenantId;
+    const [report] = await db.insert(schema.customReports).values({
+      ...data,
+      tenantId,
+      id: crypto.randomUUID(),
+    }).returning();
+    return report;
+  }
+
+  async deleteCustomReport(ctx: TenantContext, id: string) {
+    const tenantId = ctx.tenantId;
+    await db.delete(schema.customReports)
+      .where(and(
+        eq(schema.customReports.id, id),
+        eq(schema.customReports.tenantId, tenantId)
+      ));
+  }
+
+  // =====================================================
+  // PORTAL BRANDING METHODS
+  // =====================================================
+  
+  async getPortalBranding(ctx: TenantContext) {
+    const tenantId = ctx.tenantId;
+    const [branding] = await db.select().from(schema.portalBranding)
+      .where(eq(schema.portalBranding.tenantId, tenantId));
+    return branding;
+  }
+
+  async savePortalBranding(ctx: TenantContext, data: any) {
+    const tenantId = ctx.tenantId;
+    const existing = await this.getPortalBranding(ctx);
+    
+    if (existing) {
+      const [branding] = await db.update(schema.portalBranding)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(schema.portalBranding.tenantId, tenantId))
+        .returning();
+      return branding;
+    } else {
+      const [branding] = await db.insert(schema.portalBranding).values({
+        ...data,
+        tenantId,
+        id: crypto.randomUUID(),
+      }).returning();
+      return branding;
+    }
+  }
+
+  // =====================================================
+  // AUTOPAY ENROLLMENT METHODS
+  // =====================================================
+  
+  async getAutopayEnrollment(clientId: string) {
+    const [enrollment] = await db.select().from(schema.autopayEnrollments)
+      .where(eq(schema.autopayEnrollments.clientId, clientId));
+    return enrollment;
+  }
+
+  async updateAutopayEnrollment(clientId: string, data: any) {
+    const [enrollment] = await db.update(schema.autopayEnrollments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(schema.autopayEnrollments.clientId, clientId))
+      .returning();
+    return enrollment;
+  }
+
+  async cancelAutopayEnrollment(clientId: string) {
+    await db.update(schema.autopayEnrollments)
+      .set({ status: "cancelled", updatedAt: new Date() })
+      .where(eq(schema.autopayEnrollments.clientId, clientId));
+  }
+
+  // =====================================================
+  // PORTAL SUPPORT TICKETS METHODS
+  // =====================================================
+  
+  async getPortalSupportTickets(clientId: string) {
+    return await db.select().from(schema.supportTickets)
+      .where(eq(schema.supportTickets.clientId, clientId))
+      .orderBy(desc(schema.supportTickets.createdAt));
+  }
+
+  async createPortalSupportTicket(clientId: string, data: any) {
+    const ticketNumber = `TKT-${Date.now().toString(36).toUpperCase()}`;
+    const [ticket] = await db.insert(schema.supportTickets).values({
+      ...data,
+      clientId,
+      ticketNumber,
+      status: "open",
+      priority: data.priority || "medium",
+      id: crypto.randomUUID(),
+    }).returning();
+    return ticket;
+  }
+
+  async getTicketMessages(ticketId: string) {
+    return await db.select().from(schema.supportTicketMessages)
+      .where(eq(schema.supportTicketMessages.ticketId, ticketId))
+      .orderBy(schema.supportTicketMessages.createdAt);
+  }
+
+  async createTicketMessage(ticketId: string, data: any) {
+    const [message] = await db.insert(schema.supportTicketMessages).values({
+      ...data,
+      ticketId,
+      id: crypto.randomUUID(),
+    }).returning();
+    return message;
+  }
 }
 
 export const storage = new DatabaseStorage();

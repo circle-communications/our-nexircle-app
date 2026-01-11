@@ -3271,3 +3271,140 @@ export const insertSupportTicketMessageSchema = createInsertSchema(supportTicket
 
 export type InsertSupportTicketMessage = z.infer<typeof insertSupportTicketMessageSchema>;
 export type SupportTicketMessage = typeof supportTicketMessages.$inferSelect;
+
+// Custom Reports
+export const reportFrequencyEnum = pgEnum("report_frequency", ["daily", "weekly", "monthly", "quarterly"]);
+export const reportStatusEnum = pgEnum("report_status", ["draft", "active", "paused"]);
+
+export const customReports = pgTable("custom_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  reportType: text("report_type").notNull(), // 'invoices', 'payments', 'expenses', 'clients', 'custom'
+  fields: text("fields").notNull(), // JSON array of selected fields
+  filters: text("filters"), // JSON object of filter conditions
+  groupBy: text("group_by"), // JSON array of grouping fields
+  sortBy: text("sort_by"), // JSON object with field and direction
+  chartType: text("chart_type"), // 'bar', 'line', 'pie', 'table'
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  isShared: boolean("is_shared").default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("custom_reports_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertCustomReportSchema = createInsertSchema(customReports).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCustomReport = z.infer<typeof insertCustomReportSchema>;
+export type CustomReport = typeof customReports.$inferSelect;
+
+// Scheduled Reports
+export const scheduledReports = pgTable("scheduled_reports", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  reportId: varchar("report_id").references(() => customReports.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  reportType: text("report_type").notNull(), // 'pl_statement', 'tax_summary', 'cash_flow', 'custom'
+  frequency: reportFrequencyEnum("frequency").default("monthly").notNull(),
+  dayOfWeek: integer("day_of_week"), // 0-6 for weekly
+  dayOfMonth: integer("day_of_month"), // 1-31 for monthly
+  hour: integer("hour").default(9), // Hour of day to send (0-23)
+  recipients: text("recipients").notNull(), // JSON array of email addresses
+  status: reportStatusEnum("status").default("active").notNull(),
+  format: text("format").default("pdf"), // 'pdf', 'csv', 'excel'
+  lastSentAt: timestamp("last_sent_at"),
+  nextRunAt: timestamp("next_run_at"),
+  createdBy: varchar("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("scheduled_reports_tenant_id_idx").on(table.tenantId),
+  nextRunIdx: index("scheduled_reports_next_run_idx").on(table.nextRunAt),
+}));
+
+export const insertScheduledReportSchema = createInsertSchema(scheduledReports).omit({
+  id: true,
+  tenantId: true,
+  lastSentAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertScheduledReport = z.infer<typeof insertScheduledReportSchema>;
+export type ScheduledReport = typeof scheduledReports.$inferSelect;
+
+// Portal Branding
+export const portalBranding = pgTable("portal_branding", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull().unique(),
+  primaryColor: text("primary_color").default("#3b82f6"),
+  secondaryColor: text("secondary_color").default("#64748b"),
+  accentColor: text("accent_color").default("#8b5cf6"),
+  logoUrl: text("logo_url"),
+  faviconUrl: text("favicon_url"),
+  customDomain: text("custom_domain"),
+  welcomeMessage: text("welcome_message"),
+  footerText: text("footer_text"),
+  supportEmail: text("support_email"),
+  supportPhone: text("support_phone"),
+  socialLinks: text("social_links"), // JSON object with social media links
+  customCss: text("custom_css"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("portal_branding_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertPortalBrandingSchema = createInsertSchema(portalBranding).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPortalBranding = z.infer<typeof insertPortalBrandingSchema>;
+export type PortalBranding = typeof portalBranding.$inferSelect;
+
+// Autopay Enrollments
+export const autopayStatusEnum = pgEnum("autopay_status", ["active", "paused", "cancelled"]);
+
+export const autopayEnrollments = pgTable("autopay_enrollments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "cascade" }).notNull(),
+  paymentMethod: text("payment_method").notNull(), // 'stripe', 'paypal', etc.
+  paymentMethodId: text("payment_method_id"), // Stripe payment method ID
+  lastFourDigits: text("last_four_digits"),
+  cardBrand: text("card_brand"),
+  maxAmount: decimal("max_amount", { precision: 10, scale: 2 }), // Optional max per transaction
+  status: autopayStatusEnum("status").default("active").notNull(),
+  enrolledAt: timestamp("enrolled_at").defaultNow().notNull(),
+  lastChargeAt: timestamp("last_charge_at"),
+  lastChargeAmount: decimal("last_charge_amount", { precision: 10, scale: 2 }),
+  failedAttempts: integer("failed_attempts").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantClientIdx: index("autopay_enrollments_tenant_client_idx").on(table.tenantId, table.clientId),
+  statusIdx: index("autopay_enrollments_status_idx").on(table.status),
+}));
+
+export const insertAutopayEnrollmentSchema = createInsertSchema(autopayEnrollments).omit({
+  id: true,
+  tenantId: true,
+  enrolledAt: true,
+  lastChargeAt: true,
+  failedAttempts: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertAutopayEnrollment = z.infer<typeof insertAutopayEnrollmentSchema>;
+export type AutopayEnrollment = typeof autopayEnrollments.$inferSelect;

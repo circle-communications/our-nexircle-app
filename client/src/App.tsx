@@ -61,6 +61,12 @@ import CreditBalanceDashboard from "@/pages/CreditBalanceDashboard";
 import PublicTracking from "@/pages/PublicTracking";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
+import ProfitLossStatement from "@/pages/ProfitLossStatement";
+import TaxSummaryReport from "@/pages/TaxSummaryReport";
+import CashFlowForecast from "@/pages/CashFlowForecast";
+import CustomReportBuilder from "@/pages/CustomReportBuilder";
+import ScheduledReports from "@/pages/ScheduledReports";
+import PortalBrandingSettings from "@/pages/PortalBrandingSettings";
 import Settings from "@/pages/Settings";
 import AuditTrail from "@/pages/AuditTrail";
 import ClientLedger from "@/pages/ClientLedger";
@@ -83,6 +89,10 @@ import PortalEstimateDetail from "@/pages/portal/PortalEstimateDetail";
 import PortalPayments from "@/pages/portal/PortalPayments";
 import PortalProfile from "@/pages/portal/PortalProfile";
 import PortalSupport from "@/pages/portal/PortalSupport";
+import PortalDocuments from "@/pages/portal/PortalDocuments";
+import PortalSupportTickets from "@/pages/portal/PortalSupportTickets";
+import PortalPaymentExport from "@/pages/portal/PortalPaymentExport";
+import PortalAutopay from "@/pages/portal/PortalAutopay";
 
 import SuperAdminLogin from "@/pages/superadmin/SuperAdminLogin";
 import SuperAdminDashboard from "@/pages/superadmin/SuperAdminDashboard";
@@ -192,6 +202,10 @@ function Router() {
       <Route path="/client-portal/payments" component={PortalPayments} />
       <Route path="/client-portal/profile" component={PortalProfile} />
       <Route path="/client-portal/support" component={PortalSupport} />
+      <Route path="/client-portal/documents" component={PortalDocuments} />
+      <Route path="/client-portal/tickets" component={PortalSupportTickets} />
+      <Route path="/client-portal/payment-export" component={PortalPaymentExport} />
+      <Route path="/client-portal/autopay" component={PortalAutopay} />
       
       {/* Super Admin routes (standalone auth system) */}
       <Route path="/superadmin/login" component={SuperAdminLogin} />
@@ -763,6 +777,54 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <Reports />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reports/profit-loss">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ProfitLossStatement />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reports/tax-summary">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <TaxSummaryReport />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reports/cash-flow">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CashFlowForecast />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reports/custom">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CustomReportBuilder />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/reports/scheduled">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <ScheduledReports />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/settings/portal-branding">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <PortalBrandingSettings />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

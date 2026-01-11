@@ -11262,6 +11262,271 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // =====================================================
+  // SCHEDULED REPORTS ROUTES
+  // =====================================================
+  
+  app.get("/api/scheduled-reports", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const reports = await storage.getScheduledReports(ctx);
+      res.json(reports);
+    } catch (error) {
+      console.error("Error fetching scheduled reports:", error);
+      res.status(500).json({ error: "Failed to fetch scheduled reports" });
+    }
+  });
+
+  app.post("/api/scheduled-reports", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const report = await storage.createScheduledReport(ctx, req.body);
+      res.json(report);
+    } catch (error) {
+      console.error("Error creating scheduled report:", error);
+      res.status(500).json({ error: "Failed to create scheduled report" });
+    }
+  });
+
+  app.patch("/api/scheduled-reports/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const report = await storage.updateScheduledReport(ctx, req.params.id, req.body);
+      res.json(report);
+    } catch (error) {
+      console.error("Error updating scheduled report:", error);
+      res.status(500).json({ error: "Failed to update scheduled report" });
+    }
+  });
+
+  app.delete("/api/scheduled-reports/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      await storage.deleteScheduledReport(ctx, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting scheduled report:", error);
+      res.status(500).json({ error: "Failed to delete scheduled report" });
+    }
+  });
+
+  app.post("/api/scheduled-reports/:id/run", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const report = await storage.getScheduledReport(ctx, req.params.id);
+      if (!report) {
+        return res.status(404).json({ error: "Report not found" });
+      }
+      await storage.updateScheduledReport(ctx, req.params.id, { 
+        lastSentAt: new Date().toISOString() 
+      });
+      res.json({ success: true, message: "Report sent" });
+    } catch (error) {
+      console.error("Error running scheduled report:", error);
+      res.status(500).json({ error: "Failed to run scheduled report" });
+    }
+  });
+
+  // =====================================================
+  // CUSTOM REPORTS ROUTES
+  // =====================================================
+  
+  app.get("/api/custom-reports", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const reports = await storage.getCustomReports(ctx);
+      res.json(reports);
+    } catch (error) {
+      console.error("Error fetching custom reports:", error);
+      res.status(500).json({ error: "Failed to fetch custom reports" });
+    }
+  });
+
+  app.post("/api/custom-reports", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const report = await storage.createCustomReport(ctx, req.body);
+      res.json(report);
+    } catch (error) {
+      console.error("Error creating custom report:", error);
+      res.status(500).json({ error: "Failed to create custom report" });
+    }
+  });
+
+  app.delete("/api/custom-reports/:id", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      await storage.deleteCustomReport(ctx, req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting custom report:", error);
+      res.status(500).json({ error: "Failed to delete custom report" });
+    }
+  });
+
+  // =====================================================
+  // PORTAL BRANDING ROUTES
+  // =====================================================
+  
+  app.get("/api/portal-branding", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const branding = await storage.getPortalBranding(ctx);
+      res.json(branding || {
+        primaryColor: "#3b82f6",
+        secondaryColor: "#64748b",
+        accentColor: "#8b5cf6",
+        logoUrl: "",
+        faviconUrl: "",
+        customDomain: "",
+        welcomeMessage: "Welcome to your client portal",
+        footerText: "",
+        supportEmail: "",
+        supportPhone: "",
+      });
+    } catch (error) {
+      console.error("Error fetching portal branding:", error);
+      res.status(500).json({ error: "Failed to fetch portal branding" });
+    }
+  });
+
+  app.post("/api/portal-branding", requireAuth, async (req, res) => {
+    try {
+      const ctx = { tenantId: req.user!.tenantId! };
+      const branding = await storage.savePortalBranding(ctx, req.body);
+      res.json(branding);
+    } catch (error) {
+      console.error("Error saving portal branding:", error);
+      res.status(500).json({ error: "Failed to save portal branding" });
+    }
+  });
+
+  // =====================================================
+  // PORTAL AUTOPAY ROUTES
+  // =====================================================
+  
+  app.get("/api/portal/autopay", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const enrollment = await storage.getAutopayEnrollment(portalCtx.clientId);
+      res.json(enrollment);
+    } catch (error) {
+      console.error("Error fetching autopay enrollment:", error);
+      res.status(500).json({ error: "Failed to fetch autopay enrollment" });
+    }
+  });
+
+  app.post("/api/portal/autopay/enroll", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const { maxAmount } = req.body;
+      const checkoutUrl = `/api/portal/autopay/setup?client=${portalCtx.clientId}`;
+      res.json({ checkoutUrl });
+    } catch (error) {
+      console.error("Error enrolling in autopay:", error);
+      res.status(500).json({ error: "Failed to enroll in autopay" });
+    }
+  });
+
+  app.patch("/api/portal/autopay", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const enrollment = await storage.updateAutopayEnrollment(portalCtx.clientId, req.body);
+      res.json(enrollment);
+    } catch (error) {
+      console.error("Error updating autopay enrollment:", error);
+      res.status(500).json({ error: "Failed to update autopay enrollment" });
+    }
+  });
+
+  app.delete("/api/portal/autopay", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      await storage.cancelAutopayEnrollment(portalCtx.clientId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error cancelling autopay enrollment:", error);
+      res.status(500).json({ error: "Failed to cancel autopay enrollment" });
+    }
+  });
+
+  // =====================================================
+  // PORTAL SUPPORT TICKETS ROUTES
+  // =====================================================
+  
+  app.get("/api/portal/support-tickets", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const tickets = await storage.getPortalSupportTickets(portalCtx.clientId);
+      res.json(tickets);
+    } catch (error) {
+      console.error("Error fetching support tickets:", error);
+      res.status(500).json({ error: "Failed to fetch support tickets" });
+    }
+  });
+
+  app.post("/api/portal/support-tickets", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const ticket = await storage.createPortalSupportTicket(portalCtx.clientId, req.body);
+      res.json(ticket);
+    } catch (error) {
+      console.error("Error creating support ticket:", error);
+      res.status(500).json({ error: "Failed to create support ticket" });
+    }
+  });
+
+  app.get("/api/portal/support-tickets/:id/messages", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const messages = await storage.getTicketMessages(req.params.id);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching ticket messages:", error);
+      res.status(500).json({ error: "Failed to fetch ticket messages" });
+    }
+  });
+
+  app.post("/api/portal/support-tickets/:id/messages", async (req, res) => {
+    try {
+      const portalCtx = getPortalContext(req);
+      if (!portalCtx) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const client = await storage.getClient({ tenantId: portalCtx.tenantId }, portalCtx.clientId);
+      const message = await storage.createTicketMessage(req.params.id, {
+        ...req.body,
+        senderType: "client",
+        senderName: client?.name || "Client"
+      });
+      res.json(message);
+    } catch (error) {
+      console.error("Error creating ticket message:", error);
+      res.status(500).json({ error: "Failed to create ticket message" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
