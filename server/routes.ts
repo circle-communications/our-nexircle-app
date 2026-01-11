@@ -4093,6 +4093,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expenses: expenseStats
       });
     } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
       res.status(500).json({ error: "Failed to fetch dashboard stats" });
     }
   });
@@ -5363,6 +5364,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const deliveryNotes = await storage.getAllDeliveryNotes(ctx);
       res.json(deliveryNotes);
     } catch (error) {
+      console.error("Error fetching delivery notes:", error);
       res.status(500).json({ error: "Failed to fetch delivery notes" });
     }
   });
