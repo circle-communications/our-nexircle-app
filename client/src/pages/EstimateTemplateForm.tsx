@@ -108,8 +108,7 @@ export default function EstimateTemplateForm() {
     mutationFn: async (values: TemplateFormValues) => {
       const url = isEditing ? `/api/estimate-templates/${id}` : "/api/estimate-templates";
       const method = isEditing ? "PATCH" : "POST";
-      const response = await apiRequest(method, url, values);
-      return response.json();
+      return await apiRequest(method, url, values);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/estimate-templates"] });
