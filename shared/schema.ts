@@ -413,6 +413,9 @@ export const estimates = pgTable("estimates", {
   notes: text("notes"),
   terms: text("terms"),
   convertedToInvoiceId: varchar("converted_to_invoice_id").references(() => invoices.id),
+  currentVersion: integer("current_version").default(1), // Track current version number
+  templateId: varchar("template_id"), // Reference to template used (if any)
+  expiryNotificationSent: boolean("expiry_notification_sent").default(false), // Track if notification was sent
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -456,6 +459,119 @@ export const insertEstimateItemSchema = createInsertSchema(estimateItems).omit({
 
 export type InsertEstimateItem = z.infer<typeof insertEstimateItemSchema>;
 export type EstimateItem = typeof estimateItems.$inferSelect;
+
+// Estimate Versions for tracking revision history
+export const estimateVersions = pgTable("estimate_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  estimateId: varchar("estimate_id").references(() => estimates.id, { onDelete: "cascade" }).notNull(),
+  versionNumber: integer("version_number").notNull(),
+  clientId: varchar("client_id").notNull(),
+  estimateDate: timestamp("estimate_date").notNull(),
+  validUntil: timestamp("valid_until").notNull(),
+  status: text("status").notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
+  taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default("0"),
+  total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  currency: text("currency").default("USD").notNull(),
+  notes: text("notes"),
+  terms: text("terms"),
+  items: jsonb("items").notNull(), // Stores the line items as JSON
+  changeNote: text("change_note"), // Description of what changed
+  createdBy: varchar("created_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("estimate_versions_tenant_id_idx").on(table.tenantId),
+  estimateIdIdx: index("estimate_versions_estimate_id_idx").on(table.estimateId),
+}));
+
+export const insertEstimateVersionSchema = createInsertSchema(estimateVersions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertEstimateVersion = z.infer<typeof insertEstimateVersionSchema>;
+export type EstimateVersion = typeof estimateVersions.$inferSelect;
+
+// Estimate Templates for reusable estimate configurations
+export const estimateTemplates = pgTable("estimate_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  validityDays: integer("validity_days").default(30), // Default validity period
+  notes: text("notes"),
+  terms: text("terms"),
+  items: jsonb("items").notNull(), // Template line items
+  isDefault: boolean("is_default").default(false),
+  usageCount: integer("usage_count").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("estimate_templates_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertEstimateTemplateSchema = createInsertSchema(estimateTemplates).omit({
+  id: true,
+  tenantId: true,
+  usageCount: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertEstimateTemplate = z.infer<typeof insertEstimateTemplateSchema>;
+export type EstimateTemplate = typeof estimateTemplates.$inferSelect;
+
+// Estimate Expiry Notification Settings
+export const estimateExpirySettings = pgTable("estimate_expiry_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull().unique(),
+  enabled: boolean("enabled").default(true),
+  daysBeforeExpiry: integer("days_before_expiry").default(3), // Send notification X days before
+  sendToClient: boolean("send_to_client").default(true),
+  sendToOwner: boolean("send_to_owner").default(true),
+  emailSubject: text("email_subject").default("Your estimate is expiring soon"),
+  emailTemplate: text("email_template"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("estimate_expiry_settings_tenant_id_idx").on(table.tenantId),
+}));
+
+export const insertEstimateExpirySettingsSchema = createInsertSchema(estimateExpirySettings).omit({
+  id: true,
+  tenantId: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertEstimateExpirySettings = z.infer<typeof insertEstimateExpirySettingsSchema>;
+export type EstimateExpirySettings = typeof estimateExpirySettings.$inferSelect;
+
+// Estimate Expiry Notifications Log
+export const estimateExpiryNotifications = pgTable("estimate_expiry_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  estimateId: varchar("estimate_id").references(() => estimates.id, { onDelete: "cascade" }).notNull(),
+  notificationType: text("notification_type").notNull(), // "expiry_warning", "expired"
+  recipientEmail: text("recipient_email").notNull(),
+  recipientType: text("recipient_type").notNull(), // "client", "owner"
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+  status: text("status").default("sent"), // "sent", "failed"
+  errorMessage: text("error_message"),
+}, (table) => ({
+  tenantIdIdx: index("estimate_expiry_notifications_tenant_id_idx").on(table.tenantId),
+  estimateIdIdx: index("estimate_expiry_notifications_estimate_id_idx").on(table.estimateId),
+}));
+
+export const insertEstimateExpiryNotificationSchema = createInsertSchema(estimateExpiryNotifications).omit({
+  id: true,
+  sentAt: true,
+});
+
+export type InsertEstimateExpiryNotification = z.infer<typeof insertEstimateExpiryNotificationSchema>;
+export type EstimateExpiryNotification = typeof estimateExpiryNotifications.$inferSelect;
 
 export const paymentMethodEnum = pgEnum("payment_method", [
   "bank_transfer",
