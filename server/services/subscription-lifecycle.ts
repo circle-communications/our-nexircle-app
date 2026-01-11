@@ -23,68 +23,231 @@ const STATUS_TRANSITIONS: Record<SubscriptionStatus, SubscriptionStatus[]> = {
   blocked: []
 };
 
-const STATUS_RESTRICTIONS: Record<SubscriptionStatus, {
+export interface StatusRestrictions {
+  canLogin: boolean;
   canAccessApp: boolean;
-  canCreateInvoices: boolean;
   canAccessDashboard: boolean;
+  canAccessDashboardReadOnly: boolean;
+  canAccessBilling: boolean;
+  canCreateInvoices: boolean;
+  canCreateEstimates: boolean;
+  canCreateClients: boolean;
+  canCreateCRMLeads: boolean;
+  canUpdateRecords: boolean;
   canManageTeam: boolean;
+  canUseAPI: boolean;
+  canUseIntegrations: boolean;
+  canUseAutomations: boolean;
+  canUseWebhooks: boolean;
+  canRunBackgroundJobs: boolean;
+  canExportData: boolean;
   showWarningBanner: boolean;
-}> = {
+  showPersistentAlert: boolean;
+  showAdminBlockMessage: boolean;
+  showReactivateCTA: boolean;
+  redirectToBilling: boolean;
+  bannerMessage?: string;
+  alertMessage?: string;
+}
+
+const STATUS_RESTRICTIONS: Record<SubscriptionStatus, StatusRestrictions> = {
   trial: {
+    canLogin: true,
     canAccessApp: true,
-    canCreateInvoices: true,
     canAccessDashboard: true,
+    canAccessDashboardReadOnly: false,
+    canAccessBilling: true,
+    canCreateInvoices: true,
+    canCreateEstimates: true,
+    canCreateClients: true,
+    canCreateCRMLeads: true,
+    canUpdateRecords: true,
     canManageTeam: true,
-    showWarningBanner: false
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: true,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: true,
+    canExportData: true,
+    showWarningBanner: false,
+    showPersistentAlert: false,
+    showAdminBlockMessage: false,
+    showReactivateCTA: false,
+    redirectToBilling: false
   },
   active: {
+    canLogin: true,
     canAccessApp: true,
-    canCreateInvoices: true,
     canAccessDashboard: true,
+    canAccessDashboardReadOnly: false,
+    canAccessBilling: true,
+    canCreateInvoices: true,
+    canCreateEstimates: true,
+    canCreateClients: true,
+    canCreateCRMLeads: true,
+    canUpdateRecords: true,
     canManageTeam: true,
-    showWarningBanner: false
+    canUseAPI: true,
+    canUseIntegrations: true,
+    canUseAutomations: true,
+    canUseWebhooks: true,
+    canRunBackgroundJobs: true,
+    canExportData: true,
+    showWarningBanner: false,
+    showPersistentAlert: false,
+    showAdminBlockMessage: false,
+    showReactivateCTA: false,
+    redirectToBilling: false
   },
   grace_period: {
+    canLogin: true,
     canAccessApp: true,
-    canCreateInvoices: true,
     canAccessDashboard: true,
+    canAccessDashboardReadOnly: true,
+    canAccessBilling: true,
+    canCreateInvoices: false,
+    canCreateEstimates: false,
+    canCreateClients: false,
+    canCreateCRMLeads: false,
+    canUpdateRecords: false,
     canManageTeam: false,
-    showWarningBanner: true
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: false,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: false,
+    canExportData: true,
+    showWarningBanner: true,
+    showPersistentAlert: false,
+    showAdminBlockMessage: false,
+    showReactivateCTA: false,
+    redirectToBilling: false,
+    bannerMessage: "Payment failed. Please update your payment method within 3 days to avoid service interruption."
   },
   past_due: {
+    canLogin: true,
     canAccessApp: true,
-    canCreateInvoices: false,
     canAccessDashboard: true,
+    canAccessDashboardReadOnly: true,
+    canAccessBilling: true,
+    canCreateInvoices: false,
+    canCreateEstimates: false,
+    canCreateClients: false,
+    canCreateCRMLeads: false,
+    canUpdateRecords: false,
     canManageTeam: false,
-    showWarningBanner: true
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: false,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: false,
+    canExportData: true,
+    showWarningBanner: false,
+    showPersistentAlert: true,
+    showAdminBlockMessage: false,
+    showReactivateCTA: false,
+    redirectToBilling: false,
+    alertMessage: "Your account is past due. Update payment immediately to restore full access."
   },
   suspended: {
+    canLogin: true,
     canAccessApp: false,
-    canCreateInvoices: false,
     canAccessDashboard: false,
+    canAccessDashboardReadOnly: false,
+    canAccessBilling: true,
+    canCreateInvoices: false,
+    canCreateEstimates: false,
+    canCreateClients: false,
+    canCreateCRMLeads: false,
+    canUpdateRecords: false,
     canManageTeam: false,
-    showWarningBanner: false
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: false,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: false,
+    canExportData: false,
+    showWarningBanner: false,
+    showPersistentAlert: true,
+    showAdminBlockMessage: false,
+    showReactivateCTA: false,
+    redirectToBilling: true,
+    alertMessage: "Your account has been suspended due to non-payment. Please update your payment to restore access."
   },
   cancelled: {
+    canLogin: true,
     canAccessApp: true,
-    canCreateInvoices: false,
     canAccessDashboard: true,
+    canAccessDashboardReadOnly: true,
+    canAccessBilling: true,
+    canCreateInvoices: false,
+    canCreateEstimates: false,
+    canCreateClients: false,
+    canCreateCRMLeads: false,
+    canUpdateRecords: false,
     canManageTeam: false,
-    showWarningBanner: true
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: false,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: false,
+    canExportData: true,
+    showWarningBanner: true,
+    showPersistentAlert: false,
+    showAdminBlockMessage: false,
+    showReactivateCTA: true,
+    redirectToBilling: false,
+    bannerMessage: "Your subscription has been cancelled. Your data is retained. Click Reactivate to restore full access."
   },
   expired: {
+    canLogin: true,
     canAccessApp: false,
-    canCreateInvoices: false,
     canAccessDashboard: false,
+    canAccessDashboardReadOnly: false,
+    canAccessBilling: true,
+    canCreateInvoices: false,
+    canCreateEstimates: false,
+    canCreateClients: false,
+    canCreateCRMLeads: false,
+    canUpdateRecords: false,
     canManageTeam: false,
-    showWarningBanner: false
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: false,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: false,
+    canExportData: false,
+    showWarningBanner: false,
+    showPersistentAlert: true,
+    showAdminBlockMessage: false,
+    showReactivateCTA: true,
+    redirectToBilling: true,
+    alertMessage: "Your account has expired. Please subscribe to regain access."
   },
   blocked: {
+    canLogin: true,
     canAccessApp: false,
-    canCreateInvoices: false,
     canAccessDashboard: false,
+    canAccessDashboardReadOnly: false,
+    canAccessBilling: false,
+    canCreateInvoices: false,
+    canCreateEstimates: false,
+    canCreateClients: false,
+    canCreateCRMLeads: false,
+    canUpdateRecords: false,
     canManageTeam: false,
-    showWarningBanner: false
+    canUseAPI: false,
+    canUseIntegrations: false,
+    canUseAutomations: false,
+    canUseWebhooks: false,
+    canRunBackgroundJobs: false,
+    canExportData: false,
+    showWarningBanner: false,
+    showPersistentAlert: false,
+    showAdminBlockMessage: true,
+    showReactivateCTA: false,
+    redirectToBilling: false,
+    alertMessage: "Your account has been blocked by an administrator. Please contact support."
   }
 };
 
