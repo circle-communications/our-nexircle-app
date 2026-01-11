@@ -2325,8 +2325,12 @@ export const tenantSubscriptions = pgTable("tenant_subscriptions", {
   currentPeriodEnd: timestamp("current_period_end"),
   trialStart: timestamp("trial_start"),
   trialEnd: timestamp("trial_end"),
+  graceEnd: timestamp("grace_end"),
   cancelledAt: timestamp("cancelled_at"),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false),
+  
+  // Blocked status
+  blockedReason: text("blocked_reason"),
   
   // Usage tracking
   currentUserCount: integer("current_user_count").default(0),
