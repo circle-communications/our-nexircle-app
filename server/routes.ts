@@ -4315,20 +4315,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const subscription = await storage.getTenantSubscription(req.user.tenantId);
+      const tenant = await storage.getTenant(req.user.tenantId);
+      
       if (!subscription) {
         return res.json({
           id: null,
-          status: "trial",
+          status: tenant?.status || "trial",
           planId: null,
           currentPeriodStart: null,
           currentPeriodEnd: null,
-          trialStart: null,
-          trialEnd: null,
-          lockedPrice: null
+          trialStart: tenant?.trialEndsAt ? new Date(new Date(tenant.trialEndsAt).getTime() - 14 * 24 * 60 * 60 * 1000).toISOString() : null,
+          trialEnd: tenant?.trialEndsAt || null,
+          lockedPrice: null,
+          currency: "USD"
         });
       }
       
-      res.json(subscription);
+      res.json({
+        id: subscription.id,
+        status: subscription.status,
+        planId: subscription.planId,
+        currentPeriodStart: subscription.currentPeriodStart?.toISOString() || null,
+        currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() || null,
+        trialStart: subscription.trialStart?.toISOString() || null,
+        trialEnd: subscription.trialEnd?.toISOString() || null,
+        lockedPrice: subscription.lockedPrice,
+        currency: "USD"
+      });
     } catch (error) {
       console.error("Error fetching current subscription:", error);
       res.status(500).json({ error: "Failed to fetch subscription" });
@@ -4364,16 +4377,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Payment retry not applicable for current status" });
       }
       
-      // For now, create a pending payment record - actual Stripe integration would process here
+      const subscription = await storage.getTenantSubscription(req.user.tenantId);
+      const amount = subscription?.lockedPrice || "29.99";
+      const currency = "USD";
+      
       await storage.createSubscriptionPayment({
         tenantId: req.user.tenantId,
-        amount: "0",
-        currency: "USD",
+        amount: amount,
+        currency: currency,
         status: "pending",
         gateway: "stripe"
       });
       
-      res.json({ success: true, message: "Payment retry initiated" });
+      res.json({ success: true, message: "Payment retry initiated", amount, currency });
     } catch (error) {
       console.error("Error retrying payment:", error);
       res.status(500).json({ error: "Failed to retry payment" });

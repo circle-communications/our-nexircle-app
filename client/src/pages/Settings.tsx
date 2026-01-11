@@ -1294,7 +1294,7 @@ interface SubscriptionPaymentData {
 }
 
 interface TenantSubscriptionData {
-  id: string;
+  id: string | null;
   status: string;
   planId: string | null;
   currentPeriodStart: string | null;
@@ -1302,6 +1302,7 @@ interface TenantSubscriptionData {
   trialStart: string | null;
   trialEnd: string | null;
   lockedPrice: string | null;
+  currency?: string;
 }
 
 function BillingSettings() {
@@ -1438,7 +1439,7 @@ function BillingSettings() {
               {subscription?.lockedPrice && (
                 <div className="p-4 bg-muted rounded-lg">
                   <p className="text-sm text-muted-foreground mb-1">Monthly Price</p>
-                  <p className="text-2xl font-bold">{formatCurrency(subscription.lockedPrice)}</p>
+                  <p className="text-2xl font-bold">{formatCurrency(subscription.lockedPrice, subscription.currency || "USD")}</p>
                 </div>
               )}
 
