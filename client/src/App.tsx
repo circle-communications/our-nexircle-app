@@ -15,6 +15,7 @@ import ProtectedSuperAdminRoute from "@/components/ProtectedSuperAdminRoute";
 import { Loader2 } from "lucide-react";
 import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
+import { AnnouncementBanner } from "@/components/AnnouncementBanner";
 
 import Dashboard from "@/pages/Dashboard";
 import Clients from "@/pages/Clients";
@@ -157,6 +158,7 @@ function AuthenticatedLayoutContent({ children }: { children: React.ReactNode })
       <div className="flex h-screen w-full">
         <AppSidebar />
         <SidebarInset className="flex flex-col flex-1">
+          <AnnouncementBanner />
           <header className="sticky top-0 z-40 flex items-center justify-between gap-4 h-16 px-4 border-b bg-background">
             <SidebarTrigger data-testid="button-sidebar-toggle" />
             <div className="flex items-center gap-2">

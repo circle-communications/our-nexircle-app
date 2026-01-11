@@ -10940,6 +10940,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== TENANT ANNOUNCEMENTS (for tenants to view) =====
+  
+  app.get("/api/announcements", requireAuth, async (req, res) => {
+    try {
+      const tenantId = req.user!.tenantId;
+      if (!tenantId) {
+        return res.status(400).json({ error: "Tenant ID required" });
+      }
+      const announcements = await storage.getUnreadAnnouncements(tenantId);
+      res.json(announcements);
+    } catch (error) {
+      console.error("Error fetching announcements for tenant:", error);
+      res.status(500).json({ error: "Failed to fetch announcements" });
+    }
+  });
+  
+  app.post("/api/announcements/:id/read", requireAuth, async (req, res) => {
+    try {
+      const tenantId = req.user!.tenantId;
+      const userId = req.user!.userId;
+      if (!tenantId) {
+        return res.status(400).json({ error: "Tenant ID required" });
+      }
+      const read = await storage.markAnnouncementRead(req.params.id, tenantId, userId);
+      res.json(read);
+    } catch (error) {
+      console.error("Error marking announcement as read:", error);
+      res.status(500).json({ error: "Failed to mark announcement as read" });
+    }
+  });
+
   // ===== SUPER ADMIN MODULE - FEATURE FLAGS =====
   
   app.get("/api/superadmin/feature-definitions", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
