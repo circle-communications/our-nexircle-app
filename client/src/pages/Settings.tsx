@@ -1275,6 +1275,269 @@ const TAX_REGION_LABELS: Record<string, string> = {
   custom: "Custom"
 };
 
+interface SubscriptionStatusData {
+  status: string;
+  trialEndsAt: string | null;
+  subscriptionEndsAt: string | null;
+  restrictions: Record<string, boolean>;
+}
+
+interface SubscriptionPaymentData {
+  id: string;
+  amount: string;
+  currency: string;
+  status: string;
+  gateway: string | null;
+  transactionId: string | null;
+  failureReason: string | null;
+  createdAt: string;
+}
+
+interface TenantSubscriptionData {
+  id: string;
+  status: string;
+  planId: string | null;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  trialStart: string | null;
+  trialEnd: string | null;
+  lockedPrice: string | null;
+}
+
+function BillingSettings() {
+  const { toast } = useToast();
+  
+  const { data: subscriptionStatus, isLoading: statusLoading } = useQuery<SubscriptionStatusData>({
+    queryKey: ["/api/subscription/status"],
+  });
+
+  const { data: payments = [], isLoading: paymentsLoading } = useQuery<SubscriptionPaymentData[]>({
+    queryKey: ["/api/subscription/payments"],
+  });
+
+  const { data: subscription, isLoading: subscriptionLoading } = useQuery<TenantSubscriptionData>({
+    queryKey: ["/api/subscription/current"],
+  });
+
+  const retryPaymentMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/subscription/retry-payment");
+    },
+    onSuccess: () => {
+      toast({ description: "Payment retry initiated" });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/payments"] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Payment Failed", 
+        description: error.message || "Unable to process payment",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const reactivateMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/subscription/reactivate");
+    },
+    onSuccess: () => {
+      toast({ description: "Subscription reactivated successfully" });
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Reactivation Failed", 
+        description: error.message || "Unable to reactivate subscription",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const getStatusBadge = (status: string) => {
+    const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
+      trial: "secondary",
+      active: "default",
+      grace_period: "outline",
+      past_due: "destructive",
+      suspended: "destructive",
+      cancelled: "outline",
+      expired: "destructive",
+      blocked: "destructive",
+    };
+    return <Badge variant={variants[status] || "secondary"}>{status.replace("_", " ").toUpperCase()}</Badge>;
+  };
+
+  const formatDate = (dateStr: string | null) => {
+    if (!dateStr) return "N/A";
+    return new Date(dateStr).toLocaleDateString("en-US", { 
+      year: "numeric", 
+      month: "long", 
+      day: "numeric" 
+    });
+  };
+
+  const formatCurrency = (amount: string, currency: string = "USD") => {
+    return new Intl.NumberFormat("en-US", { 
+      style: "currency", 
+      currency 
+    }).format(parseFloat(amount));
+  };
+
+  const isLoading = statusLoading || paymentsLoading || subscriptionLoading;
+  const status = subscriptionStatus?.status || "active";
+  const showRetryPayment = ["grace_period", "past_due"].includes(status);
+  const showReactivate = ["cancelled", "expired", "suspended"].includes(status);
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CreditCard className="w-5 h-5" />
+            Subscription Status
+          </CardTitle>
+          <CardDescription>
+            Your current subscription plan and billing information
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-1">Current Status</p>
+                  <div className="flex items-center gap-2">
+                    {getStatusBadge(status)}
+                  </div>
+                </div>
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-1">Current Period</p>
+                  <p className="font-medium">
+                    {subscription?.currentPeriodStart 
+                      ? `${formatDate(subscription.currentPeriodStart)} - ${formatDate(subscription.currentPeriodEnd)}`
+                      : "N/A"}
+                  </p>
+                </div>
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-1">
+                    {status === "trial" ? "Trial Ends" : "Subscription Ends"}
+                  </p>
+                  <p className="font-medium">
+                    {status === "trial" 
+                      ? formatDate(subscriptionStatus?.trialEndsAt || null)
+                      : formatDate(subscriptionStatus?.subscriptionEndsAt || null)}
+                  </p>
+                </div>
+              </div>
+
+              {subscription?.lockedPrice && (
+                <div className="p-4 bg-muted rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-1">Monthly Price</p>
+                  <p className="text-2xl font-bold">{formatCurrency(subscription.lockedPrice)}</p>
+                </div>
+              )}
+
+              {(showRetryPayment || showReactivate) && (
+                <Alert variant={showRetryPayment ? "destructive" : "default"}>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription className="flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between">
+                    <span>
+                      {showRetryPayment 
+                        ? "Your payment failed. Please update your payment method or retry."
+                        : "Your subscription is inactive. Reactivate to restore full access."}
+                    </span>
+                    <div className="flex gap-2">
+                      {showRetryPayment && (
+                        <Button 
+                          size="sm" 
+                          onClick={() => retryPaymentMutation.mutate()}
+                          disabled={retryPaymentMutation.isPending}
+                          data-testid="button-retry-payment"
+                        >
+                          {retryPaymentMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                          Retry Payment
+                        </Button>
+                      )}
+                      {showReactivate && (
+                        <Button 
+                          size="sm" 
+                          onClick={() => reactivateMutation.mutate()}
+                          disabled={reactivateMutation.isPending}
+                          data-testid="button-reactivate"
+                        >
+                          {reactivateMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                          Reactivate Subscription
+                        </Button>
+                      )}
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="w-5 h-5" />
+            Payment History
+          </CardTitle>
+          <CardDescription>
+            Your recent subscription payments
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {paymentsLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : payments.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No payment history available
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {payments.slice(0, 10).map((payment) => (
+                <div 
+                  key={payment.id} 
+                  className="flex items-center justify-between p-3 border rounded-lg"
+                  data-testid={`payment-item-${payment.id}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-2 h-2 rounded-full ${
+                      payment.status === "success" ? "bg-green-500" : 
+                      payment.status === "failed" ? "bg-red-500" : "bg-yellow-500"
+                    }`} />
+                    <div>
+                      <p className="font-medium">{formatCurrency(payment.amount, payment.currency)}</p>
+                      <p className="text-xs text-muted-foreground">{formatDate(payment.createdAt)}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {payment.gateway && (
+                      <Badge variant="outline" className="text-xs">{payment.gateway}</Badge>
+                    )}
+                    <Badge variant={payment.status === "success" ? "default" : "destructive"}>
+                      {payment.status}
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function TaxComplianceSettings() {
   const { toast } = useToast();
   const [configDialogOpen, setConfigDialogOpen] = useState(false);
@@ -2463,6 +2726,10 @@ export default function Settings() {
               <FileText className="w-4 h-4 mr-2" />
               Tax Compliance
             </TabsTrigger>
+            <TabsTrigger value="billing" data-testid="tab-billing">
+              <CreditCard className="w-4 h-4 mr-2" />
+              Billing
+            </TabsTrigger>
           </TabsList>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
@@ -3424,6 +3691,10 @@ export default function Settings() {
 
         <TabsContent value="tax-compliance" className="space-y-6">
           <TaxComplianceSettings />
+        </TabsContent>
+
+        <TabsContent value="billing" className="space-y-6">
+          <BillingSettings />
         </TabsContent>
       </Tabs>
 

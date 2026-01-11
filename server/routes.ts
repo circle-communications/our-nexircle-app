@@ -4308,6 +4308,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/subscription/current", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const subscription = await storage.getTenantSubscription(req.user.tenantId);
+      if (!subscription) {
+        return res.json({
+          id: null,
+          status: "trial",
+          planId: null,
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          trialStart: null,
+          trialEnd: null,
+          lockedPrice: null
+        });
+      }
+      
+      res.json(subscription);
+    } catch (error) {
+      console.error("Error fetching current subscription:", error);
+      res.status(500).json({ error: "Failed to fetch subscription" });
+    }
+  });
+
+  app.get("/api/subscription/payments", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const payments = await storage.getSubscriptionPayments(req.user.tenantId);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching subscription payments:", error);
+      res.status(500).json({ error: "Failed to fetch payments" });
+    }
+  });
+
+  app.post("/api/subscription/retry-payment", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const tenant = await storage.getTenant(req.user.tenantId);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+      
+      if (!["grace_period", "past_due"].includes(tenant.status)) {
+        return res.status(400).json({ error: "Payment retry not applicable for current status" });
+      }
+      
+      // For now, create a pending payment record - actual Stripe integration would process here
+      await storage.createSubscriptionPayment({
+        tenantId: req.user.tenantId,
+        amount: "0",
+        currency: "USD",
+        status: "pending",
+        gateway: "stripe"
+      });
+      
+      res.json({ success: true, message: "Payment retry initiated" });
+    } catch (error) {
+      console.error("Error retrying payment:", error);
+      res.status(500).json({ error: "Failed to retry payment" });
+    }
+  });
+
+  app.post("/api/subscription/reactivate", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
+      const result = await subscriptionLifecycleService.reactivate(req.user.tenantId);
+      
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      
+      res.json({ success: true, message: "Subscription reactivated" });
+    } catch (error) {
+      console.error("Error reactivating subscription:", error);
+      res.status(500).json({ error: "Failed to reactivate subscription" });
+    }
+  });
+
   app.get("/api/reports/analytics", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
