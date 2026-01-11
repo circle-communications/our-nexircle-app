@@ -2529,7 +2529,7 @@ export class DatabaseStorage implements IStorage {
       throw new Error('Amount exceeds available credit');
     }
     
-    const invoiceBalance = parseFloat(invoice.total) - parseFloat(invoice.paidAmount || '0');
+    const invoiceBalance = parseFloat(invoice.total) - parseFloat(invoice.amountPaid || '0');
     if (amountNum > invoiceBalance) {
       throw new Error('Amount exceeds invoice balance');
     }
@@ -2556,13 +2556,13 @@ export class DatabaseStorage implements IStorage {
       })
       .where(eq(schema.creditNotes.id, creditNoteId));
     
-    const newPaidAmount = (parseFloat(invoice.paidAmount || '0') + amountNum).toFixed(2);
+    const newPaidAmount = (parseFloat(invoice.amountPaid || '0') + amountNum).toFixed(2);
     const newInvoiceStatus = parseFloat(newPaidAmount) >= parseFloat(invoice.total) ? 'paid' : 
       parseFloat(newPaidAmount) > 0 ? 'partially_paid' : invoice.status;
     
     await db.update(schema.invoices)
       .set({
-        paidAmount: newPaidAmount,
+        amountPaid: newPaidAmount,
         status: newInvoiceStatus,
         updatedAt: new Date(),
       })
@@ -2576,7 +2576,7 @@ export class DatabaseStorage implements IStorage {
     if (!invoice) throw new Error('Invoice not found');
     
     const applications: CreditApplication[] = [];
-    let remainingBalance = parseFloat(invoice.total) - parseFloat(invoice.paidAmount || '0');
+    let remainingBalance = parseFloat(invoice.total) - parseFloat(invoice.amountPaid || '0');
     
     if (remainingBalance <= 0) return applications;
     
@@ -2658,12 +2658,12 @@ export class DatabaseStorage implements IStorage {
     
     const invoice = await this.getInvoice(ctx, application.invoiceId);
     if (invoice) {
-      const newPaidAmount = (parseFloat(invoice.paidAmount || '0') - amount).toFixed(2);
+      const newPaidAmount = (parseFloat(invoice.amountPaid || '0') - amount).toFixed(2);
       const newStatus = parseFloat(newPaidAmount) <= 0 ? 'sent' : 'partially_paid';
       
       await db.update(schema.invoices)
         .set({
-          paidAmount: newPaidAmount,
+          amountPaid: newPaidAmount,
           status: newStatus,
           updatedAt: new Date(),
         })
@@ -5992,7 +5992,7 @@ export class DatabaseStorage implements IStorage {
     
     // Use integer cents arithmetic to avoid floating-point precision issues
     const totalRevenueCents = paidInvoices.reduce((sum, inv) => {
-      const amountStr = inv.paidAmount || inv.amount || "0";
+      const amountStr = inv.paidAmount || inv.total || "0";
       const cents = Math.round(parseFloat(amountStr) * 100);
       return sum + (isNaN(cents) ? 0 : cents);
     }, 0);
