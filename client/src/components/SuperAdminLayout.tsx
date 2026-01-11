@@ -137,6 +137,13 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
       visible: canViewPlans,
     },
     {
+      name: "Payment Methods",
+      href: "/superadmin/payment-methods",
+      icon: CreditCard,
+      badge: null,
+      visible: canViewBilling,
+    },
+    {
       name: "Platform Billing",
       href: "/superadmin/billing",
       icon: FileText,

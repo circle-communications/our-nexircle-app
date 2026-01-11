@@ -100,6 +100,7 @@ import SuperAdminDashboard from "@/pages/superadmin/SuperAdminDashboard";
 import TenantsManagement from "@/pages/superadmin/TenantsManagement";
 import EnquiriesManagement from "@/pages/superadmin/EnquiriesManagement";
 import PlansManagement from "@/pages/superadmin/PlansManagement";
+import PaymentMethodsManagement from "@/pages/superadmin/PaymentMethodsManagement";
 import PlatformBillingCenter from "@/pages/superadmin/PlatformBillingCenter";
 import UsageMonitoring from "@/pages/superadmin/UsageMonitoring";
 import AuditLogs from "@/pages/superadmin/AuditLogs";
@@ -245,6 +246,14 @@ function Router() {
         <ProtectedSuperAdminRoute>
           <SuperAdminLayout>
             <PlansManagement />
+          </SuperAdminLayout>
+        </ProtectedSuperAdminRoute>
+      </Route>
+      
+      <Route path="/superadmin/payment-methods">
+        <ProtectedSuperAdminRoute>
+          <SuperAdminLayout>
+            <PaymentMethodsManagement />
           </SuperAdminLayout>
         </ProtectedSuperAdminRoute>
       </Route>

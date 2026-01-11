@@ -4529,6 +4529,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Get enabled payment methods configured by super admin
+      const enabledPaymentMethods = await storage.getEnabledPlatformPaymentMethods();
+      if (enabledPaymentMethods.length === 0) {
+        return res.status(400).json({ 
+          error: "No payment methods are currently enabled. Please contact support.",
+          code: "NO_PAYMENT_METHODS"
+        });
+      }
+
+      // Extract Stripe payment method types from enabled methods
+      // Filter to unique, non-null Stripe types
+      const stripePaymentMethodTypes = [...new Set(
+        enabledPaymentMethods
+          .filter(m => m.stripePaymentMethodType)
+          .map(m => m.stripePaymentMethodType!)
+      )];
+
+      // Fail closed if no valid Stripe payment types
+      if (stripePaymentMethodTypes.length === 0) {
+        return res.status(400).json({ 
+          error: "No valid payment methods configured. Please contact support.",
+          code: "NO_VALID_PAYMENT_METHODS"
+        });
+      }
+
       const Stripe = (await import("stripe")).default;
       const stripe = new Stripe(stripeSecretKey, { apiVersion: "2025-04-30.basil" });
 
@@ -4547,13 +4572,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tenant = await storage.getTenant(req.user.tenantId);
       const user = await storage.getUser(req.user.userId);
 
-      // Create Stripe checkout session with automatic payment methods
-      // This enables Google Pay, Apple Pay, and regional payment methods automatically
-      // based on the customer's location and currency
+      // Create Stripe checkout session with configured payment methods
+      // Payment methods are managed by super admin via the platform dashboard
       const session = await stripe.checkout.sessions.create({
-        // Use automatic payment methods for best regional coverage
-        // Includes: Cards, Google Pay, Apple Pay, SEPA, iDEAL, Bancontact, etc.
-        // PhonePe and UPI are available when currency is INR and Stripe India is enabled
+        // Use payment methods configured by super admin
+        payment_method_types: stripePaymentMethodTypes as any[],
         payment_method_options: {
           card: {
             request_three_d_secure: "automatic",
@@ -11141,6 +11164,248 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching public plans:", error);
       res.status(500).json({ error: "Failed to fetch subscription plans" });
+    }
+  });
+
+  // ========== PLATFORM PAYMENT METHODS (Super Admin) ==========
+  
+  // Helper to normalize payment method response (parse JSON string fields)
+  const normalizePaymentMethod = (method: schema.PlatformPaymentMethod) => {
+    const safeParseJson = (value: string | null): any => {
+      if (!value) return null;
+      try { return JSON.parse(value); } catch { return null; }
+    };
+    return {
+      ...method,
+      supportedCurrencies: safeParseJson(method.supportedCurrencies),
+      supportedCountries: safeParseJson(method.supportedCountries),
+      metadata: safeParseJson(method.metadata),
+    };
+  };
+
+  // Get all payment methods (super admin - for management)
+  app.get("/api/superadmin/payment-methods", requireSuperAdmin, requirePermission('billing:view'), async (req, res) => {
+    try {
+      const methods = await storage.getPlatformPaymentMethods();
+      res.json(methods.map(normalizePaymentMethod));
+    } catch (error) {
+      console.error("Error fetching payment methods:", error);
+      res.status(500).json({ error: "Failed to fetch payment methods" });
+    }
+  });
+
+  // Get single payment method
+  app.get("/api/superadmin/payment-methods/:id", requireSuperAdmin, requirePermission('billing:view'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const method = await storage.getPlatformPaymentMethod(id);
+      
+      if (!method) {
+        return res.status(404).json({ error: "Payment method not found" });
+      }
+      
+      res.json(normalizePaymentMethod(method));
+    } catch (error) {
+      console.error("Error fetching payment method:", error);
+      res.status(500).json({ error: "Failed to fetch payment method" });
+    }
+  });
+
+  // Create new payment method
+  app.post("/api/superadmin/payment-methods", requireSuperAdmin, requirePermission('billing:create'), async (req, res) => {
+    try {
+      // Validate input with Zod
+      const paymentMethodSchema = z.object({
+        methodKey: z.string().min(1).regex(/^[a-z_]+$/, "Must be lowercase with underscores only"),
+        displayName: z.string().min(1),
+        stripePaymentMethodType: z.string().optional().nullable(),
+        description: z.string().optional().nullable(),
+        icon: z.string().optional().nullable(),
+        isEnabled: z.boolean().optional().default(true),
+        sortOrder: z.number().int().optional().default(0),
+        supportedCurrencies: z.array(z.string()).optional().nullable(),
+        supportedCountries: z.array(z.string()).optional().nullable(),
+        metadata: z.record(z.unknown()).optional().nullable(),
+      });
+
+      const validationResult = paymentMethodSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const { methodKey, displayName, stripePaymentMethodType, description, icon, isEnabled, sortOrder, supportedCurrencies, supportedCountries, metadata } = validationResult.data;
+
+      // Check for duplicate method key
+      const existing = await storage.getPlatformPaymentMethodByKey(methodKey);
+      if (existing) {
+        return res.status(400).json({ error: "A payment method with this key already exists" });
+      }
+
+      const method = await storage.createPlatformPaymentMethod({
+        methodKey,
+        displayName,
+        stripePaymentMethodType: stripePaymentMethodType || null,
+        description: description || null,
+        icon: icon || null,
+        isEnabled: isEnabled ?? true,
+        sortOrder: sortOrder || 0,
+        supportedCurrencies: supportedCurrencies ? JSON.stringify(supportedCurrencies) : null,
+        supportedCountries: supportedCountries ? JSON.stringify(supportedCountries) : null,
+        metadata: metadata ? JSON.stringify(metadata) : null,
+      });
+
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "payment_method_created",
+        resourceType: "payment_method",
+        resourceId: method.id,
+        description: `Created payment method: ${displayName}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.status(201).json(normalizePaymentMethod(method));
+    } catch (error) {
+      console.error("Error creating payment method:", error);
+      res.status(500).json({ error: "Failed to create payment method" });
+    }
+  });
+
+  // Update payment method
+  app.put("/api/superadmin/payment-methods/:id", requireSuperAdmin, requirePermission('billing:update'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Validate input with Zod (all fields optional for partial update)
+      const updateSchema = z.object({
+        displayName: z.string().min(1).optional(),
+        stripePaymentMethodType: z.string().optional().nullable(),
+        description: z.string().optional().nullable(),
+        icon: z.string().optional().nullable(),
+        isEnabled: z.boolean().optional(),
+        sortOrder: z.number().int().optional(),
+        supportedCurrencies: z.array(z.string()).optional().nullable(),
+        supportedCountries: z.array(z.string()).optional().nullable(),
+        metadata: z.record(z.unknown()).optional().nullable(),
+      });
+
+      const validationResult = updateSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors 
+        });
+      }
+
+      const { displayName, stripePaymentMethodType, description, icon, isEnabled, sortOrder, supportedCurrencies, supportedCountries, metadata } = validationResult.data;
+      
+      const updateData: Partial<schema.InsertPlatformPaymentMethod> = {};
+      
+      if (displayName !== undefined) updateData.displayName = displayName;
+      if (stripePaymentMethodType !== undefined) updateData.stripePaymentMethodType = stripePaymentMethodType;
+      if (description !== undefined) updateData.description = description;
+      if (icon !== undefined) updateData.icon = icon;
+      if (isEnabled !== undefined) updateData.isEnabled = isEnabled;
+      if (sortOrder !== undefined) updateData.sortOrder = sortOrder;
+      if (supportedCurrencies !== undefined) {
+        updateData.supportedCurrencies = supportedCurrencies ? JSON.stringify(supportedCurrencies) : null;
+      }
+      if (supportedCountries !== undefined) {
+        updateData.supportedCountries = supportedCountries ? JSON.stringify(supportedCountries) : null;
+      }
+      if (metadata !== undefined) {
+        updateData.metadata = metadata ? JSON.stringify(metadata) : null;
+      }
+
+      const method = await storage.updatePlatformPaymentMethod(id, updateData);
+      
+      if (!method) {
+        return res.status(404).json({ error: "Payment method not found" });
+      }
+
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "payment_method_updated",
+        resourceType: "payment_method",
+        resourceId: id,
+        description: `Updated payment method: ${method.displayName}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json(normalizePaymentMethod(method));
+    } catch (error) {
+      console.error("Error updating payment method:", error);
+      res.status(500).json({ error: "Failed to update payment method" });
+    }
+  });
+
+  // Delete payment method
+  app.delete("/api/superadmin/payment-methods/:id", requireSuperAdmin, requirePermission('billing:update'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const method = await storage.getPlatformPaymentMethod(id);
+      if (!method) {
+        return res.status(404).json({ error: "Payment method not found" });
+      }
+
+      const deleted = await storage.deletePlatformPaymentMethod(id);
+      
+      if (!deleted) {
+        return res.status(500).json({ error: "Failed to delete payment method" });
+      }
+
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "payment_method_deleted",
+        resourceType: "payment_method",
+        resourceId: id,
+        description: `Deleted payment method: ${method.displayName}`,
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting payment method:", error);
+      res.status(500).json({ error: "Failed to delete payment method" });
+    }
+  });
+
+  // Public endpoint: Get enabled payment methods (for tenant billing page)
+  app.get("/api/payment-methods", async (req, res) => {
+    try {
+      const methods = await storage.getEnabledPlatformPaymentMethods();
+      
+      // Safe JSON parser helper
+      const safeParseJsonArray = (value: string | null): string[] | null => {
+        if (!value) return null;
+        try {
+          const parsed = JSON.parse(value);
+          return Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      };
+
+      // Return only necessary fields for display
+      const publicMethods = methods.map(m => ({
+        id: m.id,
+        methodKey: m.methodKey,
+        displayName: m.displayName,
+        description: m.description,
+        icon: m.icon,
+        supportedCurrencies: safeParseJsonArray(m.supportedCurrencies),
+        supportedCountries: safeParseJsonArray(m.supportedCountries),
+      }));
+      res.json(publicMethods);
+    } catch (error) {
+      console.error("Error fetching enabled payment methods:", error);
+      res.status(500).json({ error: "Failed to fetch payment methods" });
     }
   });
 

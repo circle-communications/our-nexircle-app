@@ -714,6 +714,15 @@ export interface IStorage {
   // Plan Change History
   createPlanChangeHistory(history: schema.InsertPlanChangeHistory): Promise<schema.PlanChangeHistory>;
   
+  // ========== PLATFORM PAYMENT METHODS ==========
+  getPlatformPaymentMethods(): Promise<schema.PlatformPaymentMethod[]>;
+  getEnabledPlatformPaymentMethods(): Promise<schema.PlatformPaymentMethod[]>;
+  getPlatformPaymentMethod(id: string): Promise<schema.PlatformPaymentMethod | undefined>;
+  getPlatformPaymentMethodByKey(methodKey: string): Promise<schema.PlatformPaymentMethod | undefined>;
+  createPlatformPaymentMethod(method: schema.InsertPlatformPaymentMethod): Promise<schema.PlatformPaymentMethod>;
+  updatePlatformPaymentMethod(id: string, method: Partial<schema.InsertPlatformPaymentMethod>): Promise<schema.PlatformPaymentMethod | undefined>;
+  deletePlatformPaymentMethod(id: string): Promise<boolean>;
+  
   // ========== PLAN LIMIT USAGE TRACKING ==========
   getTenantUserCount(tenantId: string): Promise<number>;
   getTenantClientCount(tenantId: string): Promise<number>;
@@ -7717,6 +7726,57 @@ export class DatabaseStorage implements IStorage {
       .values({ ...history, id: crypto.randomUUID() })
       .returning();
     return created;
+  }
+
+  // ========== PLATFORM PAYMENT METHODS ==========
+  
+  async getPlatformPaymentMethods(): Promise<schema.PlatformPaymentMethod[]> {
+    return await db.select()
+      .from(schema.platformPaymentMethods)
+      .orderBy(asc(schema.platformPaymentMethods.sortOrder));
+  }
+
+  async getEnabledPlatformPaymentMethods(): Promise<schema.PlatformPaymentMethod[]> {
+    return await db.select()
+      .from(schema.platformPaymentMethods)
+      .where(eq(schema.platformPaymentMethods.isEnabled, true))
+      .orderBy(asc(schema.platformPaymentMethods.sortOrder));
+  }
+
+  async getPlatformPaymentMethod(id: string): Promise<schema.PlatformPaymentMethod | undefined> {
+    const [method] = await db.select()
+      .from(schema.platformPaymentMethods)
+      .where(eq(schema.platformPaymentMethods.id, id));
+    return method;
+  }
+
+  async getPlatformPaymentMethodByKey(methodKey: string): Promise<schema.PlatformPaymentMethod | undefined> {
+    const [method] = await db.select()
+      .from(schema.platformPaymentMethods)
+      .where(eq(schema.platformPaymentMethods.methodKey, methodKey));
+    return method;
+  }
+
+  async createPlatformPaymentMethod(method: schema.InsertPlatformPaymentMethod): Promise<schema.PlatformPaymentMethod> {
+    const [created] = await db.insert(schema.platformPaymentMethods)
+      .values({ ...method, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async updatePlatformPaymentMethod(id: string, method: Partial<schema.InsertPlatformPaymentMethod>): Promise<schema.PlatformPaymentMethod | undefined> {
+    const [updated] = await db.update(schema.platformPaymentMethods)
+      .set({ ...method, updatedAt: new Date() })
+      .where(eq(schema.platformPaymentMethods.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePlatformPaymentMethod(id: string): Promise<boolean> {
+    const result = await db.delete(schema.platformPaymentMethods)
+      .where(eq(schema.platformPaymentMethods.id, id))
+      .returning();
+    return result.length > 0;
   }
 
   // ========== PLAN LIMIT USAGE TRACKING ==========

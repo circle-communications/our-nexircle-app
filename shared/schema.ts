@@ -2279,6 +2279,38 @@ export const insertSubscriptionPlanSchema = createInsertSchema(subscriptionPlans
 export type InsertSubscriptionPlan = z.infer<typeof insertSubscriptionPlanSchema>;
 export type SubscriptionPlan = typeof subscriptionPlans.$inferSelect;
 
+// Platform Payment Methods - Configurable by super admin for tenant subscription billing
+export const platformPaymentMethods = pgTable("platform_payment_methods", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  methodKey: varchar("method_key", { length: 50 }).notNull().unique(), // e.g., 'card', 'google_pay', 'upi', 'sepa'
+  displayName: text("display_name").notNull(), // e.g., 'Credit/Debit Card', 'Google Pay'
+  stripePaymentMethodType: varchar("stripe_payment_method_type", { length: 50 }), // Stripe's payment_method_types value
+  description: text("description"),
+  icon: text("icon"), // Icon name or URL
+  
+  // Configuration
+  isEnabled: boolean("is_enabled").default(true).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
+  
+  // Regional/currency restrictions
+  supportedCurrencies: text("supported_currencies"), // JSON array: ["USD", "EUR", "INR"]
+  supportedCountries: text("supported_countries"), // JSON array: ["US", "IN", "DE"]
+  
+  // Metadata
+  metadata: text("metadata"), // JSON object for additional config
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPlatformPaymentMethodSchema = createInsertSchema(platformPaymentMethods).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertPlatformPaymentMethod = z.infer<typeof insertPlatformPaymentMethodSchema>;
+export type PlatformPaymentMethod = typeof platformPaymentMethods.$inferSelect;
+
 // Plan feature definitions (master list of all possible features)
 export const planFeatureDefinitions = pgTable("plan_feature_definitions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
