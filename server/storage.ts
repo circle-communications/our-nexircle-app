@@ -38,7 +38,8 @@ import type {
   ExpenseCategory, InsertExpenseCategory,
   MileageEntry, InsertMileageEntry,
   ExpenseApproval, InsertExpenseApproval,
-  ExpenseApprovalRule, InsertExpenseApprovalRule
+  ExpenseApprovalRule, InsertExpenseApprovalRule,
+  TenantSubscription, InsertTenantSubscription
 } from "@shared/schema";
 import type { PaginationQuery } from "./services/pagination";
 import type { RLSContext } from "./rls-context";
@@ -703,6 +704,12 @@ export interface IStorage {
   markNotificationRead(id: string): Promise<schema.TenantNotification | undefined>;
   markAllNotificationsRead(tenantId: string, userId?: string): Promise<number>;
   deleteTenantNotification(id: string): Promise<boolean>;
+  
+  // Tenant Subscriptions - Each tenant has exactly one subscription record
+  getTenantSubscription(tenantId: string): Promise<TenantSubscription | undefined>;
+  createTenantSubscription(subscription: InsertTenantSubscription): Promise<TenantSubscription>;
+  updateTenantSubscription(tenantId: string, subscription: Partial<InsertTenantSubscription>): Promise<TenantSubscription | undefined>;
+  updateTenantSubscriptionStatus(tenantId: string, status: string): Promise<TenantSubscription | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -7657,6 +7664,39 @@ export class DatabaseStorage implements IStorage {
       .where(eq(schema.tenantNotifications.id, id))
       .returning();
     return result.length > 0;
+  }
+
+  // ========== TENANT SUBSCRIPTIONS ==========
+  // Each tenant has exactly ONE subscription record (enforced by unique constraint on tenant_id)
+  
+  async getTenantSubscription(tenantId: string): Promise<TenantSubscription | undefined> {
+    const [subscription] = await db.select()
+      .from(schema.tenantSubscriptions)
+      .where(eq(schema.tenantSubscriptions.tenantId, tenantId));
+    return subscription;
+  }
+
+  async createTenantSubscription(subscription: InsertTenantSubscription): Promise<TenantSubscription> {
+    const [created] = await db.insert(schema.tenantSubscriptions)
+      .values({ ...subscription, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async updateTenantSubscription(tenantId: string, subscription: Partial<InsertTenantSubscription>): Promise<TenantSubscription | undefined> {
+    const [updated] = await db.update(schema.tenantSubscriptions)
+      .set({ ...subscription, updatedAt: new Date() })
+      .where(eq(schema.tenantSubscriptions.tenantId, tenantId))
+      .returning();
+    return updated;
+  }
+
+  async updateTenantSubscriptionStatus(tenantId: string, status: string): Promise<TenantSubscription | undefined> {
+    const [updated] = await db.update(schema.tenantSubscriptions)
+      .set({ status: status as any, updatedAt: new Date() })
+      .where(eq(schema.tenantSubscriptions.tenantId, tenantId))
+      .returning();
+    return updated;
   }
 }
 

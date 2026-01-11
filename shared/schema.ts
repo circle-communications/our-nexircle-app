@@ -2299,14 +2299,15 @@ export type InsertPlanFeatureDefinition = z.infer<typeof insertPlanFeatureDefini
 export type PlanFeatureDefinition = typeof planFeatureDefinitions.$inferSelect;
 
 // Tenant subscriptions (tracks which plan each tenant is on)
+// 8-state subscription lifecycle - each tenant must have exactly ONE subscription record
 export const tenantSubscriptionStatusEnum = pgEnum("tenant_subscription_status", [
+  "trial",
   "active",
-  "trialing",
-  "past_due",
-  "cancelled",
-  "paused",
-  "pending",
   "grace_period",
+  "past_due",
+  "suspended",
+  "cancelled",
+  "expired",
   "blocked"
 ]);
 
@@ -2349,7 +2350,7 @@ export const tenantSubscriptions = pgTable("tenant_subscriptions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
-  tenantIdIdx: index("tenant_subscriptions_tenant_id_idx").on(table.tenantId),
+  tenantIdUnique: uniqueIndex("tenant_subscriptions_tenant_id_unique").on(table.tenantId),
   planIdIdx: index("tenant_subscriptions_plan_id_idx").on(table.planId),
   statusIdx: index("tenant_subscriptions_status_idx").on(table.status),
 }));
