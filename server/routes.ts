@@ -12,7 +12,6 @@ import { pdfGenerator, type InvoiceData, type EstimateData, type PaymentReceiptD
 import { tenantProvisioning } from "./services/tenant-provisioning";
 import { 
   requireAuth, 
-  requireActiveTenant,
   requireSuperAdmin, 
   requireTenantAdmin, 
   requireTenantMember,
@@ -211,14 +210,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Invalid email or password" });
       }
 
-      // Check if account is inactive (completely blocked)
-      if (user.status === "inactive") {
-        return res.status(403).json({ error: "Account is inactive. Please contact support." });
+      // Check if account is suspended
+      if (user.status === "suspended" || user.status === "inactive") {
+        return res.status(403).json({ error: "Account is suspended or inactive" });
       }
-
-      // Suspended users CAN login but will be redirected to payment page
-      // We allow authentication but flag the suspended status
-      const isSuspended = user.status === "suspended";
 
       // Generate JWT token with tenant info
       const authToken = generateAuthToken({
@@ -236,8 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { password: _, ...userWithoutPassword } = user;
       res.json({
         user: userWithoutPassword,
-        message: isSuspended ? "Account suspended - payment required" : "Login successful",
-        isSuspended,
+        message: "Login successful",
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -1005,7 +999,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/clients", requireAuth, requireActiveTenant, async (req, res) => {
+  app.get("/api/clients", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const clients = await storage.getAllClients(ctx);
@@ -1133,7 +1127,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/clients", requireAuth, requireActiveTenant, async (req, res) => {
+  app.post("/api/clients", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const validatedData = insertClientSchema.parse(req.body);
@@ -1492,7 +1486,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/invoices", requireAuth, requireActiveTenant, async (req, res) => {
+  app.get("/api/invoices", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const invoices = await storage.getAllInvoices(ctx);
@@ -1653,7 +1647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/invoices", requireAuth, requireActiveTenant, async (req, res) => {
+  app.post("/api/invoices", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const { items, ...invoiceData } = req.body;
