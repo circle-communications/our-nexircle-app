@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Bell, Check, CheckCheck, Trash2, X } from "lucide-react";
+import { Bell, Check, CheckCheck, Trash2, X, AlertTriangle, AlertCircle, CheckCircle2, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -13,13 +13,13 @@ import { Separator } from "@/components/ui/separator";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { formatDistanceToNow } from "date-fns";
 import { useLocation } from "wouter";
-import type { Notification } from "@shared/schema";
+import type { TenantNotification } from "@shared/schema";
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [, setLocation] = useLocation();
 
-  const { data: notifications = [], isLoading } = useQuery<Notification[]>({
+  const { data: notifications = [], isLoading } = useQuery<TenantNotification[]>({
     queryKey: ["/api/notifications"],
     refetchInterval: 30000,
   });
@@ -33,7 +33,7 @@ export function NotificationBell() {
 
   const markAsReadMutation = useMutation({
     mutationFn: async (id: string) => {
-      return apiRequest("PATCH", `/api/notifications/${id}/read`);
+      return apiRequest("POST", `/api/notifications/${id}/read`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
@@ -61,30 +61,27 @@ export function NotificationBell() {
     },
   });
 
-  const handleNotificationClick = (notification: Notification) => {
+  const handleNotificationClick = (notification: TenantNotification) => {
     if (!notification.isRead) {
       markAsReadMutation.mutate(notification.id);
     }
-    if (notification.link) {
-      setLocation(notification.link);
+    if (notification.actionUrl) {
+      setLocation(notification.actionUrl);
       setOpen(false);
     }
   };
 
   const getNotificationIcon = (type: string) => {
     switch (type) {
-      case "invoice_due_soon":
-        return <span className="text-amber-500">!</span>;
-      case "invoice_overdue":
-        return <span className="text-red-500">!!</span>;
-      case "payment_received":
-        return <span className="text-green-500">$</span>;
-      case "estimate_accepted":
-        return <span className="text-green-500">✓</span>;
-      case "estimate_rejected":
-        return <span className="text-red-500">✗</span>;
+      case "critical":
+        return <AlertCircle className="h-3 w-3 text-destructive" />;
+      case "warning":
+        return <AlertTriangle className="h-3 w-3 text-yellow-500" />;
+      case "success":
+        return <CheckCircle2 className="h-3 w-3 text-green-500" />;
+      case "info":
       default:
-        return <Bell className="h-3 w-3" />;
+        return <Info className="h-3 w-3 text-blue-500" />;
     }
   };
 

@@ -4213,6 +4213,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ========== TENANT NOTIFICATIONS (In-App Bell Icon) ==========
+
+  app.get("/api/notifications", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      const notifications = await storage.getTenantNotifications(req.user.tenantId, req.user.id);
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching tenant notifications:", error);
+      res.status(500).json({ error: "Failed to fetch notifications" });
+    }
+  });
+
+  app.get("/api/notifications/unread-count", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      const count = await storage.getUnreadNotificationCount(req.user.tenantId, req.user.id);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching unread count:", error);
+      res.status(500).json({ error: "Failed to fetch unread count" });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", requireAuth, async (req, res) => {
+    try {
+      const notification = await storage.markNotificationRead(req.params.id);
+      if (!notification) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+      res.json(notification);
+    } catch (error) {
+      console.error("Error marking notification read:", error);
+      res.status(500).json({ error: "Failed to mark notification read" });
+    }
+  });
+
+  app.post("/api/notifications/mark-all-read", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      const count = await storage.markAllNotificationsRead(req.user.tenantId, req.user.id);
+      res.json({ markedRead: count });
+    } catch (error) {
+      console.error("Error marking all notifications read:", error);
+      res.status(500).json({ error: "Failed to mark notifications read" });
+    }
+  });
+
+  app.delete("/api/notifications/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteTenantNotification(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Notification not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting notification:", error);
+      res.status(500).json({ error: "Failed to delete notification" });
+    }
+  });
+
+  // ========== SUBSCRIPTION STATUS ENDPOINT ==========
+
+  app.get("/api/subscription/status", requireAuth, async (req, res) => {
+    try {
+      if (!req.user?.tenantId) {
+        return res.status(400).json({ error: "No tenant context" });
+      }
+      
+      const tenant = await storage.getTenant(req.user.tenantId);
+      if (!tenant) {
+        return res.status(404).json({ error: "Tenant not found" });
+      }
+      
+      const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
+      const restrictions = subscriptionLifecycleService.getStatusRestrictions(tenant.status as any);
+      
+      res.json({
+        status: tenant.status,
+        trialEndsAt: tenant.trialEndsAt,
+        subscriptionEndsAt: tenant.subscriptionEndsAt,
+        restrictions
+      });
+    } catch (error) {
+      console.error("Error fetching subscription status:", error);
+      res.status(500).json({ error: "Failed to fetch subscription status" });
+    }
+  });
+
   app.get("/api/reports/analytics", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
@@ -9861,6 +9956,161 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting tenant:", error);
       res.status(500).json({ error: "Failed to delete tenant" });
+    }
+  });
+
+  // ========== SUBSCRIPTION LIFECYCLE MANAGEMENT ==========
+
+  app.post("/api/superadmin/tenants/:id/extend-trial", requireSuperAdmin, requirePermission('tenants:update'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { days } = req.body;
+      
+      if (!days || typeof days !== 'number' || days < 1 || days > 90) {
+        return res.status(400).json({ error: "Days must be between 1 and 90" });
+      }
+      
+      const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
+      const result = await subscriptionLifecycleService.extendTrial(id, days, req.user!.userId);
+      
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "trial_extended",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Trial extended by ${days} days`,
+        changes: JSON.stringify({ days }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true, message: `Trial extended by ${days} days` });
+    } catch (error) {
+      console.error("Error extending trial:", error);
+      res.status(500).json({ error: "Failed to extend trial" });
+    }
+  });
+
+  app.post("/api/superadmin/tenants/:id/force-suspend", requireSuperAdmin, requirePermission('tenants:suspend'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { reason } = req.body;
+      
+      const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
+      const result = await subscriptionLifecycleService.forceSuspend(id, reason || "Suspended by administrator", req.user!.userId);
+      
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_force_suspended",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Tenant force suspended: ${reason || "No reason provided"}`,
+        changes: JSON.stringify({ reason }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error force suspending tenant:", error);
+      res.status(500).json({ error: "Failed to suspend tenant" });
+    }
+  });
+
+  app.post("/api/superadmin/tenants/:id/block", requireSuperAdmin, requirePermission('tenants:suspend'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { reason } = req.body;
+      
+      const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
+      const result = await subscriptionLifecycleService.forceBlock(id, reason || "Blocked by administrator", req.user!.userId);
+      
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_blocked",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Tenant blocked: ${reason || "No reason provided"}`,
+        changes: JSON.stringify({ reason }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error blocking tenant:", error);
+      res.status(500).json({ error: "Failed to block tenant" });
+    }
+  });
+
+  app.post("/api/superadmin/tenants/:id/reactivate", requireSuperAdmin, requirePermission('tenants:suspend'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { reason } = req.body;
+      
+      const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
+      const result = await subscriptionLifecycleService.reactivate(id, req.user!.userId, reason);
+      
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+      
+      await storage.createPlatformAuditLog({
+        adminUserId: req.user!.userId,
+        action: "tenant_reactivated",
+        resourceType: "tenant",
+        resourceId: id,
+        tenantId: id,
+        description: `Tenant reactivated: ${reason || "Reactivated by admin"}`,
+        changes: JSON.stringify({ reason }),
+        ipAddress: req.ip,
+        userAgent: req.get("user-agent"),
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error reactivating tenant:", error);
+      res.status(500).json({ error: "Failed to reactivate tenant" });
+    }
+  });
+
+  app.get("/api/superadmin/tenants/:id/subscription-events", requireSuperAdmin, requirePermission('tenants:view'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const limit = parseInt(req.query.limit as string) || 50;
+      
+      const events = await storage.getSubscriptionEvents(id, limit);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching subscription events:", error);
+      res.status(500).json({ error: "Failed to fetch subscription events" });
+    }
+  });
+
+  app.get("/api/superadmin/tenants/:id/subscription-payments", requireSuperAdmin, requirePermission('billing:view'), async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const payments = await storage.getSubscriptionPayments(id);
+      res.json(payments);
+    } catch (error) {
+      console.error("Error fetching subscription payments:", error);
+      res.status(500).json({ error: "Failed to fetch subscription payments" });
     }
   });
 

@@ -27,6 +27,7 @@ Preferred communication style: Simple, everyday language.
 - **Enhanced Financial Analytics:** Two-tier dashboard with KPI cards and responsive visualization grid. Features 12-month historical trends, period-over-period comparisons, client segmentation (VIP/Regular/Occasional), payment reliability bands, and a Top Clients Leaderboard.
 - **Customer Portal:** Magic link authentication, client-scoped dashboard showing invoices, estimates, payments, outstanding balance, and overdue items. Clients can view and approve/decline estimates.
 - **Automated Tenant Provisioning:** Welcome emails for new tenants, background trial monitor for reminders and automatic suspension, default trial tier limits and settings.
+- **Subscription Lifecycle Management:** 8-state subscription lifecycle (trial, active, grace_period, past_due, suspended, cancelled, expired, blocked) with automated status transitions, in-app tenant notifications via bell icon, email announcements for status changes, and centralized access control middleware enforcing restrictions per status. Super admin controls include force suspend, extend trial, block, reactivate, and viewing subscription events/payments audit logs.
 
 ### Data Storage
 - **Database:** PostgreSQL (Neon serverless) via Drizzle ORM.

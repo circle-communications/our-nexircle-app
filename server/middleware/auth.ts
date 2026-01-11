@@ -271,3 +271,153 @@ export function setAuthCookie(res: Response, token: string): void {
     path: '/',
   });
 }
+
+/**
+ * Subscription status types
+ */
+export type SubscriptionStatus = 
+  | "trial" 
+  | "active" 
+  | "grace_period" 
+  | "past_due" 
+  | "suspended" 
+  | "cancelled" 
+  | "expired" 
+  | "blocked";
+
+/**
+ * Get subscription restrictions for a given status
+ */
+export function getSubscriptionRestrictions(status: SubscriptionStatus) {
+  const restrictions: Record<SubscriptionStatus, {
+    canAccessApp: boolean;
+    canCreateInvoices: boolean;
+    canAccessDashboard: boolean;
+    canManageTeam: boolean;
+    showWarningBanner: boolean;
+  }> = {
+    trial: {
+      canAccessApp: true,
+      canCreateInvoices: true,
+      canAccessDashboard: true,
+      canManageTeam: true,
+      showWarningBanner: false
+    },
+    active: {
+      canAccessApp: true,
+      canCreateInvoices: true,
+      canAccessDashboard: true,
+      canManageTeam: true,
+      showWarningBanner: false
+    },
+    grace_period: {
+      canAccessApp: true,
+      canCreateInvoices: true,
+      canAccessDashboard: true,
+      canManageTeam: false,
+      showWarningBanner: true
+    },
+    past_due: {
+      canAccessApp: true,
+      canCreateInvoices: false,
+      canAccessDashboard: true,
+      canManageTeam: false,
+      showWarningBanner: true
+    },
+    suspended: {
+      canAccessApp: false,
+      canCreateInvoices: false,
+      canAccessDashboard: false,
+      canManageTeam: false,
+      showWarningBanner: false
+    },
+    cancelled: {
+      canAccessApp: true,
+      canCreateInvoices: false,
+      canAccessDashboard: true,
+      canManageTeam: false,
+      showWarningBanner: true
+    },
+    expired: {
+      canAccessApp: false,
+      canCreateInvoices: false,
+      canAccessDashboard: false,
+      canManageTeam: false,
+      showWarningBanner: false
+    },
+    blocked: {
+      canAccessApp: false,
+      canCreateInvoices: false,
+      canAccessDashboard: false,
+      canManageTeam: false,
+      showWarningBanner: false
+    }
+  };
+  
+  return restrictions[status] || restrictions.active;
+}
+
+/**
+ * Middleware factory to check subscription status restrictions
+ * 
+ * @param requiredPermission - The permission to check (e.g., 'canCreateInvoices')
+ */
+export function requireSubscription(
+  requiredPermission: 'canAccessApp' | 'canCreateInvoices' | 'canAccessDashboard' | 'canManageTeam'
+) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = (req as any).user;
+      
+      if (!user?.tenantId) {
+        next();
+        return;
+      }
+      
+      const { storage } = await import('../storage');
+      const tenant = await storage.getTenant(user.tenantId);
+      
+      if (!tenant) {
+        res.status(404).json({ error: "Tenant not found" });
+        return;
+      }
+      
+      const status = tenant.status as SubscriptionStatus;
+      const restrictions = getSubscriptionRestrictions(status);
+      
+      if (!restrictions[requiredPermission]) {
+        const statusMessages: Record<string, string> = {
+          suspended: "Your account has been suspended. Please contact support.",
+          expired: "Your subscription has expired. Please renew to continue.",
+          blocked: "Your account has been blocked. Please contact support.",
+          past_due: "Your account is past due. Please update your payment method.",
+          cancelled: "Your subscription has been cancelled. Please resubscribe.",
+          grace_period: "Your payment is overdue. Please update your payment method."
+        };
+        
+        res.status(403).json({ 
+          error: statusMessages[status] || "Access denied",
+          subscriptionStatus: status,
+          restriction: requiredPermission
+        });
+        return;
+      }
+      
+      (req as any).subscriptionStatus = status;
+      (req as any).subscriptionRestrictions = restrictions;
+      
+      next();
+    } catch (error) {
+      console.error("Subscription check error:", error);
+      next();
+    }
+  };
+}
+
+/**
+ * Simple middleware to check if tenant has app access
+ * Blocks suspended/expired/blocked tenants entirely
+ */
+export function requireActiveSubscription(req: Request, res: Response, next: NextFunction): void {
+  requireSubscription('canAccessApp')(req, res, next);
+}

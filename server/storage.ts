@@ -683,6 +683,26 @@ export interface IStorage {
   getActiveImpersonationSessions(): Promise<schema.ImpersonationSession[]>;
   getImpersonationHistory(superAdminId?: string): Promise<schema.ImpersonationSession[]>;
   incrementImpersonationActions(id: string): Promise<void>;
+  
+  // ========== SUBSCRIPTION LIFECYCLE ==========
+  
+  // Subscription Payments
+  getSubscriptionPayments(tenantId: string): Promise<schema.SubscriptionPayment[]>;
+  createSubscriptionPayment(payment: schema.InsertSubscriptionPayment): Promise<schema.SubscriptionPayment>;
+  updateSubscriptionPaymentStatus(id: string, status: string, failureReason?: string): Promise<schema.SubscriptionPayment | undefined>;
+  
+  // Subscription Events (Audit Log)
+  getSubscriptionEvents(tenantId: string, limit?: number): Promise<schema.SubscriptionEvent[]>;
+  createSubscriptionEvent(event: schema.InsertSubscriptionEvent): Promise<schema.SubscriptionEvent>;
+  getSubscriptionEventsByType(eventType: string, limit?: number): Promise<schema.SubscriptionEvent[]>;
+  
+  // Tenant Notifications (In-App)
+  getTenantNotifications(tenantId: string, userId?: string): Promise<schema.TenantNotification[]>;
+  getUnreadNotificationCount(tenantId: string, userId?: string): Promise<number>;
+  createTenantNotification(notification: schema.InsertTenantNotification): Promise<schema.TenantNotification>;
+  markNotificationRead(id: string): Promise<schema.TenantNotification | undefined>;
+  markAllNotificationsRead(tenantId: string, userId?: string): Promise<number>;
+  deleteTenantNotification(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -7518,6 +7538,125 @@ export class DatabaseStorage implements IStorage {
     await db.update(schema.impersonationSessions)
       .set({ actionsPerformed: sql`actions_performed + 1` })
       .where(eq(schema.impersonationSessions.id, id));
+  }
+
+  // =====================================================
+  // SUBSCRIPTION LIFECYCLE
+  // =====================================================
+
+  async getSubscriptionPayments(tenantId: string): Promise<schema.SubscriptionPayment[]> {
+    return await db.select().from(schema.subscriptionPayments)
+      .where(eq(schema.subscriptionPayments.tenantId, tenantId))
+      .orderBy(desc(schema.subscriptionPayments.createdAt));
+  }
+
+  async createSubscriptionPayment(payment: schema.InsertSubscriptionPayment): Promise<schema.SubscriptionPayment> {
+    const [created] = await db.insert(schema.subscriptionPayments)
+      .values({ ...payment, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async updateSubscriptionPaymentStatus(id: string, status: string, failureReason?: string): Promise<schema.SubscriptionPayment | undefined> {
+    const [updated] = await db.update(schema.subscriptionPayments)
+      .set({ status: status as any, failureReason })
+      .where(eq(schema.subscriptionPayments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getSubscriptionEvents(tenantId: string, limit: number = 100): Promise<schema.SubscriptionEvent[]> {
+    return await db.select().from(schema.subscriptionEvents)
+      .where(eq(schema.subscriptionEvents.tenantId, tenantId))
+      .orderBy(desc(schema.subscriptionEvents.createdAt))
+      .limit(limit);
+  }
+
+  async createSubscriptionEvent(event: schema.InsertSubscriptionEvent): Promise<schema.SubscriptionEvent> {
+    const [created] = await db.insert(schema.subscriptionEvents)
+      .values({ ...event, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async getSubscriptionEventsByType(eventType: string, limit: number = 100): Promise<schema.SubscriptionEvent[]> {
+    return await db.select().from(schema.subscriptionEvents)
+      .where(eq(schema.subscriptionEvents.eventType, eventType as any))
+      .orderBy(desc(schema.subscriptionEvents.createdAt))
+      .limit(limit);
+  }
+
+  async getTenantNotifications(tenantId: string, userId?: string): Promise<schema.TenantNotification[]> {
+    const conditions = [eq(schema.tenantNotifications.tenantId, tenantId)];
+    if (userId) {
+      conditions.push(
+        or(
+          eq(schema.tenantNotifications.userId, userId),
+          sql`${schema.tenantNotifications.userId} IS NULL`
+        ) as any
+      );
+    }
+    return await db.select().from(schema.tenantNotifications)
+      .where(and(...conditions))
+      .orderBy(desc(schema.tenantNotifications.createdAt));
+  }
+
+  async getUnreadNotificationCount(tenantId: string, userId?: string): Promise<number> {
+    const conditions = [
+      eq(schema.tenantNotifications.tenantId, tenantId),
+      eq(schema.tenantNotifications.isRead, false)
+    ];
+    if (userId) {
+      conditions.push(
+        or(
+          eq(schema.tenantNotifications.userId, userId),
+          sql`${schema.tenantNotifications.userId} IS NULL`
+        ) as any
+      );
+    }
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.tenantNotifications)
+      .where(and(...conditions));
+    return Number(result[0]?.count || 0);
+  }
+
+  async createTenantNotification(notification: schema.InsertTenantNotification): Promise<schema.TenantNotification> {
+    const [created] = await db.insert(schema.tenantNotifications)
+      .values({ ...notification, id: crypto.randomUUID() })
+      .returning();
+    return created;
+  }
+
+  async markNotificationRead(id: string): Promise<schema.TenantNotification | undefined> {
+    const [updated] = await db.update(schema.tenantNotifications)
+      .set({ isRead: true })
+      .where(eq(schema.tenantNotifications.id, id))
+      .returning();
+    return updated;
+  }
+
+  async markAllNotificationsRead(tenantId: string, userId?: string): Promise<number> {
+    const conditions = [eq(schema.tenantNotifications.tenantId, tenantId)];
+    if (userId) {
+      conditions.push(
+        or(
+          eq(schema.tenantNotifications.userId, userId),
+          sql`${schema.tenantNotifications.userId} IS NULL`
+        ) as any
+      );
+    }
+    const result = await db.update(schema.tenantNotifications)
+      .set({ isRead: true })
+      .where(and(...conditions))
+      .returning();
+    return result.length;
+  }
+
+  async deleteTenantNotification(id: string): Promise<boolean> {
+    const result = await db.delete(schema.tenantNotifications)
+      .where(eq(schema.tenantNotifications.id, id))
+      .returning();
+    return result.length > 0;
   }
 }
 

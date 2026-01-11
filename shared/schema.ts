@@ -5,13 +5,16 @@ import { z } from "zod";
 
 // ===== MULTI-TENANT ARCHITECTURE =====
 
-// Tenant/Organization Status
+// Tenant/Organization Status - 8-state subscription lifecycle
 export const tenantStatusEnum = pgEnum("tenant_status", [
-  "active",
   "trial",
+  "active",
+  "grace_period",
+  "past_due",
   "suspended",
   "cancelled",
-  "expired"
+  "expired",
+  "blocked"
 ]);
 
 // Tenants (Organizations) - Main multi-tenant table
@@ -2302,7 +2305,9 @@ export const tenantSubscriptionStatusEnum = pgEnum("tenant_subscription_status",
   "past_due",
   "cancelled",
   "paused",
-  "pending"
+  "pending",
+  "grace_period",
+  "blocked"
 ]);
 
 export const tenantSubscriptions = pgTable("tenant_subscriptions", {
@@ -3649,3 +3654,122 @@ export const insertExchangeRateSchema = createInsertSchema(exchangeRates).omit({
 
 export type InsertExchangeRate = z.infer<typeof insertExchangeRateSchema>;
 export type ExchangeRate = typeof exchangeRates.$inferSelect;
+
+// ===== SUBSCRIPTION LIFECYCLE SYSTEM =====
+
+// Subscription payment status
+export const subscriptionPaymentStatusEnum = pgEnum("subscription_payment_status", [
+  "pending",
+  "success",
+  "failed",
+  "refunded"
+]);
+
+// Subscription payments (payment history for subscriptions)
+export const subscriptionPayments = pgTable("subscription_payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  subscriptionId: varchar("subscription_id").references(() => tenantSubscriptions.id, { onDelete: "set null" }),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  currency: varchar("currency", { length: 3 }).default("USD").notNull(),
+  status: subscriptionPaymentStatusEnum("status").default("pending").notNull(),
+  gateway: text("gateway"), // stripe, paypal, razorpay, etc.
+  transactionId: text("transaction_id"),
+  failureReason: text("failure_reason"),
+  metadata: text("metadata"), // JSON: additional payment details
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("subscription_payments_tenant_id_idx").on(table.tenantId),
+  subscriptionIdIdx: index("subscription_payments_subscription_id_idx").on(table.subscriptionId),
+  statusIdx: index("subscription_payments_status_idx").on(table.status),
+}));
+
+export const insertSubscriptionPaymentSchema = createInsertSchema(subscriptionPayments).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSubscriptionPayment = z.infer<typeof insertSubscriptionPaymentSchema>;
+export type SubscriptionPayment = typeof subscriptionPayments.$inferSelect;
+
+// Subscription event types for audit logging
+export const subscriptionEventTypeEnum = pgEnum("subscription_event_type", [
+  "trial_started",
+  "trial_ending",
+  "trial_expired",
+  "payment_success",
+  "payment_failed",
+  "grace_period_started",
+  "past_due_started",
+  "suspended",
+  "reactivated",
+  "cancelled",
+  "expired",
+  "blocked",
+  "unblocked",
+  "plan_upgraded",
+  "plan_downgraded"
+]);
+
+// Subscription events (audit log for all subscription changes)
+export const subscriptionEvents = pgTable("subscription_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  subscriptionId: varchar("subscription_id").references(() => tenantSubscriptions.id, { onDelete: "set null" }),
+  eventType: subscriptionEventTypeEnum("event_type").notNull(),
+  oldStatus: text("old_status"),
+  newStatus: text("new_status"),
+  triggeredBy: text("triggered_by").default("system"), // system, admin, user
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  metadata: text("metadata"), // JSON: additional event details
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("subscription_events_tenant_id_idx").on(table.tenantId),
+  eventTypeIdx: index("subscription_events_event_type_idx").on(table.eventType),
+  createdAtIdx: index("subscription_events_created_at_idx").on(table.createdAt),
+}));
+
+export const insertSubscriptionEventSchema = createInsertSchema(subscriptionEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSubscriptionEvent = z.infer<typeof insertSubscriptionEventSchema>;
+export type SubscriptionEvent = typeof subscriptionEvents.$inferSelect;
+
+// Tenant notification types
+export const tenantNotificationTypeEnum = pgEnum("tenant_notification_type", [
+  "info",
+  "warning",
+  "critical",
+  "success"
+]);
+
+// Tenant notifications (in-app notifications per tenant)
+export const tenantNotifications = pgTable("tenant_notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }), // null = all users in tenant
+  title: text("title").notNull(),
+  message: text("message").notNull(),
+  type: tenantNotificationTypeEnum("type").default("info").notNull(),
+  isRead: boolean("is_read").default(false).notNull(),
+  actionUrl: text("action_url"), // optional link to relevant page
+  actionLabel: text("action_label"), // optional button text
+  metadata: text("metadata"), // JSON: additional context
+  expiresAt: timestamp("expires_at"), // optional auto-dismiss
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tenantIdIdx: index("tenant_notifications_tenant_id_idx").on(table.tenantId),
+  userIdIdx: index("tenant_notifications_user_id_idx").on(table.userId),
+  isReadIdx: index("tenant_notifications_is_read_idx").on(table.isRead),
+  createdAtIdx: index("tenant_notifications_created_at_idx").on(table.createdAt),
+}));
+
+export const insertTenantNotificationSchema = createInsertSchema(tenantNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTenantNotification = z.infer<typeof insertTenantNotificationSchema>;
+export type TenantNotification = typeof tenantNotifications.$inferSelect;
