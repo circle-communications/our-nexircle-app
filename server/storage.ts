@@ -713,6 +713,16 @@ export interface IStorage {
   
   // Plan Change History
   createPlanChangeHistory(history: schema.InsertPlanChangeHistory): Promise<schema.PlanChangeHistory>;
+  
+  // ========== PLAN LIMIT USAGE TRACKING ==========
+  getTenantUserCount(tenantId: string): Promise<number>;
+  getTenantClientCount(tenantId: string): Promise<number>;
+  getTenantInvoiceCountSince(tenantId: string, since: Date): Promise<number>;
+  getTenantEstimateCountSince(tenantId: string, since: Date): Promise<number>;
+  getTenantItemCount(tenantId: string): Promise<number>;
+  getTenantProjectCount(tenantId: string): Promise<number>;
+  getTenantActiveRecurringInvoiceCount(tenantId: string): Promise<number>;
+  getTenantActiveIntegrationCount(tenantId: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -7707,6 +7717,79 @@ export class DatabaseStorage implements IStorage {
       .values({ ...history, id: crypto.randomUUID() })
       .returning();
     return created;
+  }
+
+  // ========== PLAN LIMIT USAGE TRACKING ==========
+  
+  async getTenantUserCount(tenantId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.users)
+      .where(and(
+        eq(schema.users.tenantId, tenantId),
+        eq(schema.users.status, "active")
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantClientCount(tenantId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.clients)
+      .where(eq(schema.clients.tenantId, tenantId));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantInvoiceCountSince(tenantId: string, since: Date): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.invoices)
+      .where(and(
+        eq(schema.invoices.tenantId, tenantId),
+        sql`${schema.invoices.createdAt} >= ${since}`
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantEstimateCountSince(tenantId: string, since: Date): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.estimates)
+      .where(and(
+        eq(schema.estimates.tenantId, tenantId),
+        sql`${schema.estimates.createdAt} >= ${since}`
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantItemCount(tenantId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.items)
+      .where(eq(schema.items.tenantId, tenantId));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantProjectCount(tenantId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.projects)
+      .where(eq(schema.projects.tenantId, tenantId));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantActiveRecurringInvoiceCount(tenantId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.recurringInvoices)
+      .where(and(
+        eq(schema.recurringInvoices.tenantId, tenantId),
+        eq(schema.recurringInvoices.status, "active")
+      ));
+    return Number(result[0]?.count || 0);
+  }
+
+  async getTenantActiveIntegrationCount(tenantId: string): Promise<number> {
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(schema.integrations)
+      .where(and(
+        eq(schema.integrations.tenantId, tenantId),
+        eq(schema.integrations.isEnabled, true)
+      ));
+    return Number(result[0]?.count || 0);
   }
 }
 

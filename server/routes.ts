@@ -20,6 +20,8 @@ import {
   setAuthCookie
 } from "./middleware/auth";
 import { requirePermission, getPermissionsForRole, type SuperAdminRole } from "./middleware/superAdminRbac";
+import { requirePlanLimit, requireFeature, validateCreateOperation } from "./middleware/plan-enforcement";
+import { planLimitsService } from "./services/plan-limits";
 import { createRLSContext } from './rls-context';
 import multer from "multer";
 import { Storage } from "@google-cloud/storage";
@@ -799,7 +801,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/team-invitations", requireAuth, async (req, res) => {
+  app.post("/api/team-invitations", requireAuth, requirePlanLimit("user"), requireFeature("teamManagement"), async (req, res) => {
     try {
       // Only admins can send invitations
       if (req.user.role !== "admin") {
@@ -1127,7 +1129,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/clients", requireAuth, async (req, res) => {
+  app.post("/api/clients", requireAuth, requirePlanLimit("client"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const validatedData = insertClientSchema.parse(req.body);
@@ -1364,7 +1366,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/items", requireAuth, async (req, res) => {
+  app.post("/api/items", requireAuth, requirePlanLimit("item"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const validatedData = insertItemSchema.parse(req.body);
@@ -1647,7 +1649,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/invoices", requireAuth, async (req, res) => {
+  app.post("/api/invoices", requireAuth, requirePlanLimit("invoice"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const { items, ...invoiceData } = req.body;
@@ -2005,7 +2007,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/estimates", requireAuth, async (req, res) => {
+  app.post("/api/estimates", requireAuth, requirePlanLimit("estimate"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const { items, ...estimateData } = req.body;
@@ -4296,11 +4298,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { subscriptionLifecycleService } = await import("./services/subscription-lifecycle");
       const restrictions = subscriptionLifecycleService.getStatusRestrictions(tenant.status as any);
       
+      const planEnforcement = await planLimitsService.getPlanEnforcement(req.user.tenantId);
+      
       res.json({
         status: tenant.status,
         trialEndsAt: tenant.trialEndsAt,
         subscriptionEndsAt: tenant.subscriptionEndsAt,
-        restrictions
+        restrictions,
+        planEnforcement
       });
     } catch (error) {
       console.error("Error fetching subscription status:", error);
@@ -5373,7 +5378,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create recurring invoice with items
-  app.post("/api/recurring-invoices", requireAuth, async (req, res) => {
+  app.post("/api/recurring-invoices", requireAuth, requirePlanLimit("recurring_invoice"), requireFeature("recurringInvoices"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const { items, ...recurringInvoiceData } = req.body;
@@ -6749,7 +6754,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/integrations", requireAuth, async (req, res) => {
+  app.post("/api/integrations", requireAuth, requirePlanLimit("integration"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const integration = await storage.createIntegration(ctx, req.body);
@@ -8856,7 +8861,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/projects", requireAuth, async (req, res) => {
+  app.post("/api/projects", requireAuth, requirePlanLimit("project"), requireFeature("projectManagement"), async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);
       const projectData = insertProjectSchema.parse(req.body);
