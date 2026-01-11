@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
-import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X, BarChart3 } from "lucide-react";
+import { Building2, CreditCard, Bell, Users, FileText, CheckCircle2, XCircle, Loader2, MessageSquare, Info, ExternalLink, AlertCircle, Clock, Plus, Trash2, Mail, Palette, User, Edit, ZoomIn, X, BarChart3, Check } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
