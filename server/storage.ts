@@ -17,6 +17,7 @@ import type {
   RecurringInvoiceItem, InsertRecurringInvoiceItem,
   CreditNote, InsertCreditNote,
   CreditNoteItem, InsertCreditNoteItem,
+  CreditApplication, InsertCreditApplication,
   Integration, InsertIntegration,
   IntegrationEvent, InsertIntegrationEvent,
   DeliveryNote, InsertDeliveryNote,
@@ -329,6 +330,18 @@ export interface IStorage {
     cancelled: number;
     totalValue: string;
   }>;
+  
+  // Credit Note Enhanced Operations
+  getAvailableCredits(ctx: RLSContext, clientId?: string): Promise<CreditNote[]>;
+  getClientCreditBalance(ctx: RLSContext, clientId: string): Promise<{ available: string; applied: string; expired: string; total: string }>;
+  getAllClientCreditBalances(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; available: string; creditCount: number }>>;
+  applyCreditToInvoice(ctx: RLSContext, creditNoteId: string, invoiceId: string, amount: string, appliedBy?: string): Promise<CreditApplication>;
+  autoApplyCreditsToInvoice(ctx: RLSContext, invoiceId: string): Promise<CreditApplication[]>;
+  getCreditApplications(ctx: RLSContext, creditNoteId: string): Promise<CreditApplication[]>;
+  getCreditApplicationsForInvoice(ctx: RLSContext, invoiceId: string): Promise<CreditApplication[]>;
+  reverseCreditApplication(ctx: RLSContext, applicationId: string, reason: string, reversedBy?: string): Promise<CreditApplication | undefined>;
+  getExpiringCredits(ctx: RLSContext, days: number): Promise<CreditNote[]>;
+  processExpiredCredits(ctx: RLSContext): Promise<number>;
 
   // Analytics - Tenant-scoped
   getRevenueByClient(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; revenue: string }>>;
@@ -2342,6 +2355,316 @@ export class DatabaseStorage implements IStorage {
       cancelled: allCreditNotes.filter(cn => cn.status === 'cancelled').length,
       totalValue: totalValue.toFixed(2),
     };
+  }
+
+  async getAvailableCredits(ctx: RLSContext, clientId?: string): Promise<CreditNote[]> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    
+    const conditions = [
+      eq(schema.creditNotes.tenantId, tenantId),
+      or(
+        eq(schema.creditNotes.status, 'issued'),
+        eq(schema.creditNotes.status, 'partially_applied')
+      ),
+    ];
+    
+    if (clientId) {
+      conditions.push(eq(schema.creditNotes.clientId, clientId));
+    }
+    
+    const credits = await db.select()
+      .from(schema.creditNotes)
+      .where(and(...conditions))
+      .orderBy(asc(schema.creditNotes.expiresAt), asc(schema.creditNotes.creditNoteDate));
+    
+    return credits.filter(cn => {
+      const remaining = parseFloat(cn.remainingAmount || cn.total);
+      const notExpired = !cn.expiresAt || new Date(cn.expiresAt) > now;
+      return remaining > 0 && notExpired;
+    });
+  }
+
+  async getClientCreditBalance(ctx: RLSContext, clientId: string): Promise<{ available: string; applied: string; expired: string; total: string }> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    
+    const allCredits = await db.select()
+      .from(schema.creditNotes)
+      .where(and(
+        eq(schema.creditNotes.tenantId, tenantId),
+        eq(schema.creditNotes.clientId, clientId)
+      ));
+    
+    let available = 0;
+    let applied = 0;
+    let expired = 0;
+    let total = 0;
+    
+    for (const cn of allCredits) {
+      const cnTotal = parseFloat(cn.total);
+      const cnApplied = parseFloat(cn.appliedTotal || '0');
+      const cnRemaining = parseFloat(cn.remainingAmount || cn.total);
+      
+      total += cnTotal;
+      applied += cnApplied;
+      
+      if (cn.status === 'expired' || (cn.expiresAt && new Date(cn.expiresAt) <= now)) {
+        expired += cnRemaining;
+      } else if (cn.status === 'issued' || cn.status === 'partially_applied') {
+        available += cnRemaining;
+      }
+    }
+    
+    return {
+      available: available.toFixed(2),
+      applied: applied.toFixed(2),
+      expired: expired.toFixed(2),
+      total: total.toFixed(2),
+    };
+  }
+
+  async getAllClientCreditBalances(ctx: RLSContext): Promise<Array<{ clientId: string; clientName: string; available: string; creditCount: number }>> {
+    const tenantId = requireTenant(ctx);
+    const clients = await this.getAllClients(ctx);
+    const availableCredits = await this.getAvailableCredits(ctx);
+    
+    const clientBalances = new Map<string, { available: number; count: number }>();
+    
+    for (const credit of availableCredits) {
+      const existing = clientBalances.get(credit.clientId) || { available: 0, count: 0 };
+      existing.available += parseFloat(credit.remainingAmount || credit.total);
+      existing.count += 1;
+      clientBalances.set(credit.clientId, existing);
+    }
+    
+    const result = [];
+    for (const [clientId, balance] of clientBalances) {
+      const client = clients.find(c => c.id === clientId);
+      if (client && balance.available > 0) {
+        result.push({
+          clientId,
+          clientName: client.name,
+          available: balance.available.toFixed(2),
+          creditCount: balance.count,
+        });
+      }
+    }
+    
+    return result.sort((a, b) => parseFloat(b.available) - parseFloat(a.available));
+  }
+
+  async applyCreditToInvoice(ctx: RLSContext, creditNoteId: string, invoiceId: string, amount: string, appliedBy?: string): Promise<CreditApplication> {
+    const tenantId = requireTenant(ctx);
+    
+    const creditNote = await this.getCreditNote(ctx, creditNoteId);
+    if (!creditNote) throw new Error('Credit note not found');
+    
+    const invoice = await this.getInvoice(ctx, invoiceId);
+    if (!invoice) throw new Error('Invoice not found');
+    
+    if (creditNote.clientId !== invoice.clientId) {
+      throw new Error('Credit note and invoice must belong to the same client');
+    }
+    
+    const amountNum = parseFloat(amount);
+    const remainingCredit = parseFloat(creditNote.remainingAmount || creditNote.total);
+    
+    if (amountNum > remainingCredit) {
+      throw new Error('Amount exceeds available credit');
+    }
+    
+    const invoiceBalance = parseFloat(invoice.total) - parseFloat(invoice.paidAmount || '0');
+    if (amountNum > invoiceBalance) {
+      throw new Error('Amount exceeds invoice balance');
+    }
+    
+    const [application] = await db.insert(schema.creditApplications).values({
+      tenantId,
+      creditNoteId,
+      invoiceId,
+      amountApplied: amount,
+      appliedBy,
+    }).returning();
+    
+    const newRemainingCredit = (remainingCredit - amountNum).toFixed(2);
+    const newAppliedTotal = (parseFloat(creditNote.appliedTotal || '0') + amountNum).toFixed(2);
+    const newStatus = parseFloat(newRemainingCredit) <= 0 ? 'applied' : 'partially_applied';
+    
+    await db.update(schema.creditNotes)
+      .set({
+        remainingAmount: newRemainingCredit,
+        appliedTotal: newAppliedTotal,
+        lastAppliedAt: new Date(),
+        status: newStatus,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.creditNotes.id, creditNoteId));
+    
+    const newPaidAmount = (parseFloat(invoice.paidAmount || '0') + amountNum).toFixed(2);
+    const newInvoiceStatus = parseFloat(newPaidAmount) >= parseFloat(invoice.total) ? 'paid' : 
+      parseFloat(newPaidAmount) > 0 ? 'partially_paid' : invoice.status;
+    
+    await db.update(schema.invoices)
+      .set({
+        paidAmount: newPaidAmount,
+        status: newInvoiceStatus,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.invoices.id, invoiceId));
+    
+    return application;
+  }
+
+  async autoApplyCreditsToInvoice(ctx: RLSContext, invoiceId: string): Promise<CreditApplication[]> {
+    const invoice = await this.getInvoice(ctx, invoiceId);
+    if (!invoice) throw new Error('Invoice not found');
+    
+    const applications: CreditApplication[] = [];
+    let remainingBalance = parseFloat(invoice.total) - parseFloat(invoice.paidAmount || '0');
+    
+    if (remainingBalance <= 0) return applications;
+    
+    const availableCredits = await this.getAvailableCredits(ctx, invoice.clientId);
+    const autoApplyCredits = availableCredits.filter(cn => cn.autoApply);
+    
+    for (const credit of autoApplyCredits) {
+      if (remainingBalance <= 0) break;
+      
+      const creditRemaining = parseFloat(credit.remainingAmount || credit.total);
+      const amountToApply = Math.min(creditRemaining, remainingBalance);
+      
+      if (amountToApply > 0) {
+        const application = await this.applyCreditToInvoice(
+          ctx,
+          credit.id,
+          invoiceId,
+          amountToApply.toFixed(2)
+        );
+        applications.push(application);
+        remainingBalance -= amountToApply;
+      }
+    }
+    
+    return applications;
+  }
+
+  async getCreditApplications(ctx: RLSContext, creditNoteId: string): Promise<CreditApplication[]> {
+    const tenantId = requireTenant(ctx);
+    return db.select()
+      .from(schema.creditApplications)
+      .where(and(
+        eq(schema.creditApplications.creditNoteId, creditNoteId),
+        eq(schema.creditApplications.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.creditApplications.appliedAt));
+  }
+
+  async getCreditApplicationsForInvoice(ctx: RLSContext, invoiceId: string): Promise<CreditApplication[]> {
+    const tenantId = requireTenant(ctx);
+    return db.select()
+      .from(schema.creditApplications)
+      .where(and(
+        eq(schema.creditApplications.invoiceId, invoiceId),
+        eq(schema.creditApplications.tenantId, tenantId)
+      ))
+      .orderBy(desc(schema.creditApplications.appliedAt));
+  }
+
+  async reverseCreditApplication(ctx: RLSContext, applicationId: string, reason: string, reversedBy?: string): Promise<CreditApplication | undefined> {
+    const tenantId = requireTenant(ctx);
+    
+    const [application] = await db.select()
+      .from(schema.creditApplications)
+      .where(and(
+        eq(schema.creditApplications.id, applicationId),
+        eq(schema.creditApplications.tenantId, tenantId)
+      ));
+    
+    if (!application || application.reversedAt) return undefined;
+    
+    const amount = parseFloat(application.amountApplied);
+    
+    const creditNote = await this.getCreditNote(ctx, application.creditNoteId);
+    if (creditNote) {
+      const newRemaining = (parseFloat(creditNote.remainingAmount || '0') + amount).toFixed(2);
+      const newApplied = (parseFloat(creditNote.appliedTotal || '0') - amount).toFixed(2);
+      const newStatus = parseFloat(newApplied) <= 0 ? 'issued' : 'partially_applied';
+      
+      await db.update(schema.creditNotes)
+        .set({
+          remainingAmount: newRemaining,
+          appliedTotal: newApplied,
+          status: newStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.creditNotes.id, application.creditNoteId));
+    }
+    
+    const invoice = await this.getInvoice(ctx, application.invoiceId);
+    if (invoice) {
+      const newPaidAmount = (parseFloat(invoice.paidAmount || '0') - amount).toFixed(2);
+      const newStatus = parseFloat(newPaidAmount) <= 0 ? 'sent' : 'partially_paid';
+      
+      await db.update(schema.invoices)
+        .set({
+          paidAmount: newPaidAmount,
+          status: newStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.invoices.id, application.invoiceId));
+    }
+    
+    const [updated] = await db.update(schema.creditApplications)
+      .set({
+        reversedAt: new Date(),
+        reversedBy,
+        reversalReason: reason,
+      })
+      .where(eq(schema.creditApplications.id, applicationId))
+      .returning();
+    
+    return updated;
+  }
+
+  async getExpiringCredits(ctx: RLSContext, days: number): Promise<CreditNote[]> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    const futureDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    
+    return db.select()
+      .from(schema.creditNotes)
+      .where(and(
+        eq(schema.creditNotes.tenantId, tenantId),
+        or(
+          eq(schema.creditNotes.status, 'issued'),
+          eq(schema.creditNotes.status, 'partially_applied')
+        ),
+        gte(schema.creditNotes.expiresAt, now),
+        lte(schema.creditNotes.expiresAt, futureDate)
+      ))
+      .orderBy(asc(schema.creditNotes.expiresAt));
+  }
+
+  async processExpiredCredits(ctx: RLSContext): Promise<number> {
+    const tenantId = requireTenant(ctx);
+    const now = new Date();
+    
+    const result = await db.update(schema.creditNotes)
+      .set({
+        status: 'expired',
+        updatedAt: now,
+      })
+      .where(and(
+        eq(schema.creditNotes.tenantId, tenantId),
+        or(
+          eq(schema.creditNotes.status, 'issued'),
+          eq(schema.creditNotes.status, 'partially_applied')
+        ),
+        lte(schema.creditNotes.expiresAt, now)
+      ));
+    
+    return result.rowCount || 0;
   }
 
   private async generateCreditNoteNumber(tenantId: string): Promise<string> {

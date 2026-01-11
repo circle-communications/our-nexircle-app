@@ -29,12 +29,27 @@ interface LineItem {
   amount: number;
 }
 
+const CREDIT_REASONS = [
+  { value: "refund", label: "Refund" },
+  { value: "discount", label: "Discount" },
+  { value: "pricing_error", label: "Pricing Error" },
+  { value: "quality_issue", label: "Quality Issue" },
+  { value: "return", label: "Return" },
+  { value: "duplicate_billing", label: "Duplicate Billing" },
+  { value: "promotional", label: "Promotional" },
+  { value: "goodwill", label: "Goodwill" },
+  { value: "other", label: "Other" },
+] as const;
+
 const formSchema = insertCreditNoteSchema.extend({
   reason: z.string().min(1, "Reason is required"),
+  reasonType: z.string().default("other"),
   discount: z.coerce.number().min(0).max(100).default(0),
   notes: z.string().optional(),
   reference: z.string().optional(),
   invoiceId: z.string().optional(),
+  expiresAt: z.coerce.date().optional().nullable(),
+  autoApply: z.boolean().default(false),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -86,9 +101,12 @@ export default function CreditNoteForm() {
       total: "0",
       currency: currencyCode,
       reason: "",
+      reasonType: "other",
       reference: "",
       notes: "",
       invoiceId: "",
+      expiresAt: null,
+      autoApply: false,
     },
   });
 
@@ -104,9 +122,12 @@ export default function CreditNoteForm() {
         total: existingCreditNote.total || "0",
         currency: existingCreditNote.currency || currencyCode,
         reason: existingCreditNote.reason || "",
+        reasonType: existingCreditNote.reasonType || "other",
         reference: existingCreditNote.reference || "",
         notes: existingCreditNote.notes || "",
         invoiceId: existingCreditNote.invoiceId || "",
+        expiresAt: existingCreditNote.expiresAt ? new Date(existingCreditNote.expiresAt) : null,
+        autoApply: existingCreditNote.autoApply || false,
       });
       
       if (existingCreditNote.items && existingCreditNote.items.length > 0) {
@@ -246,7 +267,10 @@ export default function CreditNoteForm() {
       taxAmount: taxAmount.toFixed(2),
       total: total.toFixed(2),
       currency: isEditMode ? existingCreditNote?.currency : ((companySettings as any)?.currency || "USD"),
+      reasonType: values.reasonType || "other",
       reason: values.reason,
+      expiresAt: values.expiresAt || null,
+      autoApply: values.autoApply || false,
       reference: values.reference || null,
       notes: values.notes || null,
       items: lineItems
@@ -395,16 +419,62 @@ export default function CreditNoteForm() {
                     />
                   </div>
 
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="reasonType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Reason Type *</FormLabel>
+                          <Select onValueChange={field.onChange} value={field.value || "other"}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-reason-type">
+                                <SelectValue placeholder="Select reason" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {CREDIT_REASONS.map((reason) => (
+                                <SelectItem key={reason.value} value={reason.value}>
+                                  {reason.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="expiresAt"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Expiry Date (Optional)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="date"
+                              value={field.value instanceof Date ? field.value.toISOString().split("T")[0] : ""}
+                              onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : null)}
+                              data-testid="input-expiry-date"
+                            />
+                          </FormControl>
+                          <p className="text-xs text-muted-foreground">Leave empty for no expiration</p>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
                   <FormField
                     control={form.control}
                     name="reason"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Reason *</FormLabel>
+                        <FormLabel>Reason Details *</FormLabel>
                         <FormControl>
                           <Textarea
                             {...field}
-                            placeholder="Reason for issuing this credit note..."
+                            placeholder="Detailed reason for issuing this credit note..."
                             rows={2}
                             data-testid="input-reason"
                           />

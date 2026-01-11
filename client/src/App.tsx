@@ -57,6 +57,7 @@ import DeliveryRoutes from "@/pages/DeliveryRoutes";
 import CreditNotes from "@/pages/CreditNotes";
 import CreditNoteForm from "@/pages/CreditNoteForm";
 import CreditNoteDetail from "@/pages/CreditNoteDetail";
+import CreditBalanceDashboard from "@/pages/CreditBalanceDashboard";
 import PublicTracking from "@/pages/PublicTracking";
 import Documents from "@/pages/Documents";
 import Reports from "@/pages/Reports";
@@ -738,6 +739,14 @@ function Router() {
         <ProtectedRoute>
           <AuthenticatedLayout>
             <CreditNoteDetail />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+      
+      <Route path="/credit-balances">
+        <ProtectedRoute>
+          <AuthenticatedLayout>
+            <CreditBalanceDashboard />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

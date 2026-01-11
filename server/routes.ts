@@ -6222,6 +6222,127 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Credit Balance Dashboard APIs
+  app.get("/api/credits/balances", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const balances = await storage.getAllClientCreditBalances(ctx);
+      res.json(balances);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit balances" });
+    }
+  });
+
+  app.get("/api/credits/available", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const clientId = req.query.clientId as string | undefined;
+      const credits = await storage.getAvailableCredits(ctx, clientId);
+      res.json(credits);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch available credits" });
+    }
+  });
+
+  app.get("/api/credits/expiring", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const days = parseInt(req.query.days as string) || 30;
+      const credits = await storage.getExpiringCredits(ctx, days);
+      res.json(credits);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch expiring credits" });
+    }
+  });
+
+  app.get("/api/clients/:id/credit-balance", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const balance = await storage.getClientCreditBalance(ctx, req.params.id);
+      res.json(balance);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch client credit balance" });
+    }
+  });
+
+  app.post("/api/credits/apply", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { creditNoteId, invoiceId, amount } = req.body;
+      
+      if (!creditNoteId || !invoiceId || !amount) {
+        return res.status(400).json({ error: "Credit note ID, invoice ID, and amount are required" });
+      }
+      
+      const application = await storage.applyCreditToInvoice(
+        ctx, 
+        creditNoteId, 
+        invoiceId, 
+        amount,
+        req.user?.id
+      );
+      res.json(application);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to apply credit" });
+    }
+  });
+
+  app.post("/api/invoices/:id/auto-apply-credits", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const applications = await storage.autoApplyCreditsToInvoice(ctx, req.params.id);
+      res.json(applications);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Failed to auto-apply credits" });
+    }
+  });
+
+  app.get("/api/credit-notes/:id/applications", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const applications = await storage.getCreditApplications(ctx, req.params.id);
+      res.json(applications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit applications" });
+    }
+  });
+
+  app.get("/api/invoices/:id/credit-applications", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const applications = await storage.getCreditApplicationsForInvoice(ctx, req.params.id);
+      res.json(applications);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch credit applications" });
+    }
+  });
+
+  app.post("/api/credit-applications/:id/reverse", requireAuth, async (req, res) => {
+    try {
+      const ctx = createRLSContext(req.user);
+      const { reason } = req.body;
+      
+      if (!reason) {
+        return res.status(400).json({ error: "Reversal reason is required" });
+      }
+      
+      const application = await storage.reverseCreditApplication(
+        ctx, 
+        req.params.id, 
+        reason,
+        req.user?.id
+      );
+      
+      if (!application) {
+        return res.status(404).json({ error: "Credit application not found or already reversed" });
+      }
+      
+      res.json(application);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to reverse credit application" });
+    }
+  });
+
   app.post("/api/credit-notes/:id/generate-pdf", requireAuth, async (req, res) => {
     try {
       const ctx = createRLSContext(req.user);

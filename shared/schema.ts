@@ -323,8 +323,22 @@ export type InvoiceItem = typeof invoiceItems.$inferSelect;
 export const creditNoteStatusEnum = pgEnum("credit_note_status", [
   "draft",
   "issued",
+  "partially_applied",
   "applied",
+  "expired",
   "cancelled"
+]);
+
+export const creditReasonEnum = pgEnum("credit_reason", [
+  "refund",
+  "discount",
+  "pricing_error",
+  "quality_issue",
+  "return",
+  "duplicate_billing",
+  "promotional",
+  "goodwill",
+  "other"
 ]);
 
 export const creditNotes = pgTable("credit_notes", {
@@ -334,35 +348,77 @@ export const creditNotes = pgTable("credit_notes", {
   clientId: varchar("client_id").references(() => clients.id).notNull(),
   invoiceId: varchar("invoice_id").references(() => invoices.id),
   creditNoteDate: timestamp("credit_note_date").notNull(),
+  expiresAt: timestamp("expires_at"),
   status: creditNoteStatusEnum("status").default("draft").notNull(),
   subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
   discount: decimal("discount", { precision: 10, scale: 2 }).default("0"),
   taxAmount: decimal("tax_amount", { precision: 10, scale: 2 }).default("0"),
   total: decimal("total", { precision: 10, scale: 2 }).notNull(),
+  remainingAmount: decimal("remaining_amount", { precision: 10, scale: 2 }),
+  appliedTotal: decimal("applied_total", { precision: 10, scale: 2 }).default("0"),
+  lastAppliedAt: timestamp("last_applied_at"),
   currency: text("currency").default("USD").notNull(),
+  reasonType: creditReasonEnum("reason_type").default("other"),
   reason: text("reason"),
   reference: text("reference"),
   notes: text("notes"),
+  autoApply: boolean("auto_apply").default(false),
   attachments: text("attachments").array(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
   tenantIdIdx: index("credit_notes_tenant_id_idx").on(table.tenantId),
   creditNoteNumberUnique: uniqueIndex("credit_notes_number_unique").on(table.tenantId, table.creditNoteNumber),
+  clientIdIdx: index("credit_notes_client_id_idx").on(table.clientId),
+  expiresAtIdx: index("credit_notes_expires_at_idx").on(table.expiresAt),
 }));
 
 export const insertCreditNoteSchema = createInsertSchema(creditNotes).omit({
   id: true,
   tenantId: true,
   creditNoteNumber: true,
+  remainingAmount: true,
+  appliedTotal: true,
+  lastAppliedAt: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
   creditNoteDate: z.coerce.date(),
+  expiresAt: z.coerce.date().optional().nullable(),
 });
 
 export type InsertCreditNote = z.infer<typeof insertCreditNoteSchema>;
 export type CreditNote = typeof creditNotes.$inferSelect;
+
+export const creditApplications = pgTable("credit_applications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tenantId: varchar("tenant_id").references(() => tenants.id, { onDelete: "cascade" }).notNull(),
+  creditNoteId: varchar("credit_note_id").references(() => creditNotes.id, { onDelete: "cascade" }).notNull(),
+  invoiceId: varchar("invoice_id").references(() => invoices.id, { onDelete: "cascade" }).notNull(),
+  amountApplied: decimal("amount_applied", { precision: 10, scale: 2 }).notNull(),
+  appliedAt: timestamp("applied_at").defaultNow().notNull(),
+  appliedBy: varchar("applied_by").references(() => users.id),
+  notes: text("notes"),
+  reversedAt: timestamp("reversed_at"),
+  reversedBy: varchar("reversed_by").references(() => users.id),
+  reversalReason: text("reversal_reason"),
+}, (table) => ({
+  tenantIdIdx: index("credit_applications_tenant_id_idx").on(table.tenantId),
+  creditNoteIdIdx: index("credit_applications_credit_note_id_idx").on(table.creditNoteId),
+  invoiceIdIdx: index("credit_applications_invoice_id_idx").on(table.invoiceId),
+}));
+
+export const insertCreditApplicationSchema = createInsertSchema(creditApplications).omit({
+  id: true,
+  tenantId: true,
+  appliedAt: true,
+  reversedAt: true,
+  reversedBy: true,
+  reversalReason: true,
+});
+
+export type InsertCreditApplication = z.infer<typeof insertCreditApplicationSchema>;
+export type CreditApplication = typeof creditApplications.$inferSelect;
 
 export const creditNoteItems = pgTable("credit_note_items", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
