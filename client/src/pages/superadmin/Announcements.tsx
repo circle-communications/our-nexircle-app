@@ -83,22 +83,16 @@ export default function Announcements() {
   const { data: announcements, isLoading, error, refetch } = useQuery<Announcement[]>({
     queryKey: ["/api/superadmin/announcements"],
     queryFn: async () => {
-      console.log('[Announcements] Fetching announcements list...');
       const data = await superAdminFetch("/api/superadmin/announcements");
-      console.log('[Announcements] Fetched data:', data?.length, 'items');
       return data || [];
     },
     staleTime: 0,
-    refetchOnMount: true,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    retry: false,
   });
 
-  // Log query state for debugging
-  console.log('[Announcements] Query state - isLoading:', isLoading, 'error:', error, 'data length:', announcements?.length);
-
-  // Debug: Show raw data count
-  if (announcements) {
-    console.log('[Announcements] First item:', JSON.stringify(announcements[0]));
-  }
+  // Debug removed - v2
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
