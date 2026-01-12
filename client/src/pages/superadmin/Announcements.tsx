@@ -102,25 +102,13 @@ export default function Announcements() {
 
   const createMutation = useMutation({
     mutationFn: async (data: typeof formData) => {
-      try {
-        console.log('[Create Announcement] Starting request with data:', data);
-        const response = await superAdminFetch("/api/superadmin/announcements", {
-          method: "POST",
-          body: JSON.stringify(data),
-        });
-        console.log('[Create Announcement] Response status:', response.status, 'ok:', response.ok);
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error('[Create Announcement] Error response:', errorText);
-          throw new Error("Failed to create announcement");
-        }
-        const result = await response.json();
-        console.log('[Create Announcement] Success result:', result);
-        return result;
-      } catch (err) {
-        console.error('[Create Announcement] Exception caught:', err);
-        throw err;
-      }
+      console.log('[Create Announcement] Starting request with data:', data);
+      const result = await superAdminFetch("/api/superadmin/announcements", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      console.log('[Create Announcement] Success result:', result);
+      return result;
     },
     onSuccess: (data) => {
       console.log('[Create Announcement] onSuccess called with:', data);
@@ -137,13 +125,10 @@ export default function Announcements() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: typeof formData }) => {
-      const response = await superAdminFetch(`/api/superadmin/announcements/${id}`, {
+      return await superAdminFetch(`/api/superadmin/announcements/${id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!response.ok) throw new Error("Failed to update announcement");
-      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/announcements"] });
@@ -158,11 +143,9 @@ export default function Announcements() {
 
   const sendMutation = useMutation({
     mutationFn: async (id: string) => {
-      const response = await superAdminFetch(`/api/superadmin/announcements/${id}/send`, {
+      return await superAdminFetch(`/api/superadmin/announcements/${id}/send`, {
         method: "POST",
       });
-      if (!response.ok) throw new Error("Failed to send announcement");
-      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/announcements"] });
@@ -175,11 +158,9 @@ export default function Announcements() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const response = await superAdminFetch(`/api/superadmin/announcements/${id}`, {
+      return await superAdminFetch(`/api/superadmin/announcements/${id}`, {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error("Failed to delete announcement");
-      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/superadmin/announcements"] });
