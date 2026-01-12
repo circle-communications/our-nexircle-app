@@ -84,12 +84,9 @@ export default function Announcements() {
     queryKey: ["/api/superadmin/announcements"],
     queryFn: async () => {
       console.log('[Announcements] Fetching announcements list...');
-      const response = await superAdminFetch("/api/superadmin/announcements");
-      console.log('[Announcements] Response status:', response.status);
-      if (!response.ok) throw new Error("Failed to fetch announcements");
-      const data = await response.json();
+      const data = await superAdminFetch("/api/superadmin/announcements");
       console.log('[Announcements] Fetched data:', data?.length, 'items');
-      return data;
+      return data || [];
     },
     staleTime: 0,
     refetchOnMount: true,
