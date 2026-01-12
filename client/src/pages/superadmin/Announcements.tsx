@@ -70,11 +70,19 @@ export default function Announcements() {
   const queryClient = useQueryClient();
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    title: string;
+    content: string;
+    type: "info" | "warning" | "critical" | "feature" | "maintenance";
+    audience: "all" | "active" | "trial" | "suspended" | "selected";
+    sendEmail: boolean;
+    sendInApp: boolean;
+    isDraft: boolean;
+  }>({
     title: "",
     content: "",
-    type: "info" as const,
-    audience: "all" as const,
+    type: "info",
+    audience: "all",
     sendEmail: false,
     sendInApp: true,
     isDraft: true,
