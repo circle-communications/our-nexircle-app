@@ -9863,7 +9863,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/superadmin/dashboard/pending-actions", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
     try {
       // Get new enquiries
-      const allEnquiries = await storage.getEnquiries();
+      const allEnquiries = await storage.getAllEnquiries();
       const newEnquiries = allEnquiries.filter(e => e.status === 'new');
 
       // Get tenants with expiring trials (next 7 days)
