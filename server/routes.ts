@@ -9951,7 +9951,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/superadmin/dashboard/activity", requireSuperAdmin, requirePermission('dashboard:view'), async (req, res) => {
     try {
       // Get recent audit logs (last 50 activities)
-      const auditLogs = await storage.getPlatformAuditLogs({ limit: 50 });
+      const auditLogs = await storage.getAllPlatformAuditLogs(50);
       
       // Transform to activity feed format
       const activities = auditLogs.map(log => ({
