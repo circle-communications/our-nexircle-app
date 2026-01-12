@@ -1,6 +1,6 @@
-const CACHE_NAME = 'nexircle-v2';
-const STATIC_CACHE_NAME = 'nexircle-static-v2';
-const DYNAMIC_CACHE_NAME = 'nexircle-dynamic-v2';
+const CACHE_NAME = 'nexircle-v3';
+const STATIC_CACHE_NAME = 'nexircle-static-v3';
+const DYNAMIC_CACHE_NAME = 'nexircle-dynamic-v3';
 
 const STATIC_ASSETS = [
   '/',
