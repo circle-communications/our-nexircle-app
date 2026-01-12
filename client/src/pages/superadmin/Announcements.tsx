@@ -81,10 +81,26 @@ export default function Announcements() {
   });
 
   const { data: announcements, isLoading, error, refetch } = useQuery<Announcement[]>({
-    queryKey: ["/api/superadmin/announcements"],
+    queryKey: ["/api/superadmin/announcements-v3"],
     queryFn: async () => {
-      const data = await superAdminFetch("/api/superadmin/announcements");
-      return data || [];
+      try {
+        const token = localStorage.getItem('superAdminToken');
+        const response = await fetch("/api/superadmin/announcements", {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          credentials: 'include',
+        });
+        if (!response.ok) {
+          throw new Error(`Server error: ${response.status}`);
+        }
+        const data = await response.json();
+        return data || [];
+      } catch (err) {
+        console.error('[Announcements] Fetch error:', err);
+        throw err;
+      }
     },
     staleTime: 0,
     gcTime: 0,
