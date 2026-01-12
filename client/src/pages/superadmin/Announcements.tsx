@@ -353,20 +353,7 @@ export default function Announcements() {
         </Dialog>
       </div>
 
-      {error ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
-            <h3 className="text-lg font-medium">Error loading announcements</h3>
-            <p className="text-muted-foreground text-center max-w-sm mt-2">
-              {error instanceof Error ? error.message : 'Unknown error'}
-            </p>
-            <Button onClick={() => refetch()} className="mt-4">
-              Try Again
-            </Button>
-          </CardContent>
-        </Card>
-      ) : isLoading ? (
+      {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
             <Card key={i}>
